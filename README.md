@@ -2,7 +2,7 @@
 
 A private WordPress plugin for <https://sprocketry.wilsonconnect.com/>. It displays GPX cycling routes on maps with an elevation profile, statistics and a download link, and simplifies GPX files on upload. It replaces the GPX Viewer plugin and keeps its `[gpx-view]` shortcodes working.
 
-**Status:** tooling and skeleton only. No user-facing features yet.
+**Status:** version 0.2.0. The single-map viewer is built. The settings page, upload and list mode are still to come.
 
 ## For development
 
@@ -21,4 +21,28 @@ CLAUDE.md is the full project brief, and `docs/` holds the decisions log, threat
 
 ## Installing on the blog
 
-Upload `dist/sprocketry-routes-<version>.zip` through **Plugins → Add New → Upload Plugin**. Shortcodes and settings will be documented here as features are built.
+Upload `dist/sprocketry-routes-<version>.zip` through **Plugins → Add New → Upload Plugin**. Deactivate GPX Viewer first, because both plugins handle `[gpx-view]`.
+
+## Shortcode
+
+```
+[gpx-view category="GPX Cycling Taiwan" gpx-file="2026-04-23_Kenting_Loop.gpx"]
+```
+
+- `category` is a category name or slug.
+- `gpx-file` is a file in `wp-content/uploads/gpx/<category-slug>/`.
+
+Optional attributes override the defaults for that map only:
+
+| Attribute | Default | Allowed values |
+|---|---|---|
+| `color` | `#00ff00` | `#rgb` or `#rrggbb` |
+| `width` | `5` | 1–20 (px) |
+| `map-height` | `400` | 150–1200 (px) |
+| `tiles` | `osm` | `osm`, `opentopomap`, `cyclosm` |
+| `distance-unit` | `km` | `km`, `mi` |
+| `elevation-unit` | `m` | `m`, `ft` |
+| `min-elevation-span` | `10` | 1–1000, in the elevation unit |
+| `chart` / `stats` / `download` | `yes` | `yes`, `no` |
+
+An invalid value falls back to the default, and editors see a notice explaining why. Readers never see technical messages.

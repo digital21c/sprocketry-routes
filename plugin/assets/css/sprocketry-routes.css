@@ -4,12 +4,314 @@
  * Every class uses the "spr-routes-" prefix and every adjustable value is a
  * custom property, so site-wide settings and the theme can override them
  * without touching this file (CLAUDE.md, "Settings").
+ *
+ * Layout, top to bottom, as on the blog today: map, header (title and
+ * download), elevation chart, statistics.
  */
 
-.spr-routes-map {
+.spr-routes-viewer {
 	--spr-routes-map-height: 400px;
+	--spr-routes-track-color: #0f0;
+	--spr-routes-border: #c3c4c7;
+	--spr-routes-grid: #e5e5e5;
+	--spr-routes-text: #1e1e1e;
+	--spr-routes-muted: #50575e;
+	--spr-routes-panel: #f6f7f7;
+	--spr-routes-focus: #2271b1;
+	--spr-routes-position: #d63638;
+	--spr-routes-notice-background: #fcf9e8;
+	--spr-routes-notice-border: #dba617;
 
+	margin: 1.5em 0;
+}
+
+.spr-routes-viewer__map {
 	position: relative;
-	width: 100%;
 	height: var(--spr-routes-map-height);
+	border: 1px solid var(--spr-routes-border);
+	background: var(--spr-routes-panel);
+}
+
+.spr-routes-viewer__header {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 1em;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.5em 0;
+}
+
+.spr-routes-viewer__title {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.spr-routes-viewer__download {
+	padding: 0.25em 0.75em;
+	border: 1px solid currentcolor;
+	border-radius: 4px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+/* Messages shown instead of a map or chart. */
+.spr-routes-viewer__message {
+	margin: 0;
+	padding: 1em;
+	color: var(--spr-routes-muted);
+	text-align: center;
+}
+
+.spr-routes-viewer--unavailable,
+.spr-routes-viewer--failed .spr-routes-viewer__map {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--spr-routes-map-height);
+	border: 1px dashed var(--spr-routes-border);
+	background: var(--spr-routes-panel);
+}
+
+/* Elevation chart. Horizontal drags move the position; vertical drags still scroll the page. */
+.spr-routes-viewer__chart-surface {
+	cursor: crosshair;
+	touch-action: pan-y;
+	user-select: none;
+}
+
+.spr-routes-viewer__download:focus-visible,
+.spr-routes-viewer__chart-surface:focus-visible {
+	outline: 2px solid var(--spr-routes-focus);
+	outline-offset: 2px;
+}
+
+.spr-routes-chart {
+	display: block;
+	width: 100%;
+	height: auto;
+	font-family: inherit;
+	font-size: 12px;
+}
+
+.spr-routes-chart__grid {
+	stroke: var(--spr-routes-grid);
+}
+
+.spr-routes-chart__frame {
+	fill: none;
+	stroke: var(--spr-routes-border);
+}
+
+.spr-routes-chart__tick,
+.spr-routes-chart__title {
+	fill: var(--spr-routes-muted);
+}
+
+.spr-routes-chart__tick--x,
+.spr-routes-chart__title {
+	text-anchor: middle;
+}
+
+.spr-routes-chart__tick--y {
+	text-anchor: end;
+	dominant-baseline: middle;
+}
+
+.spr-routes-chart__area {
+	fill: var(--spr-routes-track-color);
+	fill-opacity: 0.2;
+}
+
+/* A dark line keeps 3:1 contrast whatever the track colour (WCAG 1.4.11). */
+.spr-routes-chart__line {
+	fill: none;
+	stroke: var(--spr-routes-text);
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+}
+
+.spr-routes-chart__guide {
+	stroke: var(--spr-routes-position);
+	stroke-width: 1.5;
+}
+
+.spr-routes-chart__dot {
+	fill: var(--spr-routes-position);
+}
+
+.spr-routes-chart__readout-box {
+	fill: #fff;
+	stroke: var(--spr-routes-border);
+}
+
+.spr-routes-chart__readout {
+	fill: var(--spr-routes-text);
+}
+
+/* Statistics. */
+.spr-routes-viewer__stats {
+	width: auto;
+	margin: 0.5em 0 0;
+	border-collapse: collapse;
+	font-size: 0.9em;
+}
+
+.spr-routes-viewer__stats th,
+.spr-routes-viewer__stats td {
+	padding: 0.15em 1.5em 0.15em 0;
+	border: 0;
+	font-weight: 400;
+	text-align: left;
+}
+
+.spr-routes-viewer__stats th {
+	color: var(--spr-routes-muted);
+}
+
+/* Editors-only notices. */
+.spr-routes-notice {
+	margin: 0 0 0.75em;
+	padding: 0.5em 0.75em;
+	border-left: 4px solid var(--spr-routes-notice-border);
+	background: var(--spr-routes-notice-background);
+	color: var(--spr-routes-text);
+	font-size: 0.875em;
+}
+
+.spr-routes-notice__title {
+	margin: 0 0 0.25em;
+	font-weight: 600;
+}
+
+.spr-routes-notice__list {
+	margin: 0;
+	padding-left: 1.25em;
+}
+
+/* Map markers. */
+.spr-routes-marker {
+	box-sizing: border-box;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.spr-routes-marker--start {
+	background: #1e7e34;
+}
+
+.spr-routes-marker--finish {
+	background: #b32d2e;
+}
+
+.spr-routes-marker--waypoint {
+	border-radius: 3px;
+	background: #2271b1;
+}
+
+/* Map buttons (reset, full screen, chart). */
+.spr-routes-control__button {
+	display: block;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: #fff center / 18px 18px no-repeat;
+	cursor: pointer;
+}
+
+.spr-routes-control__button:hover {
+	background-color: #f4f4f4;
+}
+
+.spr-routes-control__button:focus-visible {
+	outline: 2px solid var(--spr-routes-focus);
+	outline-offset: 1px;
+}
+
+.spr-routes-control__button--reset {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e1e1e' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.3-5.7'/%3E%3Cpath d='M4 4v5h5'/%3E%3C/svg%3E");
+}
+
+.spr-routes-control__button--fullscreen {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e1e1e' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'/%3E%3C/svg%3E");
+}
+
+.spr-routes-control__button--chart {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e1e1e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20h18M4 16l5-6 4 4 7-9'/%3E%3C/svg%3E");
+}
+
+/* The chart button is only useful in full screen. */
+.spr-routes-viewer:not(.spr-routes-viewer--fullscreen)
+	.spr-routes-control:has(.spr-routes-control__button--chart) {
+	display: none;
+}
+
+/* Hint shown when someone scrolls or swipes over the map. */
+.spr-routes-viewer__hint {
+	position: absolute;
+	z-index: 1000;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1em;
+	background: rgba(0, 0, 0, 0.55);
+	color: #fff;
+	font-size: 1.1em;
+	text-align: center;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.2s;
+}
+
+.spr-routes-viewer__hint--visible {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spr-routes-viewer__hint {
+		transition: none;
+	}
+}
+
+/* Full screen: the map fills the screen, with the chart as a panel along the bottom. */
+.spr-routes-viewer--fullscreen {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	background: #fff;
+}
+
+.spr-routes-viewer--fullscreen .spr-routes-viewer__map {
+	flex: 1 1 auto;
+	height: auto;
+	border: 0;
+}
+
+.spr-routes-viewer--fullscreen .spr-routes-viewer__chart {
+	flex: 0 0 auto;
+	max-height: 35vh;
+	overflow: hidden;
+	padding: 0.5em 1em;
+}
+
+.spr-routes-viewer--fullscreen .spr-routes-viewer__chart .spr-routes-chart {
+	max-height: calc(35vh - 1em);
+}
+
+.spr-routes-viewer--fullscreen .spr-routes-viewer__header,
+.spr-routes-viewer--fullscreen .spr-routes-viewer__stats,
+.spr-routes-viewer--fullscreen .spr-routes-notice,
+.spr-routes-viewer--chart-hidden .spr-routes-viewer__chart {
+	display: none;
+}
+
+/* Without JavaScript only the title and the download link are useful. */
+.spr-routes-viewer:not(.spr-routes-viewer--js) .spr-routes-viewer__map,
+.spr-routes-viewer:not(.spr-routes-viewer--js) .spr-routes-viewer__chart,
+.spr-routes-viewer:not(.spr-routes-viewer--js) .spr-routes-viewer__stats {
+	display: none;
 }

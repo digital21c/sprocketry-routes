@@ -9,6 +9,12 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes;
 
+use Sprocketry\Routes\Gpx\Library;
+use Sprocketry\Routes\Rendering\ViewerRenderer;
+use Sprocketry\Routes\Settings\Resolver;
+use Sprocketry\Routes\Settings\Schema;
+use Sprocketry\Routes\Shortcode\GpxViewShortcode;
+
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
@@ -25,7 +31,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.1.0';
+	public const VERSION = '0.2.0';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -46,6 +52,42 @@ final class Plugin {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'load_textdomain' ) );
+		add_action( 'init', array( $this, 'boot' ) );
+	}
+
+	/**
+	 * Creates the plugin's services and registers the assets and the shortcode.
+	 *
+	 * Runs on init, once WordPress's APIs are ready.
+	 */
+	public function boot(): void {
+		$assets = new Assets( $this->main_file );
+		$assets->register();
+
+		( new GpxViewShortcode(
+			static fn (): Library => Library::for_site(),
+			new Resolver( Schema::settings() ),
+			new ViewerRenderer(),
+			$assets,
+			static fn (): bool => self::current_user_is_editor(),
+			static fn (): string => wp_unique_id( 'spr-routes-viewer-' )
+		) )->register();
+	}
+
+	/**
+	 * Whether the current user may see editor notices on the current page.
+	 *
+	 * Inside a post, that means being able to edit that post. Elsewhere (for
+	 * example a widget), it means being able to edit other people's posts.
+	 *
+	 * @return bool
+	 */
+	public static function current_user_is_editor(): bool {
+		$post_id = get_the_ID();
+
+		return is_int( $post_id ) && $post_id > 0
+			? current_user_can( 'edit_post', $post_id )
+			: current_user_can( 'edit_others_posts' );
 	}
 
 	/**

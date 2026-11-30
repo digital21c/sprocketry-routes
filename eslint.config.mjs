@@ -74,6 +74,11 @@ export default [
 		...config,
 		files: [ 'tests/js/**/*.js' ],
 	} ) ),
+	{
+		// Unit tests run in jsdom, which provides browser globals.
+		files: [ 'tests/js/**/*.js' ],
+		languageOptions: { globals: { ...globals.browser } },
+	},
 
 	// End-to-end tests (Playwright).
 	...wordpress.configs[ 'test-playwright' ].map( ( config ) => ( {
@@ -83,5 +88,12 @@ export default [
 	{
 		files: [ 'tests/e2e/**/*.js' ],
 		languageOptions: { globals: { ...globals.node } },
+		rules: {
+			// Shared assertion helpers count as assertions.
+			'playwright/expect-expect': [
+				'error',
+				{ assertFunctionNames: [ 'expectNoPhpErrors' ] },
+			],
+		},
 	},
 ];

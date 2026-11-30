@@ -41,7 +41,7 @@ final class PluginFilesTest extends TestCase {
 	 * @return string|null The value, or null if the header is absent.
 	 */
 	private static function header( string $field ): ?string {
-		$contents = file_get_contents( self::MAIN_FILE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading a local test file, not a URL.
+		$contents = file_get_contents( self::MAIN_FILE );
 		self::assertIsString( $contents );
 
 		$pattern = '/^[ \t\/*#@]*' . preg_quote( $field, '/' ) . ':(.*)$/mi';
@@ -90,13 +90,14 @@ final class PluginFilesTest extends TestCase {
 	}
 
 	/**
-	 * Loading the main file inside WordPress registers the plugin's hooks.
+	 * Loading the main file inside WordPress registers the plugin's init hooks.
 	 */
 	#[Test]
 	#[RunInSeparateProcess]
 	public function the_main_file_boots_the_plugin(): void {
+		// Translation loading and booting both run on init.
 		Actions\expectAdded( 'init' )
-			->once()
+			->twice()
 			->with( Mockery::on( static fn ( mixed $callback ): bool => is_array( $callback ) && ( $callback[0] ?? null ) instanceof Plugin ) );
 
 		require self::MAIN_FILE;

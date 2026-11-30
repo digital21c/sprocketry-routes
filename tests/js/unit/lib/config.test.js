@@ -1,0 +1,146 @@
+/**
+ * Unit tests for lib/config.js.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import { readConfig } from '../../../../plugin/assets/js/lib/config.js';
+
+/**
+ * A valid configuration object, as the server writes it.
+ *
+ * @return {Record<string, Record<string, unknown> | string | boolean>} Configuration.
+ */
+export function validConfig() {
+	return {
+		file: {
+			url: 'https://example.test/gpx/taiwan/loop.gpx',
+			title: 'loop',
+		},
+		settings: {
+			color: '#00ff00',
+			width: 5,
+			mapHeight: 400,
+			tiles: 'osm',
+			distanceUnit: 'km',
+			elevationUnit: 'm',
+			minElevationSpan: 10,
+			chart: true,
+			stats: true,
+			download: true,
+		},
+		tiles: {
+			osm: {
+				label: 'OpenStreetMap',
+				url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+				attribution: '&copy; OpenStreetMap',
+				maxZoom: 19,
+			},
+		},
+		locale: 'en-AU',
+		isEditor: false,
+		strings: { unavailable: 'This route map is unavailable.' },
+	};
+}
+
+/* eslint-disable jsdoc/reject-any-type -- Tests break the configuration on purpose, so its type must be loose. */
+/**
+ * Applies a change to a fresh valid configuration and serialises it.
+ *
+ * @param {(config: any) => void} change Mutation.
+ * @return {string} JSON.
+ */
+function changed( change ) {
+	const config = validConfig();
+	change( config );
+	return JSON.stringify( config );
+}
+/* eslint-enable jsdoc/reject-any-type */
+
+describe( 'readConfig', () => {
+	it( 'reads a valid configuration', () => {
+		expect( readConfig( JSON.stringify( validConfig() ) ) ).toEqual(
+			validConfig()
+		);
+	} );
+
+	it( 'accepts protocol-relative file URLs', () => {
+		const json = changed(
+			( c ) => ( c.file.url = '//example.test/gpx/a.gpx' )
+		);
+
+		expect( readConfig( json ).file.url ).toBe(
+			'//example.test/gpx/a.gpx'
+		);
+	} );
+
+	it.each( [
+		[ 'malformed JSON', '{', 'not valid JSON' ],
+		[ 'an array', '[]', 'not an object' ],
+		[
+			'missing settings',
+			changed( ( c ) => delete c.settings ),
+			'settings must be an object',
+		],
+		[
+			'a script file URL',
+			changed( ( c ) => ( c.file.url = 'javascript:alert(1)' ) ),
+			'file url',
+		],
+		[
+			'a non-hex colour',
+			changed( ( c ) => ( c.settings.color = 'red' ) ),
+			'color',
+		],
+		[
+			'a width out of range',
+			changed( ( c ) => ( c.settings.width = 21 ) ),
+			'width',
+		],
+		[
+			'a fractional height',
+			changed( ( c ) => ( c.settings.mapHeight = 400.5 ) ),
+			'mapHeight',
+		],
+		[
+			'an unknown unit',
+			changed( ( c ) => ( c.settings.distanceUnit = 'nm' ) ),
+			'distanceUnit',
+		],
+		[
+			'an unknown tile provider',
+			changed( ( c ) => ( c.settings.tiles = 'google' ) ),
+			'tiles',
+		],
+		[
+			'a text flag',
+			changed( ( c ) => ( c.settings.chart = 'yes' ) ),
+			'chart',
+		],
+		[ 'a missing title', changed( ( c ) => delete c.file.title ), 'title' ],
+		[
+			'an http tile URL',
+			changed(
+				( c ) => ( c.tiles.osm.url = 'http://t/{z}/{x}/{y}.png' )
+			),
+			'https',
+		],
+		[
+			'a broken provider',
+			changed( ( c ) => ( c.tiles.osm = 'x' ) ),
+			'tile provider osm',
+		],
+		[
+			'a non-text string',
+			changed( ( c ) => ( c.strings.unavailable = 5 ) ),
+			'unavailable',
+		],
+		[
+			'a missing editor flag',
+			changed( ( c ) => delete c.isEditor ),
+			'isEditor',
+		],
+	] )( 'rejects %s', ( _label, json, problem ) => {
+		expect( () => readConfig( json ) ).toThrow( problem );
+	} );
+} );

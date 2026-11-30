@@ -1,0 +1,341 @@
+/**
+ * Unit tests for viewer/chart.js.
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createFormatter } from '../../../../plugin/assets/js/lib/format.js';
+import { buildProfile } from '../../../../plugin/assets/js/lib/profile.js';
+import { createChart } from '../../../../plugin/assets/js/viewer/chart.js';
+import { STRINGS, config } from '../../helpers/viewer.js';
+
+/**
+ * A straight 10 km ride north, climbing from 0 m to 100 m.
+ *
+ * @param {number}                         count Number of points.
+ * @param {(index: number) => number|null} [ele] Elevation for each point.
+ * @return {import('../../../../plugin/assets/js/lib/profile.js').Profile} Profile.
+ */
+function profile( count = 11, ele = ( i ) => i * 10 ) {
+	const segment = Array.from( { length: count }, ( _, i ) => ( {
+		lat: ( ( i * 10000 ) / ( count - 1 ) / 6371008.8 ) * ( 180 / Math.PI ),
+		lon: 0,
+		ele: ele( i ),
+		time: null,
+	} ) );
+
+	return buildProfile( {
+		name: '',
+		segments: [ segment ],
+		waypoints: [],
+		emptySegments: 0,
+	} );
+}
+
+/**
+ * Options for drawing a test chart.
+ *
+ * @typedef {Object} DrawOptions
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [profile]  Profile.
+ * @property {Record<string, string>}                                        [settings] Settings overrides.
+ * @property {Record<string, string>}                                        [strings]  Strings.
+ */
+
+/**
+ * Draws a chart into a fresh host.
+ *
+ * @param {DrawOptions} [options] Options.
+ * @return {{host: HTMLElement, chart: ReturnType<typeof createChart>, onPosition: ReturnType<typeof vi.fn>}} Chart and spies.
+ */
+function draw( options = {} ) {
+	const settings = config( {}, options.settings ?? {} ).settings;
+	const host = document.createElement( 'div' );
+	const onPosition = vi.fn();
+
+	document.body.append( host );
+
+	const chart = createChart( host, {
+		profile: options.profile ?? profile(),
+		settings,
+		formatter: createFormatter( {
+			locale: 'en-AU',
+			distanceUnit: settings.distanceUnit,
+			elevationUnit: settings.elevationUnit,
+			durationText: STRINGS.duration,
+			notAvailable: '—',
+		} ),
+		strings: options.strings ?? STRINGS,
+		onPosition,
+	} );
+
+	return { host, chart, onPosition };
+}
+
+/**
+ * Gives the chart's SVG a layout box, which jsdom does not compute.
+ *
+ * @param {HTMLElement} host  Chart host.
+ * @param {number}      width Rendered width in pixels.
+ */
+function layout( host, width ) {
+	const svg = /** @type {SVGElement} */ ( host.querySelector( 'svg' ) );
+
+	vi.spyOn( svg, 'getBoundingClientRect' ).mockReturnValue(
+		/** @type {DOMRect} */ ( {
+			left: 100,
+			top: 0,
+			width,
+			height: width * 0.375,
+			right: 100 + width,
+			bottom: 0,
+			x: 100,
+			y: 0,
+			toJSON: () => ( {} ),
+		} )
+	);
+}
+
+/**
+ * Presses a key on the chart.
+ *
+ * @param {HTMLElement} surface Chart surface.
+ * @param {string}      key     Key name.
+ * @return {KeyboardEvent} The event.
+ */
+function press( surface, key ) {
+	const event = new KeyboardEvent( 'keydown', { key, cancelable: true } );
+	surface.dispatchEvent( event );
+
+	return event;
+}
+
+afterEach( () => {
+	document.body.replaceChildren();
+} );
+
+describe( 'createChart', () => {
+	it( 'is an accessible slider over the route distance', () => {
+		const { chart } = draw();
+
+		expect( chart.surface.getAttribute( 'role' ) ).toBe( 'slider' );
+		expect( chart.surface.tabIndex ).toBe( 0 );
+		expect( chart.surface.getAttribute( 'aria-label' ) ).toBe(
+			STRINGS.chartLabel
+		);
+		expect( chart.surface.getAttribute( 'aria-valuemin' ) ).toBe( '0' );
+		expect( chart.surface.getAttribute( 'aria-valuemax' ) ).toBe( '10' );
+		expect(
+			chart.surface.querySelector( 'svg' )?.getAttribute( 'aria-hidden' )
+		).toBe( 'true' );
+	} );
+
+	it( 'draws axes with unit titles, ticks and the profile', () => {
+		const { host } = draw();
+		const titles = [
+			...host.querySelectorAll( '.spr-routes-chart__title' ),
+		].map( ( t ) => t.textContent );
+
+		expect( titles ).toEqual( [ 'Distance (km)', 'Elevation (m)' ] );
+		expect(
+			host.querySelectorAll( '.spr-routes-chart__tick--x' ).length
+		).toBeGreaterThanOrEqual( 2 );
+		expect(
+			host.querySelectorAll( '.spr-routes-chart__tick--y' ).length
+		).toBeGreaterThanOrEqual( 2 );
+		expect(
+			host.querySelector( '.spr-routes-chart__line' )?.getAttribute( 'd' )
+		).toMatch( /^M[\d.]+,[\d.]+(L[\d.]+,[\d.]+)+$/ );
+		expect(
+			host.querySelector( '.spr-routes-chart__area' )?.getAttribute( 'd' )
+		).toMatch( /Z$/ );
+	} );
+
+	it( 'uses miles and feet when chosen', () => {
+		const { host, chart } = draw( {
+			settings: { distanceUnit: 'mi', elevationUnit: 'ft' },
+		} );
+		const titles = [
+			...host.querySelectorAll( '.spr-routes-chart__title' ),
+		].map( ( t ) => t.textContent );
+
+		expect( titles ).toEqual( [ 'Distance (mi)', 'Elevation (ft)' ] );
+		expect( chart.surface.getAttribute( 'aria-valuemax' ) ).toBe( '6.21' );
+	} );
+
+	it( 'draws at most 1,000 points for large files', () => {
+		const { host } = draw( { profile: profile( 5000 ) } );
+		const segments = (
+			host
+				.querySelector( '.spr-routes-chart__line' )
+				?.getAttribute( 'd' ) ?? ''
+		).split( 'L' ).length;
+
+		expect( segments ).toBeLessThanOrEqual( 1000 );
+	} );
+
+	it( 'moves to the point under the pointer and reports it', () => {
+		const { host, chart, onPosition } = draw();
+		layout( host, 320 );
+
+		// The plot spans SVG x 58–626; half of a 320 px box is SVG x 342, i.e. 5 km.
+		chart.surface.dispatchEvent(
+			new MouseEvent( 'pointermove', { clientX: 100 + 171 } )
+		);
+
+		expect( onPosition ).toHaveBeenLastCalledWith( 5 );
+		expect( chart.surface.getAttribute( 'aria-valuenow' ) ).toBe( '5' );
+		expect( chart.surface.getAttribute( 'aria-valuetext' ) ).toBe(
+			'5.0 km · 50 m'
+		);
+		expect(
+			host.querySelector( '.spr-routes-chart__readout' )?.textContent
+		).toBe( '5.0 km · 50 m' );
+		expect(
+			host
+				.querySelector( '.spr-routes-chart__position' )
+				?.getAttribute( 'visibility' )
+		).toBe( 'visible' );
+	} );
+
+	it( 'clamps pointer positions outside the plot and handles touch taps', () => {
+		const { host, chart, onPosition } = draw();
+		layout( host, 640 );
+
+		chart.surface.dispatchEvent(
+			new MouseEvent( 'pointerdown', { clientX: 5000 } )
+		);
+		expect( onPosition ).toHaveBeenLastCalledWith( 10 );
+
+		chart.surface.dispatchEvent(
+			new MouseEvent( 'pointerdown', { clientX: 0 } )
+		);
+		expect( onPosition ).toHaveBeenLastCalledWith( 0 );
+	} );
+
+	it( 'falls back to the start when the chart has no layout yet', () => {
+		const { host, chart, onPosition } = draw();
+		layout( host, 0 );
+
+		chart.surface.dispatchEvent(
+			new MouseEvent( 'pointermove', { clientX: 300 } )
+		);
+
+		expect( onPosition ).toHaveBeenLastCalledWith( 0 );
+	} );
+
+	it( 'puts the readout left of the line near the right edge', () => {
+		const { host, chart } = draw();
+
+		chart.setIndex( 1 );
+		const leftOfLine = Number(
+			host
+				.querySelector( '.spr-routes-chart__readout-box' )
+				?.getAttribute( 'x' )
+		);
+		chart.setIndex( 10 );
+		const nearEnd = Number(
+			host
+				.querySelector( '.spr-routes-chart__readout-box' )
+				?.getAttribute( 'x' )
+		);
+		const guide = Number(
+			host
+				.querySelector( '.spr-routes-chart__guide' )
+				?.getAttribute( 'x1' )
+		);
+
+		expect( leftOfLine ).toBeGreaterThan( 58 );
+		expect( nearEnd ).toBeLessThan( guide );
+	} );
+
+	it( 'moves by keyboard: arrows step 1 %, Home and End jump (criterion 11)', () => {
+		const { chart, onPosition } = draw( { profile: profile( 201 ) } );
+
+		expect( press( chart.surface, 'ArrowRight' ).defaultPrevented ).toBe(
+			true
+		);
+		expect( onPosition ).toHaveBeenLastCalledWith( 2 );
+
+		press( chart.surface, 'ArrowUp' );
+		expect( onPosition ).toHaveBeenLastCalledWith( 4 );
+
+		press( chart.surface, 'End' );
+		expect( onPosition ).toHaveBeenLastCalledWith( 200 );
+
+		press( chart.surface, 'ArrowDown' );
+		expect( onPosition ).toHaveBeenLastCalledWith( 198 );
+
+		press( chart.surface, 'Home' );
+		expect( onPosition ).toHaveBeenLastCalledWith( 0 );
+
+		press( chart.surface, 'ArrowLeft' );
+		expect( onPosition ).toHaveBeenLastCalledWith( 0 );
+	} );
+
+	it( 'always moves at least one point on sparse routes', () => {
+		const { chart, onPosition } = draw( { profile: profile( 3 ) } );
+
+		press( chart.surface, 'ArrowRight' );
+		expect( onPosition ).toHaveBeenLastCalledWith( 1 );
+	} );
+
+	it( 'ignores other keys', () => {
+		const { chart, onPosition } = draw();
+
+		expect( press( chart.surface, 'a' ).defaultPrevented ).toBe( false );
+		expect( onPosition ).not.toHaveBeenCalled();
+	} );
+
+	it( 'hides the dot at a point without elevation', () => {
+		const { host, chart } = draw( {
+			profile: profile( 11, ( i ) => ( i === 5 ? null : i * 10 ) ),
+		} );
+
+		chart.setIndex( 5 );
+		expect(
+			host
+				.querySelector( '.spr-routes-chart__dot' )
+				?.getAttribute( 'visibility' )
+		).toBe( 'hidden' );
+		expect( chart.surface.getAttribute( 'aria-valuetext' ) ).toBe(
+			'5.0 km · —'
+		);
+
+		chart.setIndex( 6 );
+		expect(
+			host
+				.querySelector( '.spr-routes-chart__dot' )
+				?.getAttribute( 'visibility' )
+		).toBe( 'inherit' );
+	} );
+
+	it( 'clamps out-of-range indexes', () => {
+		const { chart, onPosition } = draw();
+
+		chart.setIndex( 99 );
+		expect( onPosition ).toHaveBeenLastCalledWith( 10 );
+	} );
+
+	it( 'uses string keys when a translation is missing', () => {
+		const { chart } = draw( { strings: {} } );
+
+		chart.setIndex( 0 );
+		expect( chart.surface.getAttribute( 'aria-label' ) ).toBe(
+			'chartLabel'
+		);
+		expect( chart.surface.getAttribute( 'aria-valuetext' ) ).toBe(
+			'readout'
+		);
+	} );
+
+	it( 'inserts names and numbers as text only', () => {
+		const { host } = draw( {
+			strings: {
+				...STRINGS,
+				distanceAxis: '<img src=x onerror=alert(1)>',
+			},
+		} );
+
+		expect( host.querySelector( 'img' ) ).toBeNull();
+	} );
+} );

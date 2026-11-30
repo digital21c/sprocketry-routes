@@ -35,6 +35,8 @@ const args = [
 	`--wp=${ WORDPRESS_VERSION }`,
 	`--port=${ port }`,
 	`--mount=${ path.join( root, 'plugin' ) }:/wordpress/wp-content/plugins/sprocketry-routes`,
+	// Test GPX library: the real Kenting Loop ride plus synthetic edge cases.
+	`--mount=${ path.join( root, 'tests/fixtures/uploads/gpx' ) }:/wordpress/wp-content/uploads/gpx`,
 	`--blueprint=${ path.join( root, 'tests/e2e/blueprint.json' ) }`,
 	'--define-bool',
 	'WP_DEBUG',

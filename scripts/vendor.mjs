@@ -1,0 +1,116 @@
+/**
+ * Copies third-party runtime files into plugin/assets/vendor/ and verifies
+ * them against the checksums recorded in vendor.json.
+ *
+ * The source is the package installed by npm, whose integrity is pinned in
+ * package-lock.json, so the copied files are exactly the official release.
+ *
+ * Usage:
+ *   node scripts/vendor.mjs verify   Fail if any vendored file differs from vendor.json (run by npm run check).
+ *   node scripts/vendor.mjs update   Re-copy the files and rewrite their checksums (deliberate updates only).
+ */
+
+import { createHash } from 'node:crypto';
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(
+	path.dirname( fileURLToPath( import.meta.url ) ),
+	'..'
+);
+const manifestPath = path.join( root, 'vendor.json' );
+
+/**
+ * One vendored package.
+ *
+ * @typedef {Object} VendorPackage
+ * @property {string}                 version Exact version expected in node_modules.
+ * @property {string}                 source  Directory inside node_modules to copy from.
+ * @property {string}                 target  Directory under plugin/assets/vendor/ to copy to.
+ * @property {Record<string, string>} files   Relative file path to SHA-256 hex digest.
+ */
+
+/** @type {Record<string, VendorPackage>} */
+const manifest = JSON.parse( readFileSync( manifestPath, 'utf8' ) );
+
+/**
+ * SHA-256 digest of a file.
+ *
+ * @param {string} file Absolute path.
+ * @return {string} Lowercase hex digest.
+ */
+function sha256( file ) {
+	return createHash( 'sha256' )
+		.update( readFileSync( file ) )
+		.digest( 'hex' );
+}
+
+const mode = process.argv[ 2 ];
+let failures = 0;
+
+for ( const [ name, pkg ] of Object.entries( manifest ) ) {
+	const target = path.join( root, 'plugin/assets/vendor', pkg.target );
+
+	if ( mode === 'update' ) {
+		const installed = JSON.parse(
+			readFileSync(
+				path.join( root, 'node_modules', name, 'package.json' ),
+				'utf8'
+			)
+		).version;
+
+		if ( installed !== pkg.version ) {
+			process.stderr.write(
+				`${ name }: installed ${ installed }, vendor.json expects ${ pkg.version }.\n`
+			);
+			process.exit( 1 );
+		}
+
+		for ( const file of Object.keys( pkg.files ) ) {
+			const to = path.join( target, file );
+			mkdirSync( path.dirname( to ), { recursive: true } );
+			copyFileSync(
+				path.join( root, 'node_modules', name, pkg.source, file ),
+				to
+			);
+			pkg.files[ file ] = sha256( to );
+		}
+	} else if ( mode === 'verify' ) {
+		for ( const [ file, expected ] of Object.entries( pkg.files ) ) {
+			const actual = existsSync( path.join( target, file ) )
+				? sha256( path.join( target, file ) )
+				: 'missing';
+
+			if ( actual !== expected ) {
+				process.stderr.write(
+					`${ name } ${ file }: checksum ${ actual }, expected ${ expected }.\n`
+				);
+				failures++;
+			}
+		}
+	} else {
+		process.stderr.write( 'Usage: vendor.mjs verify|update\n' );
+		process.exit( 2 );
+	}
+}
+
+if ( mode === 'update' ) {
+	writeFileSync(
+		manifestPath,
+		JSON.stringify( manifest, null, '\t' ) + '\n'
+	);
+	process.stdout.write(
+		'Vendored files copied and checksums recorded in vendor.json.\n'
+	);
+} else if ( failures > 0 ) {
+	process.exit( 1 );
+} else {
+	process.stdout.write( 'Vendored files match vendor.json.\n' );
+}

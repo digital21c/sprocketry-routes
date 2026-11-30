@@ -22,6 +22,7 @@ const STEPS = [
 	[ 'PHP unit tests and coverage', 'test:php' ],
 	[ 'JavaScript unit tests and coverage', 'test:js' ],
 	[ 'End-to-end tests', 'test:e2e' ],
+	[ 'Vendored file checksums', 'vendor:verify' ],
 	[ 'Dependency audit', 'audit' ],
 ];
 

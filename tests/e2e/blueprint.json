@@ -4,6 +4,236 @@
 		{
 			"step": "activatePlugin",
 			"pluginPath": "sprocketry-routes/sprocketry-routes.php"
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"term",
+				"create",
+				"category",
+				"GPX Cycling Taiwan",
+				"--slug=gpx-cycling-taiwan"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"term",
+				"create",
+				"category",
+				"E2E Tests",
+				"--slug=e2e-tests"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Compatibility",
+				"--post_name=compat",
+				"--post_content=[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Two maps",
+				"--post_name=two-maps",
+				"--post_content=[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\"]\n\n[gpx-view category=\"e2e-tests\" gpx-file=\"two-segments.gpx\" color=\"#ff0000\" width=\"3\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Same file twice",
+				"--post_name=same-twice",
+				"--post_content=[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\"]\n\n[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Parts switched off",
+				"--post_name=parts-off",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"two-segments.gpx\" chart=\"no\" stats=\"no\" download=\"no\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Miles and feet",
+				"--post_name=units",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"two-segments.gpx\" distance-unit=\"mi\" elevation-unit=\"ft\" tiles=\"cyclosm\" map-height=\"300\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Invalid attributes",
+				"--post_name=invalid-attributes",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"two-segments.gpx\" width=\"99\" colour=\"red\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Missing file",
+				"--post_name=missing-file",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"missing.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Unknown category",
+				"--post_name=unknown-category",
+				"--post_content=[gpx-view category=\"Atlantis\" gpx-file=\"two-segments.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Path traversal",
+				"--post_name=path-traversal",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"../gpx-cycling-taiwan/2026-04-23_Kenting_Loop.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=No elevation",
+				"--post_name=no-elevation",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"no-elevation.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Broken file",
+				"--post_name=broken-file",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"broken.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Glitch",
+				"--post_name=glitch",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"glitch.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Hostile names",
+				"--post_name=hostile-names",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"two-segments.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=List mode",
+				"--post_name=list-mode",
+				"--post_content=[gpx-view category=\"e2e-tests\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Bare shortcode",
+				"--post_name=bare",
+				"--post_content=[gpx-view]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Long post",
+				"--post_name=long-post",
+				"--post_content=<p>Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. Scrolling text. </p>\n\n[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\"]\n\n<p>More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. More text. </p>"
+			]
 		}
 	]
 }

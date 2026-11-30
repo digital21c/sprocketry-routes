@@ -1,0 +1,260 @@
+/**
+ * Unit tests for lib/gpx.js.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import { GpxError, parseGpx } from '../../../../plugin/assets/js/lib/gpx.js';
+import { gpxTrack, pointsXml } from '../../helpers/gpx.js';
+
+const A = { lat: 21.95, lon: 120.79, ele: 10, time: '2026-04-23T00:00:00Z' };
+const B = { lat: 21.96, lon: 120.8, ele: 20, time: '2026-04-23T00:01:00Z' };
+const C = { lat: 21.97, lon: 120.81, ele: 15, time: '2026-04-23T00:02:00Z' };
+
+/**
+ * Parses text and returns the thrown GpxError's code.
+ *
+ * @param {string} text GPX text.
+ * @return {string} Error code.
+ */
+function errorCode( text ) {
+	try {
+		parseGpx( text );
+	} catch ( error ) {
+		expect( error ).toBeInstanceOf( GpxError );
+		return /** @type {GpxError} */ ( error ).code;
+	}
+
+	throw new Error( 'expected parseGpx to throw' );
+}
+
+describe( 'parseGpx', () => {
+	it( 'reads track points with elevation and time', () => {
+		const track = parseGpx( gpxTrack( [ [ A, B ] ] ) );
+
+		expect( track.name ).toBe( 'Test ride' );
+		expect( track.segments ).toEqual( [
+			[
+				{
+					lat: 21.95,
+					lon: 120.79,
+					ele: 10,
+					time: Date.UTC( 2026, 3, 23, 0, 0 ),
+				},
+				{
+					lat: 21.96,
+					lon: 120.8,
+					ele: 20,
+					time: Date.UTC( 2026, 3, 23, 0, 1 ),
+				},
+			],
+		] );
+		expect( track.waypoints ).toEqual( [] );
+		expect( track.emptySegments ).toBe( 0 );
+	} );
+
+	it( 'keeps segments separate and counts empty ones', () => {
+		const track = parseGpx( gpxTrack( [ [ A, B ], [], [ C ] ] ) );
+
+		expect( track.segments ).toHaveLength( 2 );
+		expect( track.segments[ 1 ] ).toHaveLength( 1 );
+		expect( track.emptySegments ).toBe( 1 );
+	} );
+
+	it( 'reads GPX 1.0 and files without a namespace', () => {
+		const points = pointsXml( 'trkpt', [ A, B ] );
+
+		for ( const open of [
+			'<gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0">',
+			'<gpx>',
+		] ) {
+			const track = parseGpx(
+				`${ open }<trk><trkseg>${ points }</trkseg></trk></gpx>`
+			);
+
+			expect( track.segments[ 0 ] ).toHaveLength( 2 );
+		}
+	} );
+
+	it( 'falls back to routes when there are no track points', () => {
+		const text =
+			'<gpx><rte><name>Planned</name>' +
+			pointsXml( 'rtept', [ A, B ] ) +
+			'</rte><rte>' +
+			pointsXml( 'rtept', [ C, A ] ) +
+			'</rte></gpx>';
+
+		const track = parseGpx( text );
+
+		expect( track.name ).toBe( 'Planned' );
+		expect( track.segments ).toHaveLength( 2 );
+	} );
+
+	it( 'prefers tracks over routes when a file has both', () => {
+		const route = `<rte>${ pointsXml( 'rtept', [ C, C, C ] ) }</rte>`;
+		const track = parseGpx( gpxTrack( [ [ A, B ] ], route ) );
+
+		expect( track.segments ).toEqual( [
+			[
+				expect.objectContaining( { lat: 21.95 } ),
+				expect.objectContaining( { lat: 21.96 } ),
+			],
+		] );
+	} );
+
+	it( 'takes the name from metadata when the track has none', () => {
+		const text =
+			'<gpx><metadata><name>From metadata</name></metadata>' +
+			`<trk><trkseg>${ pointsXml( 'trkpt', [ A, B ] ) }</trkseg></trk></gpx>`;
+
+		expect( parseGpx( text ).name ).toBe( 'From metadata' );
+	} );
+
+	it( 'returns an empty name when the file has none', () => {
+		const text = `<gpx><trk><trkseg>${ pointsXml( 'trkpt', [ A, B ] ) }</trkseg></trk></gpx>`;
+
+		expect( parseGpx( text ).name ).toBe( '' );
+	} );
+
+	it( 'reads names as plain text, never markup', () => {
+		const text = gpxTrack(
+			[ [ A, B ] ],
+			'<wpt lat="21.95" lon="120.79"><name>&lt;img src=x onerror=alert(1)&gt;</name></wpt>',
+			'&lt;script&gt;alert(1)&lt;/script&gt;'
+		);
+
+		const track = parseGpx( text );
+
+		expect( track.name ).toBe( '<script>alert(1)</script>' );
+		expect( track.waypoints[ 0 ]?.name ).toBe(
+			'<img src=x onerror=alert(1)>'
+		);
+	} );
+
+	it( 'reads waypoints and skips broken ones', () => {
+		const waypoints =
+			'<wpt lat="21.95" lon="120.79"><name>Café</name></wpt>' +
+			'<wpt lat="95" lon="120"><name>Off the map</name></wpt>' +
+			'<wpt lon="120"><name>No latitude</name></wpt>' +
+			'<wpt lat="22" lon="121"></wpt>';
+
+		const track = parseGpx( gpxTrack( [ [ A, B ] ], waypoints ) );
+
+		expect( track.waypoints ).toEqual( [
+			{ lat: 21.95, lon: 120.79, name: 'Café' },
+			{ lat: 22, lon: 121, name: '' },
+		] );
+	} );
+
+	it( 'treats missing or unreadable elevation as null', () => {
+		const track = parseGpx(
+			gpxTrack( [
+				[
+					{ ...A, ele: null },
+					{ ...B, ele: 'high' },
+					{ ...C, ele: '' },
+				],
+			] )
+		);
+
+		expect( track.segments[ 0 ]?.map( ( point ) => point.ele ) ).toEqual( [
+			null,
+			null,
+			null,
+		] );
+	} );
+
+	it.each( [
+		[ 'missing', null ],
+		[ 'not a date', 'yesterday' ],
+		[ 'date only', '2026-04-23' ],
+		[ 'impossible date', '2026-13-45T00:00:00Z' ],
+	] )( 'treats a %s timestamp as null', ( _label, time ) => {
+		const track = parseGpx( gpxTrack( [ [ { ...A, time }, B ] ] ) );
+
+		expect( track.segments[ 0 ]?.[ 0 ]?.time ).toBeNull();
+	} );
+
+	it.each( [
+		[
+			'with offset',
+			'2026-04-23T08:00:00+08:00',
+			Date.UTC( 2026, 3, 23, 0, 0 ),
+		],
+		[
+			'with fraction',
+			'2026-04-23T00:00:00.500Z',
+			Date.UTC( 2026, 3, 23, 0, 0, 0, 500 ),
+		],
+	] )( 'reads a timestamp %s', ( _label, time, expected ) => {
+		const track = parseGpx( gpxTrack( [ [ { ...A, time }, B ] ] ) );
+
+		expect( track.segments[ 0 ]?.[ 0 ]?.time ).toBe( expected );
+	} );
+
+	it.each( [
+		[ 'malformed XML', '<gpx><trk>', 'malformed' ],
+		[ 'not XML at all', 'hello', 'malformed' ],
+		[ 'another XML format', '<kml><Document/></kml>', 'not-gpx' ],
+		[ 'no points', '<gpx><trk><trkseg/></trk></gpx>', 'too-few-points' ],
+		[ 'a single point', gpxTrack( [ [ A ] ] ), 'too-few-points' ],
+		[
+			'latitude out of range',
+			gpxTrack( [ [ A, { ...B, lat: 91 } ] ] ),
+			'bad-coordinate',
+		],
+		[
+			'longitude out of range',
+			gpxTrack( [ [ A, { ...B, lon: -181 } ] ] ),
+			'bad-coordinate',
+		],
+		[
+			'non-numeric coordinate',
+			gpxTrack( [ [ A, { ...B, lat: 'north' } ] ] ),
+			'bad-coordinate',
+		],
+		[
+			'empty coordinate',
+			gpxTrack( [ [ A, { ...B, lon: '' } ] ] ),
+			'bad-coordinate',
+		],
+	] )( 'rejects %s', ( _label, text, code ) => {
+		expect( errorCode( text ) ).toBe( code );
+	} );
+
+	it( 'names the bad point in the error message', () => {
+		expect( () =>
+			parseGpx(
+				gpxTrack( [
+					[ A, B ],
+					[ C, { ...A, lat: 100 } ],
+				] )
+			)
+		).toThrow( 'point 4 has missing or out-of-range coordinates' );
+	} );
+
+	it( 'does not expand external entities', () => {
+		const text =
+			'<?xml version="1.0"?><!DOCTYPE gpx [<!ENTITY ext SYSTEM "file:///etc/passwd">]>' +
+			gpxTrack( [ [ A, B ] ], '', '&ext;' ).replace(
+				'<?xml version="1.0" encoding="UTF-8"?>',
+				''
+			);
+
+		/**
+		 * Parses the document, treating a rejection as an empty name.
+		 *
+		 * @return {string} Track name.
+		 */
+		const parsedName = () => {
+			try {
+				return parseGpx( text ).name;
+			} catch {
+				return '';
+			}
+		};
+		const name = parsedName();
+
+		expect( name ).not.toContain( 'root:' );
+	} );
+} );

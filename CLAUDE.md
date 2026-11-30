@@ -10,7 +10,16 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status: planning is done; no code has been written yet.
+Status (2026-11-30):
+- **0.1.0:** tooling and skeleton. Done and committed.
+- **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). Built, and every check passes. It is **awaiting the product manager's acceptance** after the demo, and is not installed on the live site.
+- **Next feature candidates** (the product manager chooses):
+  - site-wide settings page;
+  - list-mode fallback (download links);
+  - GPX upload with point reduction and the GPX-folder `.htaccess` protections;
+  - the first-version shortlist from the backlog.
+
+  The Trip overview map is deferred.
 
 ## Working agreement
 
@@ -545,9 +554,10 @@ tests/
   php/Unit/               PHPUnit + Brain Monkey
   js/unit/                Vitest (+ fast-check)
   e2e/                    Playwright specs, helpers and the Playground blueprint
-  fixtures/gpx/           GPX test files
-scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, release build
+  fixtures/uploads/gpx/   GPX library mounted into the test site: gpx-cycling-taiwan/ (the real Kenting Loop ride) and e2e-tests/ (synthetic edge cases)
+scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, vendoring, release build
 docs/                decisions.md, security.md, dependencies.md, features/
+vendor.json          Version and SHA-256 of each vendored runtime file (verified by npm run check)
 ```
 
 Composer and npm are dev-only. The plugin has no Composer or npm runtime dependencies, and ships its own small PSR-4 autoloader.
@@ -562,11 +572,26 @@ Composer and npm are dev-only. The plugin has no Composer or npm runtime depende
 | `npm run test:js` | Vitest with coverage thresholds |
 | `npm run test:e2e` | Playwright; starts Playground on port 9411 itself |
 | `npm run audit` | `composer audit` and `npm audit` |
-| `npm run wp` | Local WordPress for demos at http://127.0.0.1:9400 (admin login: Playground's built-in account) |
+| `npm run vendor:verify` | Checks vendored files against `vendor.json`. `node scripts/vendor.mjs update` re-copies them, for deliberate updates only. |
+| `npm run wp` | Local WordPress for demos at http://127.0.0.1:9400, with the test posts from `tests/e2e/blueprint.json` (open `/?name=<slug>`). Admin login: Playground's built-in account. Allow about 30 s for the test posts to be created. |
 | `npm run build` | Builds `dist/sprocketry-routes-<version>.zip` from `plugin/` |
 | `npm run format` / `composer lint:fix` | Auto-format JS/CSS/JSON / auto-fix PHPCS issues |
 
 The first run of the end-to-end tests needs Playwright's Chromium (`npx playwright install chromium`).
+
+### Testing conventions (learned while building 0.2.0)
+
+- **PHP unit tests:**
+  - Declare the class under test with `#[CoversClass]` and every collaborator they run with `#[UsesClass]`. Otherwise strict coverage metadata marks the test risky and discards its coverage.
+  - Use `TestCase::at()` / `array_at()` for checked array access under PHPStan.
+- **JavaScript:** keep logic in `plugin/assets/js/lib/` (pure, unit-tested). Viewer DOM code is unit-tested with jsdom. Only `viewer/map.js` (Leaflet glue) and `viewer/index.js` are left to the end-to-end tests.
+- **End-to-end tests:**
+  - Import `test` from `tests/e2e/helpers/fixtures.js`, which answers all tile requests with a blank image.
+  - Open posts with `openPost( page, slug )`.
+  - New test posts and GPX fixtures go in `tests/e2e/blueprint.json` and `tests/fixtures/uploads/gpx/`. Keep `long-post` the last post the blueprint creates, because Playwright waits for it before starting.
+  - Phone-only tests go in `tests/e2e/touch.spec.js`, which runs on the Pixel 7 project and sends real touches through CDP.
+- **Compatibility:** `tests/js/unit/compat/kenting.test.js` pins the figures GPX Viewer showed for the real ride. Never change them to make a test pass.
+- **Avoid `pkill -f` patterns that appear in your own command line.** They kill the shell running the command. Stop servers by port (`fuser -k <port>/tcp`) instead.
 - **Licence:** **GPL v2 or later**. Leaflet and the Leaflet GPX add-on are BSD.
 - **Old plugin source for reference:** `https://downloads.wordpress.org/plugin/gpx-viewer.2.3.2.zip`. Extract it outside the repo, and treat it as reference only.
 

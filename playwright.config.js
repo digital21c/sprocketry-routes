@@ -27,11 +27,20 @@ export default defineConfig( {
 		{
 			name: 'desktop-chromium',
 			use: { ...devices[ 'Desktop Chrome' ] },
+			testIgnore: /touch\.spec\.js/,
+		},
+		{
+			// A phone: mobile user agent, touch screen, narrow viewport.
+			name: 'phone-chromium',
+			use: { ...devices[ 'Pixel 7' ] },
+			testMatch: /touch\.spec\.js/,
 		},
 	],
 	webServer: {
 		command: `node scripts/playground.mjs --port ${ PORT }`,
-		url: `http://127.0.0.1:${ PORT }/wp-json/`,
+		// Playground answers requests before its blueprint has finished, so wait
+		// for the last test post the blueprint creates (it redirects once it exists).
+		url: `http://127.0.0.1:${ PORT }/?name=long-post`,
 		reuseExistingServer: false,
 		timeout: 240_000,
 		stdout: 'ignore',

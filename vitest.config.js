@@ -15,7 +15,13 @@ export default defineConfig( {
 		coverage: {
 			provider: 'v8',
 			include: [ 'plugin/assets/js/**/*.js' ],
-			exclude: [ 'plugin/assets/vendor/**' ],
+			exclude: [
+				'plugin/assets/vendor/**',
+				// Leaflet glue and the module entry point need a real browser
+				// (map layout, tiles, full screen); the end-to-end tests cover them.
+				'plugin/assets/js/viewer/map.js',
+				'plugin/assets/js/viewer/index.js',
+			],
 			reporter: [ 'text', 'html', 'lcov' ],
 			reportsDirectory: 'coverage/js',
 			thresholds: {

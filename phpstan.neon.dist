@@ -13,6 +13,8 @@ parameters:
 		- tests/php
 	excludePaths:
 		- plugin/assets/vendor (?)
+		# WordPress class stand-ins; PHPStan already knows the real classes.
+		- tests/php/Stubs
 	tmpDir: .phpstan-cache
 	reportUnmatchedIgnoredErrors: true
 	checkUninitializedProperties: true

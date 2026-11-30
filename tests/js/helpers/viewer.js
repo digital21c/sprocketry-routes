@@ -1,0 +1,147 @@
+/**
+ * Builders for viewer markup in unit tests, mirroring the server's HTML
+ * (plugin/src/Rendering/ViewerRenderer.php).
+ */
+
+/**
+ * Translated strings as the server sends them (English).
+ */
+export const STRINGS = {
+	unavailable: 'This route map is unavailable.',
+	noElevation: 'No elevation data in this track.',
+	chartLabel:
+		'Elevation chart. Use the left and right arrow keys to move along the route.',
+	distanceAxis: 'Distance',
+	elevationAxis: 'Elevation',
+	readout: '{distance} · {elevation}',
+	duration: '{hours} h {minutes} min',
+	notAvailable: '—',
+	editorsOnly: 'Sprocketry Routes: visible to editors only',
+	invalidFile: 'The GPX file could not be read: {reason}',
+	warnElevation: 'Implausible elevation at {km} km.',
+	warnTimeBackward: 'Timestamps go backwards at {km} km.',
+	warnTimeFuture: 'Timestamp in the future at {km} km.',
+	warnSpeed:
+		'Implausible speed of {speed} km/h at {km} km (possible GPS glitch).',
+	warnJump: 'Jump of {jump} m between consecutive points at {km} km.',
+	warnDuplicate: 'Duplicate consecutive points at {km} km.',
+	warnEmptySegment: '{count} empty track segment(s) were ignored.',
+	warnTimeMissing: '{count} point(s) have missing or unreadable timestamps.',
+};
+
+/**
+ * A configuration as the server writes it.
+ *
+ * @param {Record<string, unknown>} [overrides] Top-level overrides.
+ * @param {Record<string, unknown>} [settings]  Settings overrides.
+ * @return {import('../../../plugin/assets/js/lib/config.js').ViewerConfig} Configuration (overrides may make it invalid on purpose).
+ */
+export function config( overrides = {}, settings = {} ) {
+	return /** @type {import('../../../plugin/assets/js/lib/config.js').ViewerConfig} */ ( {
+		file: {
+			url: 'https://example.test/gpx/taiwan/loop.gpx',
+			title: 'loop',
+		},
+		settings: {
+			color: '#00ff00',
+			width: 5,
+			mapHeight: 400,
+			tiles: 'osm',
+			distanceUnit: 'km',
+			elevationUnit: 'm',
+			minElevationSpan: 10,
+			chart: true,
+			stats: true,
+			download: true,
+			...settings,
+		},
+		tiles: {
+			osm: {
+				label: 'OpenStreetMap',
+				url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+				attribution: '&copy; OpenStreetMap',
+				maxZoom: 19,
+			},
+		},
+		locale: 'en-AU',
+		isEditor: false,
+		strings: STRINGS,
+		...overrides,
+	} );
+}
+
+/**
+ * Builds a viewer root element and adds it to the document.
+ *
+ * @param {object|string}                                     configuration Configuration object, or raw JSON text.
+ * @param {{chart?: boolean, stats?: boolean, map?: boolean}} [parts]       Which parts to render.
+ * @return {HTMLElement} The viewer root.
+ */
+export function viewerRoot( configuration, parts = {} ) {
+	const { chart = true, stats = true, map = true } = parts;
+	const json =
+		typeof configuration === 'string'
+			? configuration
+			: JSON.stringify( configuration );
+
+	/**
+	 * Creates an element with a class.
+	 *
+	 * @param {string}      tag       Tag name.
+	 * @param {string}      className Class.
+	 * @param {HTMLElement} parent    Parent to append to.
+	 * @return {HTMLElement} The element.
+	 */
+	const element = ( tag, className, parent ) => {
+		const created = document.createElement( tag );
+		created.className = className;
+		parent.append( created );
+		return created;
+	};
+
+	const root = document.createElement( 'div' );
+	root.className = 'spr-routes-viewer';
+	root.id = 'spr-routes-viewer-1';
+
+	if ( map ) {
+		element( 'div', 'spr-routes-viewer__map', root );
+	}
+
+	const header = element( 'div', 'spr-routes-viewer__header', root );
+	element( 'span', 'spr-routes-viewer__title', header ).textContent = 'loop';
+
+	if ( chart ) {
+		element( 'div', 'spr-routes-viewer__chart', root );
+	}
+
+	if ( stats ) {
+		const body = element(
+			'tbody',
+			'',
+			element( 'table', 'spr-routes-viewer__stats', root )
+		);
+
+		for ( const key of [
+			'name',
+			'distance',
+			'min-elevation',
+			'max-elevation',
+			'gain',
+			'loss',
+			'duration',
+		] ) {
+			const row = element( 'tr', '', body );
+			element( 'th', '', row ).textContent = key;
+			const cell = element( 'td', '', row );
+			cell.dataset.stat = key;
+			cell.textContent = '—';
+		}
+	}
+
+	const script = element( 'script', 'spr-routes-viewer__config', root );
+	script.setAttribute( 'type', 'application/json' );
+	script.textContent = json;
+	document.body.append( root );
+
+	return root;
+}

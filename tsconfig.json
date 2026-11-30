@@ -18,7 +18,8 @@
 		"noUnusedParameters": true,
 		"useUnknownInCatchVariables": true,
 		"skipLibCheck": true,
-		"types": [ "node" ]
+		"allowUmdGlobalAccess": true,
+		"types": [ "node", "leaflet" ]
 	},
 	"include": [
 		"plugin/assets/js/**/*.js",

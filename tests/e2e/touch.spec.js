@@ -1,0 +1,98 @@
+/**
+ * End-to-end tests on a phone (touch screen, mobile browser, narrow screen).
+ *
+ * Real touch input is sent through the Chrome DevTools Protocol, so the
+ * browser applies its own touch handling (scrolling, touch-action) exactly as
+ * on a phone.
+ */
+
+import { expect, openPost, test } from './helpers/fixtures.js';
+
+const KENTING = '#spr-routes-viewer-2';
+
+/**
+ * Drags one finger between two points.
+ *
+ * @param {import('@playwright/test').Page} page Browser page.
+ * @param {{x: number, y: number}}          from Start, in CSS pixels.
+ * @param {{x: number, y: number}}          to   End, in CSS pixels.
+ * @return {Promise<void>} Resolves when the finger is lifted.
+ */
+async function drag( page, from, to ) {
+	const cdp = await page.context().newCDPSession( page );
+	const steps = 8;
+
+	await cdp.send( 'Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [ from ],
+	} );
+
+	for ( let step = 1; step <= steps; step++ ) {
+		await cdp.send( 'Input.dispatchTouchEvent', {
+			type: 'touchMove',
+			touchPoints: [
+				{
+					x: from.x + ( ( to.x - from.x ) * step ) / steps,
+					y: from.y + ( ( to.y - from.y ) * step ) / steps,
+				},
+			],
+		} );
+	}
+
+	await cdp.send( 'Input.dispatchTouchEvent', {
+		type: 'touchEnd',
+		touchPoints: [],
+	} );
+	await cdp.detach();
+}
+
+test( 'dragging a finger along the chart moves the dot without scrolling sideways (criterion 10)', async ( {
+	page,
+} ) => {
+	await openPost( page, 'compat' );
+	const root = page.locator( KENTING );
+	const chart = root.getByRole( 'slider' );
+
+	await chart.scrollIntoViewIfNeeded();
+	const box = await chart.boundingBox();
+	expect( box ).not.toBeNull();
+
+	const y = ( box?.y ?? 0 ) + ( box?.height ?? 0 ) / 2;
+
+	await drag(
+		page,
+		{ x: ( box?.x ?? 0 ) + 40, y },
+		{ x: ( box?.x ?? 0 ) + ( box?.width ?? 0 ) - 20, y }
+	);
+
+	await expect( root.locator( 'path.spr-routes-position' ) ).toHaveCount( 1 );
+	expect(
+		Number( await chart.getAttribute( 'aria-valuenow' ) )
+	).toBeGreaterThan( 30 );
+	expect( await page.evaluate( () => window.scrollX ) ).toBe( 0 );
+} );
+
+test( 'one finger on the map scrolls the page and shows the two-finger hint (criterion 33)', async ( {
+	page,
+} ) => {
+	await openPost( page, 'long-post' );
+	const root = page.locator( '#spr-routes-viewer-2' );
+	const map = root.locator( '.spr-routes-viewer__map' );
+
+	await map.scrollIntoViewIfNeeded();
+	const box = await map.boundingBox();
+	expect( box ).not.toBeNull();
+
+	const x = ( box?.x ?? 0 ) + ( box?.width ?? 0 ) / 2;
+	const top = ( box?.y ?? 0 ) + ( box?.height ?? 0 ) * 0.8;
+	const before = await page.evaluate( () => window.scrollY );
+
+	await drag( page, { x, y: top }, { x, y: top - 150 } );
+
+	await expect(
+		root.locator( '.spr-routes-viewer__hint--visible' )
+	).toHaveText( 'Use two fingers to move the map' );
+	await expect
+		.poll( () => page.evaluate( () => window.scrollY ) )
+		.toBeGreaterThan( before );
+} );

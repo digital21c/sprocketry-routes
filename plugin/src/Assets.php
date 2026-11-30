@@ -1,0 +1,85 @@
+<?php
+/**
+ * Front-end scripts and styles.
+ *
+ * @package Sprocketry\Routes
+ */
+
+declare(strict_types=1);
+
+namespace Sprocketry\Routes;
+
+// Refuse direct access: this file must only run inside WordPress.
+// The guard runs when the file is loaded, outside any test's coverage target.
+defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
+
+/**
+ * Registers the viewer's assets once, and enqueues them only when a page
+ * actually contains a viewer (CLAUDE.md, "Loading").
+ *
+ * Registration happens on init rather than wp_enqueue_scripts because block
+ * themes render post content, and so the shortcode, before wp_enqueue_scripts
+ * runs. Assets enqueued during rendering are printed in the footer.
+ */
+final class Assets {
+
+	public const LEAFLET_HANDLE = 'sprocketry-routes-leaflet';
+	public const STYLE_HANDLE   = 'sprocketry-routes';
+	public const MODULE_ID      = 'sprocketry-routes-viewer';
+
+	/**
+	 * Version of the vendored Leaflet files (see vendor.json).
+	 */
+	public const LEAFLET_VERSION = '1.9.4';
+
+	/**
+	 * Creates the asset registry.
+	 *
+	 * @param string $main_file Absolute path of the main plugin file.
+	 */
+	public function __construct(
+		private readonly string $main_file
+	) {}
+
+	/**
+	 * Registers styles, the Leaflet script and the viewer module.
+	 */
+	public function register(): void {
+		$url = plugin_dir_url( $this->main_file );
+
+		wp_register_style(
+			self::LEAFLET_HANDLE,
+			$url . 'assets/vendor/leaflet/dist/leaflet.css',
+			array(),
+			self::LEAFLET_VERSION
+		);
+		wp_register_style(
+			self::STYLE_HANDLE,
+			$url . 'assets/css/sprocketry-routes.css',
+			array( self::LEAFLET_HANDLE ),
+			Plugin::VERSION
+		);
+		wp_register_script(
+			self::LEAFLET_HANDLE,
+			$url . 'assets/vendor/leaflet/dist/leaflet.js',
+			array(),
+			self::LEAFLET_VERSION,
+			array( 'in_footer' => true )
+		);
+		wp_register_script_module(
+			self::MODULE_ID,
+			$url . 'assets/js/viewer/index.js',
+			array(),
+			Plugin::VERSION
+		);
+	}
+
+	/**
+	 * Enqueues everything a viewer needs. Safe to call once per viewer.
+	 */
+	public function enqueue_viewer(): void {
+		wp_enqueue_style( self::STYLE_HANDLE );
+		wp_enqueue_script( self::LEAFLET_HANDLE );
+		wp_enqueue_script_module( self::MODULE_ID );
+	}
+}

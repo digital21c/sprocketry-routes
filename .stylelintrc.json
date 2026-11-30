@@ -13,6 +13,13 @@
 			{
 				"message": "Custom properties must use the plugin prefix \"--spr-routes-\"."
 			}
+		],
+		"rule-empty-line-before": [
+			"always-multi-line",
+			{
+				"except": [ "first-nested" ],
+				"ignore": [ "after-comment" ]
+			}
 		]
 	}
 }
