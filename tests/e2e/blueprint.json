@@ -1,0 +1,9 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"steps": [
+		{
+			"step": "activatePlugin",
+			"pluginPath": "sprocketry-routes/sprocketry-routes.php"
+		}
+	]
+}

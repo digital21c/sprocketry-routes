@@ -1,0 +1,15 @@
+/**
+ * Sprocketry Routes front-end styles.
+ *
+ * Every class uses the "spr-routes-" prefix and every adjustable value is a
+ * custom property, so site-wide settings and the theme can override them
+ * without touching this file (CLAUDE.md, "Settings").
+ */
+
+.spr-routes-map {
+	--spr-routes-map-height: 400px;
+
+	position: relative;
+	width: 100%;
+	height: var(--spr-routes-map-height);
+}

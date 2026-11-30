@@ -1,0 +1,31 @@
+{
+	"//": "Type-checks JavaScript through JSDoc annotations. Nothing is compiled (noEmit): shipped files are the source files.",
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"lib": [ "ES2023", "DOM", "DOM.Iterable" ],
+		"allowJs": true,
+		"checkJs": true,
+		"noEmit": true,
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true,
+		"noImplicitOverride": true,
+		"noImplicitReturns": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"useUnknownInCatchVariables": true,
+		"skipLibCheck": true,
+		"types": [ "node" ]
+	},
+	"include": [
+		"plugin/assets/js/**/*.js",
+		"tests/js/**/*.js",
+		"tests/e2e/**/*.js",
+		"scripts/**/*.mjs",
+		"*.config.js"
+	],
+	"exclude": [ "plugin/assets/vendor/**" ]
+}

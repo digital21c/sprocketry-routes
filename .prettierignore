@@ -1,0 +1,13 @@
+node_modules/
+vendor/
+coverage/
+dist/
+test-results/
+playwright-report/
+plugin/assets/vendor/
+composer.lock
+package-lock.json
+# PHP is formatted by PHPCS, not Prettier.
+*.php
+# Markdown documents are prose maintained by hand.
+*.md

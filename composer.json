@@ -1,0 +1,54 @@
+{
+	"name": "sprocketry/sprocketry-routes",
+	"description": "Dev tooling for the Sprocketry Routes WordPress plugin. Nothing here ships: the plugin in plugin/ has no Composer runtime dependencies.",
+	"type": "project",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.3"
+	},
+	"require-dev": {
+		"brain/monkey": "^2.8",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.2",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"phpstan/extension-installer": "^1.4",
+		"phpstan/phpstan": "^2.3",
+		"phpstan/phpstan-deprecation-rules": "^2.0",
+		"phpstan/phpstan-strict-rules": "^2.0",
+		"phpunit/phpunit": "^12.5",
+		"szepeviktor/phpstan-wordpress": "^2.0",
+		"wp-coding-standards/wpcs": "^3.4"
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"Sprocketry\\Routes\\": "plugin/src/",
+			"Sprocketry\\Routes\\Tests\\": "tests/php/"
+		}
+	},
+	"config": {
+		"platform": {
+			"php": "8.3.0"
+		},
+		"sort-packages": true,
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true,
+			"phpstan/extension-installer": true
+		}
+	},
+	"scripts": {
+		"lint": "phpcs",
+		"lint:fix": "phpcbf",
+		"analyse": "phpstan analyse --no-progress --memory-limit=1G",
+		"test": "phpunit",
+		"test:coverage": [
+			"@putenv XDEBUG_MODE=coverage",
+			"phpunit --coverage-clover=coverage/php/clover.xml --coverage-text=coverage/php/summary.txt",
+			"node scripts/check-php-coverage.mjs coverage/php/clover.xml 95"
+		],
+		"check": [
+			"@lint",
+			"@analyse",
+			"@test:coverage",
+			"@composer audit"
+		]
+	}
+}

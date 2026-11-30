@@ -423,7 +423,7 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
 
 - **Versions:**
   - **PHP ≥ 8.3.** The live host runs PHP 8.3.
-  - Test on 8.3, 8.4 and 8.5.
+  - Unit tests run on the dev machine's PHP (8.5). End-to-end tests run WordPress on PHP 8.3.
   - WordPress: require ≥ 6.8 and test on the live site's version (7.1).
 - **Strict typing:**
   - `declare(strict_types=1);` in every file.
@@ -437,7 +437,8 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
   - All WordPress hooks are registered in one place, never in constructors.
 - **PHPCS:**
   - **WordPress Coding Standards 3.x** (`WordPress-Extra` + `WordPress-Docs`) and **PHPCompatibilityWP**, with zero errors and warnings.
-  - The only standing exception is PSR-4 file names instead of `class-*.php`. It is configured once in `phpcs.xml.dist` and recorded in `docs/decisions.md`.
+  - The only standing exception is PSR-4 file names instead of `class-*.php`. It is configured once in `phpcs.xml.dist` and recorded in `docs/decisions.md`. Tests are also exempt from the global-prefix rule, because they define WordPress core constants.
+  - The stable PHPCompatibilityWP (2.1) only knows PHP features up to 7.4. Newer PHP versions are guarded by PHPStan and by the end-to-end tests on PHP 8.3 (see "PHP version gap").
 - **PHPStan** at **level max** with the WordPress extension (`szepeviktor/phpstan-wordpress`), with no baseline.
 - **WordPress.org Plugin Check** passes before any release. The plugin is private, but the check still catches security and coding problems. Directory-only rules (readme format, WordPress.org listing requirements) may be ignored.
 
@@ -452,6 +453,7 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
   - Types are checked with TypeScript `checkJs` + `strict` (`tsc --noEmit`). This is dev-only: nothing is compiled.
 - **Linting:**
   - **ESLint** (flat config, WordPress rules via `@wordpress/eslint-plugin`) and **Prettier**, with zero warnings.
+  - Prettier is WordPress's fork (`wp-prettier`, installed under the name `prettier`), which adds the spaces inside parentheses the WordPress style requires. Markdown is excluded from Prettier.
   - CSS is linted with **Stylelint** (`@wordpress/stylelint-config`).
   - All CSS classes use the plugin's prefix, and values come from custom properties.
 
@@ -461,7 +463,9 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
   - **JS:** ≥ 95 % lines and ≥ 90 % branches (Vitest, V8 coverage).
   - **PHP:** ≥ 95 % lines (PHPUnit with PCOV).
 
-  Any file excluded from coverage is listed with its reason in the coverage config. Exclusions are for glue code that only end-to-end tests can reach.
+  Any file excluded from coverage is listed with its reason in the coverage config. Exclusions are for glue code that only end-to-end tests can reach. The standing PHP exclusions are:
+  - the procedural entry files `sprocketry-routes.php` and `uninstall.php`, which PHPUnit's coverage attributes cannot target. They are still tested, and must stay a few lines long.
+  - each class file's `ABSPATH` guard line, marked `// @codeCoverageIgnore`.
 - **Test layers:**
   - **JS unit tests** (Vitest + jsdom). They cover:
     - parsing;
@@ -519,12 +523,50 @@ The change is then demoed, and the product manager accepts it.
   - **PHP 8.5.4 CLI** with `xml`, `dom`, `simplexml`, `mbstring`, `pcov`, `intl`, `curl` and `zip`. **Composer 2.9.5.** Both confirmed on 2026-11-30.
   - Docker is not installed.
 - **PHP version gap:** the dev machine runs PHP 8.5 but the live host runs 8.3, so code must not use features newer than 8.3.
-  - This is enforced statically: PHPCompatibilityWP uses `testVersion` `8.3-`, and PHPStan uses `phpVersion` `80300`.
-  - The end-to-end tests run WordPress Playground on **PHP 8.3**, which matches the live host.
+  - **Static check:** PHPStan analyses as PHP 8.3 (`phpVersion` `80300`). Composer resolves dev packages as if on PHP 8.3 (`config.platform.php`). PHPCompatibilityWP adds checks up to PHP 7.4.
+  - **Runtime check:** the end-to-end tests run WordPress Playground on **PHP 8.3**, which matches the live host. They load every plugin file, so a syntax error from a newer PHP version fails them.
 - **Local WordPress:** use **WordPress Playground CLI** (`@wp-playground/cli`), which runs WordPress inside Node with no Docker. Use it for manual testing, demos and the end-to-end tests. Never develop or test against the live site.
   - WordPress's own PHPUnit integration suite needs MySQL/Docker, so it is not used unless Docker is installed later. Brain Monkey unit tests plus Playwright end-to-end tests cover that ground.
 - **Live host:** Apache 2.4, PHP 8.3, WordPress 7.1.
 - **Git:** use Git for version history. Commit only when the user asks.
+
+### Project layout
+
+```
+plugin/              Everything that ships, and nothing else (the release allowlist)
+  sprocketry-routes.php   Bootstrap and plugin header (kept minimal)
+  uninstall.php           Deletes the settings option only
+  src/                    PHP classes, namespace Sprocketry\Routes (PSR-4, own autoloader)
+  assets/js/              Browser ES modules; lib/ holds pure logic
+  assets/css/             Styles (prefix spr-routes-)
+  assets/vendor/          Third-party code copied from official releases (see docs/dependencies.md)
+  languages/              Translations
+tests/
+  php/Unit/               PHPUnit + Brain Monkey
+  js/unit/                Vitest (+ fast-check)
+  e2e/                    Playwright specs, helpers and the Playground blueprint
+  fixtures/gpx/           GPX test files
+scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, release build
+docs/                decisions.md, security.md, dependencies.md, features/
+```
+
+Composer and npm are dev-only. The plugin has no Composer or npm runtime dependencies, and ships its own small PSR-4 autoloader.
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run check` | **Definition of done:** runs every check below in order, stopping at the first failure |
+| `npm run lint:php` / `analyse:php` / `test:php` | PHPCS / PHPStan / PHPUnit with the 95 % coverage gate |
+| `npm run lint:js` / `format:check` / `lint:css` / `typecheck` | ESLint / Prettier / Stylelint / TypeScript |
+| `npm run test:js` | Vitest with coverage thresholds |
+| `npm run test:e2e` | Playwright; starts Playground on port 9411 itself |
+| `npm run audit` | `composer audit` and `npm audit` |
+| `npm run wp` | Local WordPress for demos at http://127.0.0.1:9400 (admin login: Playground's built-in account) |
+| `npm run build` | Builds `dist/sprocketry-routes-<version>.zip` from `plugin/` |
+| `npm run format` / `composer lint:fix` | Auto-format JS/CSS/JSON / auto-fix PHPCS issues |
+
+The first run of the end-to-end tests needs Playwright's Chromium (`npx playwright install chromium`).
 - **Licence:** **GPL v2 or later**. Leaflet and the Leaflet GPX add-on are BSD.
 - **Old plugin source for reference:** `https://downloads.wordpress.org/plugin/gpx-viewer.2.3.2.zip`. Extract it outside the repo, and treat it as reference only.
 

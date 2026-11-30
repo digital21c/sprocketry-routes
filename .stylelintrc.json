@@ -1,0 +1,18 @@
+{
+	"extends": "@wordpress/stylelint-config",
+	"ignoreFiles": [ "plugin/assets/vendor/**" ],
+	"rules": {
+		"selector-class-pattern": [
+			"^spr-routes-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9]+(?:-[a-z0-9]+)*)?(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?$",
+			{
+				"message": "Classes must use the plugin prefix \"spr-routes-\" (CLAUDE.md, \"JavaScript\")."
+			}
+		],
+		"custom-property-pattern": [
+			"^spr-routes-[a-z0-9-]+$",
+			{
+				"message": "Custom properties must use the plugin prefix \"--spr-routes-\"."
+			}
+		]
+	}
+}

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	PHPUnit configuration for Sprocketry Routes unit tests.
+
+	WordPress is mocked with Brain Monkey; no database or WordPress install is
+	needed. Coverage is collected with PCOV and the threshold is enforced by
+	scripts/check-php-coverage.mjs (see composer.json "test:coverage").
+-->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="tests/php/bootstrap.php"
+	cacheDirectory=".phpunit.cache"
+	colors="true"
+	executionOrder="random"
+	requireCoverageMetadata="true"
+	beStrictAboutCoverageMetadata="true"
+	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
+	failOnNotice="true"
+	failOnDeprecation="true"
+	failOnPhpunitDeprecation="true"
+	failOnEmptyTestSuite="true"
+	displayDetailsOnTestsThatTriggerWarnings="true"
+	displayDetailsOnTestsThatTriggerNotices="true"
+	displayDetailsOnTestsThatTriggerDeprecations="true"
+>
+	<testsuites>
+		<testsuite name="unit">
+			<directory>tests/php/Unit</directory>
+		</testsuite>
+	</testsuites>
+
+	<source>
+		<include>
+			<directory suffix=".php">plugin</directory>
+		</include>
+		<exclude>
+			<!-- Third-party code copied from official releases. -->
+			<directory>plugin/assets/vendor</directory>
+			<!--
+				Procedural entry files. PHPUnit coverage attributes can only target
+				classes and functions, so their lines can never be attributed to a
+				test. Their behaviour is still tested: PluginFilesTest runs both
+				files, and the end-to-end tests activate the plugin in WordPress.
+				Keep these files to a few lines and put all logic in classes.
+			-->
+			<file>plugin/sprocketry-routes.php</file>
+			<file>plugin/uninstall.php</file>
+		</exclude>
+	</source>
+</phpunit>

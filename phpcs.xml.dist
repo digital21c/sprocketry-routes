@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<!--
+	PHP_CodeSniffer ruleset for Sprocketry Routes.
+
+	Standards: WordPress-Extra + WordPress-Docs (WPCS 3.x) and PHPCompatibilityWP.
+	Zero errors and zero warnings are required (see CLAUDE.md, "Engineering standards").
+-->
+<ruleset name="Sprocketry Routes">
+	<description>Coding standards for the Sprocketry Routes plugin.</description>
+
+	<file>plugin</file>
+	<file>tests/php</file>
+
+	<!-- Third-party code copied in from official releases is not ours to restyle. -->
+	<exclude-pattern>plugin/assets/vendor/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="cache" value=".phpcs-cache"/>
+	<arg name="parallel" value="8"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<!-- The live host runs PHP 8.3; WordPress 6.8 is the minimum supported version. -->
+	<config name="testVersion" value="8.3-"/>
+	<config name="minimum_wp_version" value="6.8"/>
+
+	<rule ref="WordPress-Extra"/>
+	<rule ref="WordPress-Docs"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<!-- Every PHP file declares strict types. -->
+	<rule ref="Generic.PHP.RequireStrictTypes"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="sprocketry-routes"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="sprocketry_routes"/>
+				<element value="Sprocketry\Routes"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!--
+		Standing exception (docs/decisions.md): classes use PSR-4 file names
+		(e.g. src/Plugin.php) instead of WordPress-style class-*.php names.
+	-->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>plugin/src/*</exclude-pattern>
+		<exclude-pattern>tests/php/*</exclude-pattern>
+	</rule>
+
+	<!--
+		Tests deliberately define WordPress core constants (ABSPATH,
+		WP_UNINSTALL_PLUGIN) and use fixture namespaces, so the prefix rule for
+		plugin globals does not apply to them.
+	-->
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<exclude-pattern>tests/php/*</exclude-pattern>
+	</rule>
+</ruleset>

@@ -1,0 +1,25 @@
+# PHPStan configuration for Sprocketry Routes.
+#
+# Level max with strict and deprecation rules (loaded by phpstan/extension-installer)
+# and WordPress stubs (szepeviktor/phpstan-wordpress). No baseline is allowed.
+#
+# phpVersion pins analysis to PHP 8.3, the live host's version, so features
+# newer than 8.3 are reported even though the dev machine runs PHP 8.5.
+parameters:
+	level: max
+	phpVersion: 80300
+	paths:
+		- plugin
+		- tests/php
+	excludePaths:
+		- plugin/assets/vendor (?)
+	tmpDir: .phpstan-cache
+	reportUnmatchedIgnoredErrors: true
+	checkUninitializedProperties: true
+	checkBenevolentUnionTypes: true
+	reportPossiblyNonexistentGeneralArrayOffset: true
+	reportPossiblyNonexistentConstantArrayOffset: true
+	reportAnyTypeWideningInVarTag: true
+	checkMissingCallableSignature: true
+	checkTooWideReturnTypesInProtectedAndPublicMethods: true
+	checkImplicitMixed: true
