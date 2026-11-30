@@ -4,7 +4,9 @@ Guidance for working in this repository.
 
 ## Project
 
-A new WordPress plugin that replaces axelkeller's **GPX Viewer** plugin (v2.3.2) on a personal cycling blog, <https://sprocketry.wilsonconnect.com/> (WordPress 7.1.x, custom theme `sprocketry_202508`). It displays bicycle routes from GPX files on a map with an elevation profile, statistics and a download button, and simplifies GPX files on upload.
+**Sprocketry Routes** is a new WordPress plugin that replaces axelkeller's **GPX Viewer** plugin (v2.3.2) on a personal cycling blog, <https://sprocketry.wilsonconnect.com/> (WordPress 7.1.x, custom theme `sprocketry_202508`).
+
+The plugin is **for the user's own blog only and will not be published** on WordPress.org or anywhere else. It displays bicycle routes from GPX files on a map with an elevation profile, statistics and a download button, and simplifies GPX files on upload.
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
@@ -86,11 +88,22 @@ Existing posts must keep working without edits.
   - `gpx-file` is the full filename **including** `.gpx`.
   - The displayed title is the filename without `.gpx`.
 - **Optional attributes:** `color="#rrggbb"`, `width="<number>"`.
-- **List mode:** `[gpx-view category="<category>"]` (no `gpx-file`) showed a selectable list of the category's files. On 2026-11-30, none of the 12 published posts using `[gpx-view]` used list mode; all were single-map. Its future is an open decision.
+- **List mode:** `[gpx-view category="<category>"]` (no `gpx-file`) showed a selectable list of the category's files. On 2026-11-30, none of the 12 published posts using `[gpx-view]` used list mode; all were single-map. Decided by the product manager on 2026-11-30 (option C):
+  - **Until the Trip overview map is built:** readers see a plain list of download links for the category's GPX files, and editors see a notice that the overview is not yet available. There are no forms, no page reloads and no visitor style pickers.
+  - **Later:** the same shortcode becomes the **Trip overview map** (see the feature backlog). Building it is **deferred to a later stage** of the project.
 - **Editor mode:** `[gpx-view]` (no attributes) opened the old track editor. Editing is out of scope, so render nothing or a short notice.
 - **File storage:** `wp-content/uploads/gpx/<category-slug>/<file>.gpx`. Keep this layout, and serve download links from it.
 - **Old settings:** these lived in the option `gpx_viewer_options` with keys `map_type` (`osm`/`otm`), `def_pos_lat`, `def_pos_lon`, `distance_unit`, `height_unit`, `step_min`, `min_xy_derivation`, `min_el_derivation`. Use them only to read defaults once on migration. The new plugin stores its own option.
-- **Plugin identity:** use a new plugin slug and text domain, **not** `gpx-viewer`, so WordPress.org updates to the old plugin can never overwrite this one. The two plugins must not be active at the same time, because both register `[gpx-view]`. Detect the clash and show an admin notice.
+- **Plugin identity:**
+  - Name: **Sprocketry Routes**. Slug, folder and text domain: `sprocketry-routes`. The slug was unused on WordPress.org as of 2026-11-30.
+  - The plugin header includes `Update URI: false`, so WordPress never offers an update for it from WordPress.org, even if a plugin with the same slug is published there later.
+  - The two plugins must not be active at the same time, because both register `[gpx-view]`. Detect the clash and show an admin notice.
+- **Code identifiers** (engineer's decision):
+  - PHP namespace `Sprocketry\Routes`.
+  - Prefix `sprocketry_routes_` for options, hooks, nonces and handles.
+  - The settings option is `sprocketry_routes_settings`.
+  - CSS class prefix `spr-routes-`.
+  - JS global (if any) `SprocketryRoutes`.
 
 ## Architecture rules
 
@@ -168,6 +181,7 @@ Rules:
 
   The old plugin's `gpxCleaner.js` (`reducePoints`, `DouglasPeucker`, `getLength`) is GPL and may be reused with attribution.
 - Points that are kept retain their original lat/lon/ele/time unchanged.
+- **Only the reduced file is stored.** No copy of the original, unreduced upload is kept (product manager, 2026-11-30). This makes the before/after preview and the post-reduction verification the safeguards against bad reduction settings, so both are mandatory before saving.
 - Write the result as **GPX 1.1**, rebuilt from parsed data (coordinates, elevation, time, names). Never pass the original XML through.
 
 ## Data integrity
@@ -401,7 +415,7 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
 - **Versioning:**
   - Semantic versioning.
   - `CHANGELOG.md` in Keep a Changelog format.
-  - A `readme.txt` in WordPress.org format.
+  - A `README.md` covering installation, shortcodes, attributes and settings. No WordPress.org `readme.txt` is needed, because the plugin is private.
 - **Internationalisation:** every user-visible string is translatable with the plugin's text domain. JS strings use `wp_set_script_translations`.
 - **Accessibility:** WCAG 2.2 AA for controls, text and contrast. All map controls are keyboard-operable with accessible names.
 
@@ -425,7 +439,7 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
   - **WordPress Coding Standards 3.x** (`WordPress-Extra` + `WordPress-Docs`) and **PHPCompatibilityWP**, with zero errors and warnings.
   - The only standing exception is PSR-4 file names instead of `class-*.php`. It is configured once in `phpcs.xml.dist` and recorded in `docs/decisions.md`.
 - **PHPStan** at **level max** with the WordPress extension (`szepeviktor/phpstan-wordpress`), with no baseline.
-- **WordPress.org Plugin Check** passes before any release.
+- **WordPress.org Plugin Check** passes before any release. The plugin is private, but the check still catches security and coding problems. Directory-only rules (readme format, WordPress.org listing requirements) may be ignored.
 
 ### JavaScript
 
@@ -502,8 +516,11 @@ The change is then demoed, and the product manager accepts it.
 ## Development environment
 
 - **Dev machine:** Ubuntu 26.04 with Node 26 and npm.
-  - **PHP CLI and Composer are not installed.** Install them with the PHP extensions `xml`, `mbstring` and `pcov`. This needs `sudo`, so the user runs it.
+  - **PHP 8.5.4 CLI** with `xml`, `dom`, `simplexml`, `mbstring`, `pcov`, `intl`, `curl` and `zip`. **Composer 2.9.5.** Both confirmed on 2026-11-30.
   - Docker is not installed.
+- **PHP version gap:** the dev machine runs PHP 8.5 but the live host runs 8.3, so code must not use features newer than 8.3.
+  - This is enforced statically: PHPCompatibilityWP uses `testVersion` `8.3-`, and PHPStan uses `phpVersion` `80300`.
+  - The end-to-end tests run WordPress Playground on **PHP 8.3**, which matches the live host.
 - **Local WordPress:** use **WordPress Playground CLI** (`@wp-playground/cli`), which runs WordPress inside Node with no Docker. Use it for manual testing, demos and the end-to-end tests. Never develop or test against the live site.
   - WordPress's own PHPUnit integration suite needs MySQL/Docker, so it is not used unless Docker is installed later. Brain Monkey unit tests plus Playwright end-to-end tests cover that ground.
 - **Live host:** Apache 2.4, PHP 8.3, WordPress 7.1.
@@ -513,9 +530,6 @@ The change is then demoed, and the product manager accepts it.
 
 ## Open decisions (product manager)
 
-- The new plugin's name and slug. It must differ from `gpx-viewer`.
-- List mode (`[gpx-view category="…"]` with no file): support it, or show something simpler.
-- Whether an upload keeps a copy of the original, unreduced file alongside the reduced one. This allows recovery if the reduction settings were wrong.
 - Final thresholds for the reasonableness checks. These are approved per feature in its design note.
 
 Decided items move to `docs/decisions.md`.
@@ -533,7 +547,7 @@ Decided items move to `docs/decisions.md`.
 The user asked for all of these to be considered at implementation time. Their favourite is the **Trip overview map**. Rough effort is in brackets.
 
 **Map**
-- **Trip overview map:** all GPX files in a category on one map, one colour per track; clicking a track opens that day's post. [moderate, 1–2 days]
+- **Trip overview map:** all GPX files in a category on one map, one colour per track, with the list of tracks beside it. Clicking a track highlights it and shows its elevation chart, and links to that day's post. It is shown by `[gpx-view category="…"]` with no file (see "List mode"). **Deferred to a later stage** (product manager, 2026-11-30). [moderate, 1–2 days]
 - Scroll-friendly maps: Ctrl+scroll to zoom, two-finger pan on touch. [small]
 - Lazy-initialise maps when scrolled into view. [small]
 - Kilometre markers and direction arrows along the track. [small]
@@ -573,7 +587,7 @@ The user asked for all of these to be considered at implementation time. Their f
 - privacy trimming and timestamp removal;
 - before/after preview.
 
-The Trip overview map goes in the first version or phase two.
+The Trip overview map is deferred to a later stage.
 
 **Estimates** (revised for the test-coverage, standards and data-integrity requirements):
 - tooling and project setup: about 1 day;
