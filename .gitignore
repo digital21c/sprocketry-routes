@@ -1,0 +1,28 @@
+# Dependencies (installed by Composer / npm; never committed or shipped)
+/vendor/
+/node_modules/
+
+# Test and tool output
+/coverage/
+/test-results/
+/playwright-report/
+/.phpunit.cache/
+/.phpcs-cache
+/.eslintcache
+/.stylelintcache
+
+# Release builds
+/dist/
+*.zip
+
+# Local environment and secrets
+.env
+.env.*
+/.claude/settings.local.json
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
