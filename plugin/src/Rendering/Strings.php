@@ -69,6 +69,52 @@ final class Strings {
 	}
 
 	/**
+	 * Text for the shortcode check page, used by the server and the browser
+	 * module alike so both word the summary the same way.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function for_check_page(): array {
+		$data_keys = array( 'invalidFile', 'warnElevation', 'warnTimeBackward', 'warnTimeFuture', 'warnSpeed', 'warnJump', 'warnEmptySegment', 'warnTimeMissing' );
+
+		return array_intersect_key( self::for_browser(), array_flip( $data_keys ) ) + array(
+			'severityError'   => __( 'Error', 'sprocketry-routes' ),
+			'severityWarning' => __( 'Warning', 'sprocketry-routes' ),
+			'severityData'    => __( 'Data', 'sprocketry-routes' ),
+			'severityNote'    => __( 'Note', 'sprocketry-routes' ),
+			'noProblems'      => __( 'No problems', 'sprocketry-routes' ),
+			/* translators: Summary of the shortcode check. {posts} and {maps} are numbers. */
+			'summaryTotals'   => __( 'Posts checked: {posts}. Maps: {maps}.', 'sprocketry-routes' ),
+			/* translators: Summary of the shortcode check. Each placeholder is a number. */
+			'summaryCounts'   => __( 'Errors: {errors}. Warnings: {warnings}. Data problems: {data}.', 'sprocketry-routes' ),
+			'summaryNone'     => __( 'No problems found.', 'sprocketry-routes' ),
+			/* translators: {notes} is a number. */
+			'summaryNotes'    => __( 'Notes: {notes}.', 'sprocketry-routes' ),
+			/* translators: {count} is a number of files. */
+			'checkingFiles'   => __( 'Checking the contents of {count} GPX file(s)…', 'sprocketry-routes' ),
+			'filesChecked'    => __( 'The contents of every GPX file used have been checked.', 'sprocketry-routes' ),
+			'filesUnchecked'  => __( 'GPX file contents are checked by your browser once this page has loaded.', 'sprocketry-routes' ),
+		);
+	}
+
+	/**
+	 * Fills {placeholders} in a template, as the browser modules do.
+	 *
+	 * @param string                    $template Template.
+	 * @param array<string, string|int> $values   Values by placeholder name.
+	 * @return string
+	 */
+	public static function fill( string $template, array $values ): string {
+		$pairs = array();
+
+		foreach ( $values as $name => $value ) {
+			$pairs[ '{' . $name . '}' ] = (string) $value;
+		}
+
+		return strtr( $template, $pairs );
+	}
+
+	/**
 	 * Text for the GPX Files admin page's browser module.
 	 *
 	 * @return array<string, string>

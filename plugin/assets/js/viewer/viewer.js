@@ -14,6 +14,7 @@ import { readConfig } from '../lib/config.js';
 import { createFormatter, fill } from '../lib/format.js';
 import { GpxError, parseGpx } from '../lib/gpx.js';
 import { buildProfile } from '../lib/profile.js';
+import { warningMessages } from '../lib/warnings.js';
 import { createChart } from './chart.js';
 
 /** @typedef {import('../lib/config.js').ViewerConfig} ViewerConfig */
@@ -87,36 +88,6 @@ function noticeElement( title, messages ) {
 	notice.append( heading, list );
 
 	return notice;
-}
-
-/**
- * Turns a data warning into a message for editors.
- *
- * @param {Warning}                warning Warning.
- * @param {Record<string, string>} strings Translated text.
- * @param {Intl.NumberFormat}      decimal Number format with one decimal place.
- * @param {Intl.NumberFormat}      whole   Number format for whole numbers.
- * @return {string} Message.
- */
-function warningMessage( warning, strings, decimal, whole ) {
-	/** @type {Record<Warning['kind'], string>} */
-	const templates = {
-		elevation: 'warnElevation',
-		timeBackward: 'warnTimeBackward',
-		timeFuture: 'warnTimeFuture',
-		speed: 'warnSpeed',
-		jump: 'warnJump',
-		emptySegment: 'warnEmptySegment',
-		timeMissing: 'warnTimeMissing',
-	};
-	const key = templates[ warning.kind ];
-
-	return fill( strings[ key ] ?? key, {
-		km: decimal.format( ( warning.distance ?? 0 ) / 1000 ),
-		speed: whole.format( warning.speed ?? 0 ),
-		jump: whole.format( warning.jump ?? 0 ),
-		count: whole.format( warning.count ?? 0 ),
-	} );
 }
 
 /**
@@ -267,20 +238,10 @@ export async function initViewer( root, dependencies ) {
 
 	// Data warnings, for editors only.
 	if ( config.isEditor && warnings.length > 0 ) {
-		const decimal = new Intl.NumberFormat( 'en', {
-			minimumFractionDigits: 1,
-			maximumFractionDigits: 1,
-		} );
-		const whole = new Intl.NumberFormat( 'en', {
-			maximumFractionDigits: 0,
-		} );
-
 		root.prepend(
 			noticeElement(
 				strings.editorsOnly ?? '',
-				warnings.map( ( warning ) =>
-					warningMessage( warning, strings, decimal, whole )
-				)
+				warningMessages( warnings, strings )
 			)
 		);
 	}

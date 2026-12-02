@@ -13,6 +13,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase as PHPUnitTestCase;
+use Sprocketry\Routes\Tests\Support\WordPressShortcodes;
 
 /**
  * Sets up and tears down Brain Monkey around every test so WordPress
@@ -59,6 +60,15 @@ abstract class TestCase extends PHPUnitTestCase {
 				$html
 			)
 		);
+	}
+
+	/**
+	 * Stands in for WordPress's shortcode parser with copies of its own
+	 * functions (see tests/php/Support/WordPressShortcodes.php).
+	 */
+	protected static function stub_shortcode_parser(): void {
+		Functions\when( 'get_shortcode_regex' )->alias( static fn ( array $tags ): string => WordPressShortcodes::regex( array_values( array_filter( $tags, 'is_string' ) ) ) );
+		Functions\when( 'shortcode_parse_atts' )->alias( static fn ( string $text ): array|string => WordPressShortcodes::parse_atts( $text ) );
 	}
 
 	/**

@@ -17,6 +17,8 @@ use Sprocketry\Routes\Admin\Confirmation;
 use Sprocketry\Routes\Admin\EditOutcome;
 use Sprocketry\Routes\Admin\SettingsEditor;
 use Sprocketry\Routes\Admin\UsageScanner;
+use Sprocketry\Routes\Shortcode\MapInspector;
+use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
 use Sprocketry\Routes\Settings\ImportItem;
@@ -38,6 +40,8 @@ use Sprocketry\Routes\Tiles\Providers;
 #[CoversClass( EditOutcome::class )]
 #[CoversClass( Confirmation::class )]
 #[UsesClass( UsageScanner::class )]
+#[UsesClass( ShortcodeParser::class )]
+#[UsesClass( MapInspector::class )]
 #[UsesClass( FieldRules::class )]
 #[UsesClass( GpxViewerImport::class )]
 #[UsesClass( ImportItem::class )]
@@ -61,6 +65,7 @@ final class SettingsEditorTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		self::stub_kses();
+		self::stub_shortcode_parser();
 	}
 
 	/**

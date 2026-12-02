@@ -50,6 +50,12 @@ final class AssetsTest extends TestCase {
 		Functions\expect( 'wp_register_script_module' )
 			->once()
 			->with( Assets::MODULE_ID, self::URL . 'assets/js/viewer/index.js', array(), Plugin::VERSION );
+		Functions\expect( 'wp_register_script_module' )
+			->once()
+			->with( Assets::SETTINGS_MODULE, self::URL . 'assets/js/admin/settings-index.js', array(), Plugin::VERSION );
+		Functions\expect( 'wp_register_script_module' )
+			->once()
+			->with( Assets::CHECK_MODULE, self::URL . 'assets/js/admin/check-index.js', array(), Plugin::VERSION );
 
 		( new Assets( self::MAIN_FILE ) )->register();
 	}
@@ -86,5 +92,17 @@ final class AssetsTest extends TestCase {
 		$manifest = json_decode( (string) file_get_contents( self::PLUGIN_DIR . '/../vendor.json' ), true );
 
 		self::assertSame( Assets::LEAFLET_VERSION, self::at( self::array_at( $manifest, 'leaflet' ), 'version' ) );
+	}
+
+	/**
+	 * The shortcode check page loads the admin style and its own module only.
+	 */
+	#[Test]
+	public function it_enqueues_what_the_check_page_needs(): void {
+		Functions\expect( 'wp_enqueue_style' )->once()->with( Assets::ADMIN_STYLE );
+		Functions\expect( 'wp_enqueue_script' )->never();
+		Functions\expect( 'wp_enqueue_script_module' )->once()->with( Assets::CHECK_MODULE );
+
+		( new Assets( self::MAIN_FILE ) )->enqueue_check();
 	}
 }

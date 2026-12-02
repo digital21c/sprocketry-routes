@@ -4,6 +4,11 @@ One entry per decision, newest first. PM = product manager (the user), Eng = eng
 
 | Date | Decision | Reason | By |
 |---|---|---|---|
+| 2026-12-03 | Version 0.5.0 (shortcode check page) accepted. | Demo reviewed; all checks pass. | PM |
+| 2026-12-02 | One `MapInspector` decides what each shortcode shows and what is wrong with it; the shortcode renders from it and the check page reports from it. | The page and the editor notice on the post can never disagree (design note, "What is checked"). | Eng |
+| 2026-12-02 | Shortcodes are found with WordPress's `get_shortcode_regex()` and `shortcode_parse_atts()`, also for the settings page's "used in posts" lists. Unit tests use copies of those two core functions (GPL, attributed in `tests/php/Support/WordPressShortcodes.php`); end-to-end tests use the real ones. | Attributes are read exactly as WordPress passes them to the shortcode. | Eng |
+| 2026-12-02 | When the 1,000-map limit is reached, the maps checked so far stay listed, including the post being read. | The summary and the list must agree. | Eng |
+| 2026-12-02 | The shortcode check page design note (`docs/features/shortcode-check.md`, 0.5.0) is approved. Decisions: GPX Files → Shortcode check; published, scheduled, draft, pending and private posts; file contents checked in the browser with the same checks as maps; unused GPX files listed for information; no problem count outside the page. | Problems are otherwise visible only on each post. | PM |
 | 2026-12-02 | Version 0.3.1 (fewer noisy data warnings) accepted. | Its changes are also part of 0.4.0, which was accepted. | PM |
 | 2026-12-02 | Version 0.4.0 (settings release) accepted. | Demo reviewed; all checks pass. | PM |
 | 2026-12-02 | Settings forms post to one `admin-post` handler with a nonce per operation; the outcome reaches the page through a short-lived per-user transient. | One small, testable entry point; a nonce for one form cannot be replayed on another. Security: POST only, `manage_options` in the handler, no logged-out hook. | Eng |

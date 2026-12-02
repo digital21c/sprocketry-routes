@@ -12,7 +12,11 @@ namespace Sprocketry\Routes\Tests\Unit\Admin;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Admin\PostSource;
 use Sprocketry\Routes\Admin\UsageScanner;
+use Sprocketry\Routes\Shortcode\MapInspector;
+use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Tests\Unit\TestCase;
 
 /**
@@ -20,7 +24,18 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
  * (settings release criteria 13 and 16).
  */
 #[CoversClass( UsageScanner::class )]
+#[CoversClass( PostSource::class )]
+#[UsesClass( ShortcodeParser::class )]
+#[UsesClass( MapInspector::class )]
 final class UsageScannerTest extends TestCase {
+
+	/**
+	 * Uses WordPress's shortcode parser.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		self::stub_shortcode_parser();
+	}
 
 	/**
 	 * A scanner over fixed posts.
@@ -38,19 +53,21 @@ final class UsageScannerTest extends TestCase {
 				array(
 					'id'      => 2,
 					'title'   => 'Day 2',
-					'content' => "[GPX-VIEW category='Taiwan' gpx-file='c.gpx' TILES=' CycloSM ' preset=trip]",
+					'content' => "[gpx-view category='Taiwan' gpx-file='c.gpx' TILES=' CycloSM ' preset=trip]",
 				),
 				array(
 					'id'      => 3,
 					'title'   => 'Day 3',
-					'content' => '[gpx-view category="Taiwan" gpx-file="d.gpx"] [gpx-viewer tiles="cyclosm"] tiles="cyclosm"',
+					'content' => '[gpx-view category="Taiwan" gpx-file="d.gpx"] [gpx-viewer tiles="cyclosm"] [GPX-VIEW tiles="cyclosm"] [[gpx-view tiles="cyclosm"]] tiles="cyclosm"',
 				),
 			)
 		);
 	}
 
 	/**
-	 * Matching is per post, trimmed and case-insensitive, with every quoting form.
+	 * Matching is per post, trimmed and case-insensitive, with every quoting
+	 * form. As in WordPress, the tag itself is case-sensitive, and escaped
+	 * shortcodes are text.
 	 */
 	#[Test]
 	public function it_lists_each_post_using_a_value_once(): void {
@@ -69,23 +86,6 @@ final class UsageScannerTest extends TestCase {
 		);
 		self::assertSame( array( 2 ), array_column( self::scanner()->posts_using( 'preset', 'trip' ), 'id' ) );
 		self::assertSame( array(), self::scanner()->posts_using( 'preset', 'missing' ) );
-	}
-
-	/**
-	 * The shortcode reader returns each shortcode's attributes.
-	 */
-	#[Test]
-	public function it_reads_shortcode_attributes(): void {
-		self::assertSame(
-			array(
-				array(),
-				array(
-					'category' => 'A B',
-					'width'    => '5',
-				),
-			),
-			UsageScanner::shortcodes( '[gpx-view] [gpx-view category="A B" width=5]' )
-		);
 	}
 
 	/**

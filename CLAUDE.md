@@ -10,17 +10,18 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status (2026-12-02):
+Status (2026-12-03):
 - **0.1.0:** tooling and skeleton. Done.
 - **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
 - **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
+- **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);
     2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
-    3. the shortcode check page;
+    3. ~~the shortcode check page~~ (built in 0.5.0);
     4. ~~named style presets~~ (built in 0.4.0);
     5. timestamp removal on upload;
     6. gradient colouring on the chart, optionally on the track;

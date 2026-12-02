@@ -29,6 +29,13 @@ if ( ! class_exists( 'WP_Post', false ) ) {
 		public $post_title = '';
 
 		/**
+		 * Status.
+		 *
+		 * @var string
+		 */
+		public $post_status = 'publish';
+
+		/**
 		 * Content.
 		 *
 		 * @var string

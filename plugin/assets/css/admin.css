@@ -138,3 +138,46 @@
 	list-style: disc;
 	padding-left: 1.5em;
 }
+
+/* Shortcode check page. Severity is always written out as well as coloured. */
+.spr-routes-check__table code {
+	word-break: break-all;
+}
+
+.spr-routes-check__table th[scope="row"] {
+	font-weight: 600;
+}
+
+.spr-routes-check__status {
+	color: var(--spr-routes-muted);
+	font-weight: 400;
+}
+
+.spr-routes-check__problems {
+	margin: 0;
+}
+
+.spr-routes-check__post + .spr-routes-check__post {
+	border-top: 2px solid var(--spr-routes-border);
+}
+
+.spr-routes-check__problem--error strong {
+	color: #b32d2e;
+}
+
+.spr-routes-check__problem--warning strong {
+	color: #8a6100;
+}
+
+.spr-routes-check__problem--data strong {
+	color: #2271b1;
+}
+
+.spr-routes-check__problem--note strong,
+.spr-routes-check__none {
+	color: var(--spr-routes-muted);
+}
+
+.spr-routes-check__unused {
+	max-width: 60em;
+}

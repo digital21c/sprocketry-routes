@@ -119,10 +119,12 @@ test.describe( 'access (criteria 1, 2)', () => {
 		page,
 	} ) => {
 		await openAsEditor( page );
+		// The menu item and, since 0.5.0, the first item of its submenu.
 		await expect(
 			page
 				.locator( '#adminmenu' )
-				.getByRole( 'link', { name: 'GPX Files' } )
+				.getByRole( 'link', { name: 'GPX Files', exact: true } )
+				.first()
 		).toBeVisible();
 		await expectNoPhpErrors( page );
 

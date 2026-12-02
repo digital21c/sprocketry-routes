@@ -30,12 +30,16 @@ use Sprocketry\Routes\Settings\Resolver;
 use Sprocketry\Routes\Settings\Schema;
 use Sprocketry\Routes\Settings\Setting;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
+use Sprocketry\Routes\Shortcode\Inspection;
+use Sprocketry\Routes\Shortcode\MapInspector;
 use Sprocketry\Routes\Tests\Unit\TestCase;
 
 /**
  * Verifies how each shortcode form is handled.
  */
 #[CoversClass( GpxViewShortcode::class )]
+#[CoversClass( MapInspector::class )]
+#[CoversClass( Inspection::class )]
 #[UsesClass( Assets::class )]
 #[UsesClass( GpxFile::class )]
 #[UsesClass( Library::class )]
@@ -124,9 +128,11 @@ final class GpxViewShortcodeTest extends TestCase {
 		$counter = 0;
 
 		return new GpxViewShortcode(
-			fn (): Library => new Library( $this->base, 'https://example.test/gpx' ),
-			fn (): SiteSettings => $this->site ?? SiteSettings::defaults(),
-			new Resolver(),
+			new MapInspector(
+				fn (): Library => new Library( $this->base, 'https://example.test/gpx' ),
+				fn (): SiteSettings => $this->site ?? SiteSettings::defaults(),
+				new Resolver()
+			),
 			new ViewerRenderer(),
 			new Assets( '/plugins/sprocketry-routes/sprocketry-routes.php' ),
 			static fn (): bool => $is_editor,

@@ -11,6 +11,9 @@ namespace Sprocketry\Routes;
 
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Admin\PostSource;
+use Sprocketry\Routes\Admin\ShortcodeCheck;
+use Sprocketry\Routes\Admin\ShortcodeCheckPage;
 use Sprocketry\Routes\Admin\SettingsEditor;
 use Sprocketry\Routes\Admin\SettingsForms;
 use Sprocketry\Routes\Admin\SettingsHandler;
@@ -25,6 +28,7 @@ use Sprocketry\Routes\Settings\Resolver;
 use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Settings\Store;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
+use Sprocketry\Routes\Shortcode\MapInspector;
 use Sprocketry\Routes\Upload\TrackPayloadReader;
 use Sprocketry\Routes\Upload\TrackStore;
 use Sprocketry\Routes\Upload\UploadService;
@@ -45,7 +49,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.4.0';
+	public const VERSION = '0.5.0';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -79,8 +83,8 @@ final class Plugin {
 
 	/**
 	 * Creates the plugin's services and registers the assets, the shortcode,
-	 * the upload endpoint and, in the admin, the GPX Files page, the settings
-	 * page and its form handler, and the notices.
+	 * the upload endpoint and, in the admin, the GPX Files page, the shortcode
+	 * check page, the settings page and its form handler, and the notices.
 	 *
 	 * Runs on init, once WordPress's APIs are ready.
 	 */
@@ -90,10 +94,14 @@ final class Plugin {
 		$store = new Store();
 		$site  = static fn (): SiteSettings => $store->load();
 
-		( new GpxViewShortcode(
+		$inspector = new MapInspector(
 			static fn (): Library => Library::for_site(),
 			$site,
-			new Resolver(),
+			new Resolver()
+		);
+
+		( new GpxViewShortcode(
+			$inspector,
 			new ViewerRenderer(),
 			$assets,
 			static fn (): bool => self::current_user_is_editor(),
@@ -112,6 +120,15 @@ final class Plugin {
 				$site,
 				$assets
 			);
+			$check    = new ShortcodeCheckPage(
+				static fn (): ShortcodeCheck => new ShortcodeCheck(
+					static fn (): array => PostSource::posts(),
+					static fn ( int $id ): bool => current_user_can( 'edit_post', $id ),
+					$inspector
+				),
+				static fn (): Library => Library::for_site(),
+				$assets
+			);
 			$settings = new SettingsPage( $store, new SettingsForms(), $assets );
 			$handler  = new SettingsHandler(
 				$store,
@@ -123,6 +140,9 @@ final class Plugin {
 			);
 			add_action( 'admin_menu', array( $page, 'add_menu' ) );
 			add_action( 'admin_enqueue_scripts', array( $page, 'enqueue' ) );
+			// Registered after the GPX Files page, so its parent menu exists.
+			add_action( 'admin_menu', array( $check, 'add_menu' ) );
+			add_action( 'admin_enqueue_scripts', array( $check, 'enqueue' ) );
 			add_action( 'admin_menu', array( $settings, 'add_menu' ) );
 			add_action( 'admin_enqueue_scripts', array( $settings, 'enqueue' ) );
 			add_action( 'admin_notices', array( $settings, 'render_problems_notice' ) );

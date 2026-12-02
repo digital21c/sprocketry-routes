@@ -17,7 +17,7 @@ test.describe( 'plugin installation', () => {
 		const row = page.locator( 'tr[data-slug="sprocketry-routes"]' );
 
 		await expect( row ).toHaveClass( /\bactive\b/ );
-		await expect( row ).toContainText( 'Version 0.4.0' );
+		await expect( row ).toContainText( 'Version 0.5.0' );
 		await expectNoPhpErrors( page );
 	} );
 

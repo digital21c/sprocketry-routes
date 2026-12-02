@@ -42,6 +42,17 @@
 			"step": "wp-cli",
 			"command": [
 				"wp",
+				"term",
+				"create",
+				"category",
+				"E2E Check",
+				"--slug=e2e-check"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
 				"user",
 				"create",
 				"test-editor",
@@ -342,6 +353,45 @@
 				"gpx_viewer_options",
 				"{\"map_type\":\"otm\",\"def_pos_lat\":\"23.5\",\"def_pos_lon\":\"120.9\",\"distance_unit\":\"mi\",\"height_unit\":\"m\",\"step_min\":\"25\",\"min_xy_derivation\":\"8\",\"min_el_derivation\":\"4\"}",
 				"--format=json"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=draft",
+				"--post_title=Draft with a problem",
+				"--post_name=check-draft",
+				"--post_content=[gpx-view category=\"e2e-tests\" gpx-file=\"two-segments.gpx\" width=\"0\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=trash",
+				"--post_title=Trashed with a problem",
+				"--post_name=check-trashed",
+				"--post_content=[gpx-view category=\"Trashed-category\" gpx-file=\"t.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Escaped shortcode",
+				"--post_name=check-escaped",
+				"--post_content=Shown as text: [[gpx-view category=\"Escaped-category\" gpx-file=\"e.gpx\"]]"
 			]
 		},
 		{

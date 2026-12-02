@@ -29,6 +29,7 @@ final class Assets {
 	public const ADMIN_STYLE     = 'sprocketry-routes-admin';
 	public const ADMIN_MODULE    = 'sprocketry-routes-admin';
 	public const SETTINGS_MODULE = 'sprocketry-routes-settings';
+	public const CHECK_MODULE    = 'sprocketry-routes-check';
 
 	/**
 	 * Version of the vendored Leaflet files (see vendor.json).
@@ -93,6 +94,12 @@ final class Assets {
 			array(),
 			Plugin::VERSION
 		);
+		wp_register_script_module(
+			self::CHECK_MODULE,
+			$url . 'assets/js/admin/check-index.js',
+			array(),
+			Plugin::VERSION
+		);
 	}
 
 	/**
@@ -119,5 +126,13 @@ final class Assets {
 	public function enqueue_settings(): void {
 		wp_enqueue_style( self::ADMIN_STYLE );
 		wp_enqueue_script_module( self::SETTINGS_MODULE );
+	}
+
+	/**
+	 * Enqueues what the shortcode check page needs: the admin styles and the file checker.
+	 */
+	public function enqueue_check(): void {
+		wp_enqueue_style( self::ADMIN_STYLE );
+		wp_enqueue_script_module( self::CHECK_MODULE );
 	}
 }

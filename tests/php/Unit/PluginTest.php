@@ -22,6 +22,8 @@ use Sprocketry\Routes\Plugin;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Admin\ShortcodeCheckPage;
+use Sprocketry\Routes\Shortcode\MapInspector;
 use Sprocketry\Routes\Admin\SettingsEditor;
 use Sprocketry\Routes\Admin\SettingsForms;
 use Sprocketry\Routes\Admin\SettingsHandler;
@@ -43,6 +45,8 @@ use Sprocketry\Routes\Rest\UploadController;
 #[UsesClass( Providers::class )]
 #[UsesClass( UploadController::class )]
 #[UsesClass( GpxFilesPage::class )]
+#[UsesClass( ShortcodeCheckPage::class )]
+#[UsesClass( MapInspector::class )]
 #[UsesClass( ClashNotice::class )]
 #[UsesClass( SettingsEditor::class )]
 #[UsesClass( SettingsForms::class )]
@@ -79,7 +83,7 @@ final class PluginTest extends TestCase {
 		Functions\when( 'is_admin' )->justReturn( false );
 		Functions\expect( 'wp_register_style' )->times( 3 );
 		Functions\expect( 'wp_register_script' )->once();
-		Functions\expect( 'wp_register_script_module' )->times( 3 );
+		Functions\expect( 'wp_register_script_module' )->times( 4 );
 		Functions\expect( 'add_shortcode' )
 			->once()
 			->with( 'gpx-view', \Mockery::on( static fn ( mixed $callback ): bool => is_array( $callback ) && ( $callback[0] ?? null ) instanceof GpxViewShortcode ) );

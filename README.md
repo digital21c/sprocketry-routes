@@ -52,6 +52,10 @@ Settings are worked out each time a page is shown, in this order (later wins): b
 
 `[gpx-view category="…"]` without `gpx-file` shows a list of download links for that category's files.
 
+## Shortcode check
+
+**GPX Files → Shortcode check** (editors and administrators) lists every map on the site that has a problem, with the same message the post shows to editors: missing files or categories, invalid attributes, unknown presets or providers, and problems inside the GPX files themselves. Tick "Show maps without problems too" for a full list of which posts use which files. GPX files that no post uses are listed at the bottom. The page changes nothing; fix problems in the post editor.
+
 ## Settings page
 
 **Settings → Sprocketry Routes** (administrators only):

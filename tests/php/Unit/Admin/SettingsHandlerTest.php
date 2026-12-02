@@ -20,6 +20,8 @@ use Sprocketry\Routes\Admin\SettingsEditor;
 use Sprocketry\Routes\Admin\SettingsHandler;
 use Sprocketry\Routes\Admin\SettingsResult;
 use Sprocketry\Routes\Admin\UsageScanner;
+use Sprocketry\Routes\Shortcode\MapInspector;
+use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
 use Sprocketry\Routes\Settings\ImportItem;
@@ -43,6 +45,8 @@ use Sprocketry\Routes\Tiles\Providers;
 #[UsesClass( EditOutcome::class )]
 #[UsesClass( Confirmation::class )]
 #[UsesClass( UsageScanner::class )]
+#[UsesClass( ShortcodeParser::class )]
+#[UsesClass( MapInspector::class )]
 #[UsesClass( FieldRules::class )]
 #[UsesClass( GpxViewerImport::class )]
 #[UsesClass( ImportItem::class )]
@@ -97,6 +101,7 @@ final class SettingsHandlerTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		self::stub_kses();
+		self::stub_shortcode_parser();
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$_POST                     = array();

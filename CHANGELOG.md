@@ -4,6 +4,22 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+### Added
+
+- **GPX Files → Shortcode check**, for editors and administrators (`docs/features/shortcode-check.md`).
+  - Lists every `[gpx-view]` map in published, scheduled, draft, pending and private posts and pages, with its problems: errors (readers see "unavailable"), warnings (a value fell back), data problems in the GPX file, and notes.
+  - Messages are identical to the editor notices on the posts, because both come from the same check.
+  - GPX file contents are checked in the browser, once per file, with the same checks the maps use.
+  - Grouped by post, worst first, with links to edit and view each post. Maps without problems can be shown too.
+  - Lists GPX files that no post uses, for information.
+  - Read-only: no forms and no stored data.
+
+### Changed
+
+- Shortcodes are now read with WordPress's own parser everywhere, including the "used in posts" lists on the settings page. As in WordPress, an upper-case `[GPX-VIEW]` is not a shortcode.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

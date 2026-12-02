@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Admin;
 
+use Sprocketry\Routes\Shortcode\ShortcodeParser;
+
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
@@ -18,15 +20,9 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * (`preset="…"`), so the settings page can warn before disabling or
  * deleting one (settings release criteria 13 and 16).
  *
- * The shortcode reader here is deliberately simple and pure; it reads the
- * same quoting forms WordPress accepts for these attributes.
+ * Shortcodes are read with WordPress's own parser (ShortcodeParser).
  */
 final class UsageScanner {
-
-	/**
-	 * Post statuses whose content counts as "in use".
-	 */
-	private const STATUSES = array( 'publish', 'future', 'draft', 'pending', 'private' );
 
 	/**
 	 * Creates a scanner.
@@ -43,30 +39,7 @@ final class UsageScanner {
 	 * @return self
 	 */
 	public static function for_site(): self {
-		return new self(
-			static function (): array {
-				$found = get_posts(
-					array(
-						'post_type'        => 'any',
-						'post_status'      => self::STATUSES,
-						'posts_per_page'   => -1,
-						's'                => 'gpx-view',
-						'suppress_filters' => true,
-					)
-				);
-				$posts = array();
-
-				foreach ( $found as $post ) {
-					$posts[] = array(
-						'id'      => $post->ID,
-						'title'   => $post->post_title,
-						'content' => $post->post_content,
-					);
-				}
-
-				return $posts;
-			}
-		);
+		return new self( static fn (): array => PostSource::posts() );
 	}
 
 	/**
@@ -82,8 +55,8 @@ final class UsageScanner {
 		$using = array();
 
 		foreach ( ( $this->posts )() as $post ) {
-			foreach ( self::shortcodes( $post['content'] ) as $attributes ) {
-				if ( strtolower( trim( $attributes[ $attribute ] ?? '' ) ) === $value ) {
+			foreach ( ShortcodeParser::find( $post['content'] ) as $shortcode ) {
+				if ( strtolower( trim( $shortcode['attributes'][ $attribute ] ?? '' ) ) === $value ) {
 					$using[] = array(
 						'id'    => $post['id'],
 						'title' => $post['title'],
@@ -94,29 +67,5 @@ final class UsageScanner {
 		}
 
 		return $using;
-	}
-
-	/**
-	 * Reads the attributes of every [gpx-view] shortcode in some content.
-	 *
-	 * @param string $content Post content.
-	 * @return list<array<string, string>> Attributes per shortcode, names lowercased.
-	 */
-	public static function shortcodes( string $content ): array {
-		preg_match_all( '/\[gpx-view(\s[^\]]*)?\]/i', $content, $matches );
-		$shortcodes = array();
-
-		foreach ( $matches[1] as $text ) {
-			preg_match_all( '/([A-Za-z0-9_-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\']+))/', $text, $pairs, PREG_SET_ORDER );
-			$attributes = array();
-
-			foreach ( $pairs as $pair ) {
-				$attributes[ strtolower( $pair[1] ) ] = ( $pair[2] ?? '' ) . ( $pair[3] ?? '' ) . ( $pair[4] ?? '' );
-			}
-
-			$shortcodes[] = $attributes;
-		}
-
-		return $shortcodes;
 	}
 }
