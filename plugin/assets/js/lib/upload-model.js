@@ -87,6 +87,8 @@ export const LIMITS = Object.freeze( {
  * @property {Figures}         after           Figures for the reduced track.
  * @property {Verification}    verification    Reduction checks.
  * @property {UploadWarning[]} warnings        Warnings needing acknowledgement.
+ * @property {boolean}         removeTimes     Whether the saved file leaves out every timestamp.
+ * @property {boolean}         hasTimes        Whether the uploaded file has any timestamp.
  */
 
 /**
@@ -163,17 +165,89 @@ export function change( before, after ) {
 }
 
 /**
+ * Whether any point of a track has a timestamp.
+ *
+ * @param {Track} track Track.
+ * @return {boolean} True if at least one point has a time.
+ */
+export function hasTimes( track ) {
+	return track.segments.some( ( segment ) =>
+		segment.some( ( point ) => point.time !== null )
+	);
+}
+
+/**
+ * A copy of a track with every timestamp removed (timestamp removal design
+ * note). Positions, elevations, their original text, names and waypoints
+ * are unchanged; waypoints never carry times.
+ *
+ * @param {Track} track Track.
+ * @return {Track} The track without times.
+ */
+export function withoutTimes( track ) {
+	return {
+		...track,
+		segments: track.segments.map( ( segment ) =>
+			segment.map( ( point ) => ( {
+				...point,
+				time: null,
+				...( point.text
+					? { text: { ...point.text, time: null } }
+					: {} ),
+			} ) )
+		),
+	};
+}
+
+/**
+ * A stable id for a data warning, so an acknowledgement stays with the
+ * warning it was given for when the list changes (e.g. when timestamps are
+ * removed and time-only warnings disappear).
+ *
+ * @param {Warning}     warning Warning.
+ * @param {Set<string>} used    Ids already given, to keep each one unique.
+ * @return {string} Id.
+ */
+function dataWarningId( warning, used ) {
+	const base = `data-${ warning.kind }-${ Math.round(
+		warning.distance ?? 0
+	) }-${ warning.count ?? 0 }`;
+	let id = base;
+
+	for ( let n = 2; used.has( id ); n++ ) {
+		id = `${ base }-${ n }`;
+	}
+
+	used.add( id );
+
+	return id;
+}
+
+/**
  * Reduces a track and works out everything the preview shows.
  *
- * @param {Track}      original   Track as uploaded.
- * @param {number}     bytes      Size of the uploaded file in bytes.
- * @param {Tolerances} tolerances Reduction tolerances (must be valid).
- * @param {string}     trackName  Track name to write.
- * @param {number}     now        Current time in milliseconds, for the data checks.
+ * When timestamps are removed, the reduced track and the data checks use the
+ * track as it will be saved, so time-only warnings disappear and long gaps
+ * are judged by distance; the "before" figures still describe the upload.
+ *
+ * @param {Track}      original      Track as uploaded.
+ * @param {number}     bytes         Size of the uploaded file in bytes.
+ * @param {Tolerances} tolerances    Reduction tolerances (must be valid).
+ * @param {string}     trackName     Track name to write.
+ * @param {number}     now           Current time in milliseconds, for the data checks.
+ * @param {boolean}    [removeTimes] Leave every timestamp out of the saved file.
  * @return {Analysis} The analysis.
  */
-export function analyse( original, bytes, tolerances, trackName, now ) {
-	const { track: reduced, kept } = reduceTrack( original, tolerances );
+export function analyse(
+	original,
+	bytes,
+	tolerances,
+	trackName,
+	now,
+	removeTimes = false
+) {
+	const source = removeTimes ? withoutTimes( original ) : original;
+	const { track: reduced, kept } = reduceTrack( source, tolerances );
 	const originalProfile = buildProfile( original );
 	const reducedProfile = buildProfile( reduced );
 	const gpx = serializeGpx( reduced, trackName );
@@ -197,10 +271,14 @@ export function analyse( original, bytes, tolerances, trackName, now ) {
 		warnings.push( { id: 'gain', type: 'gainChange', change: gainChange } );
 	}
 
-	checkRoute( originalProfile.points, original.emptySegments, now ).forEach(
-		( warning, index ) => {
+	const checked = removeTimes ? buildProfile( source ) : originalProfile;
+	/** @type {Set<string>} */
+	const used = new Set();
+
+	checkRoute( checked.points, original.emptySegments, now ).forEach(
+		( warning ) => {
 			warnings.push( {
-				id: `data-${ index }`,
+				id: dataWarningId( warning, used ),
 				type: 'data',
 				data: warning,
 			} );
@@ -217,6 +295,8 @@ export function analyse( original, bytes, tolerances, trackName, now ) {
 		after,
 		verification: verifyReduction( original, kept, tolerances ),
 		warnings,
+		removeTimes,
+		hasTimes: hasTimes( original ),
 	};
 }
 

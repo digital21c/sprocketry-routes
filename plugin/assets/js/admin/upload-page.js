@@ -171,6 +171,16 @@ export function initUploadPage( root, dependencies ) {
 	const trackName = find( root, '#spr-routes-track-name', HTMLInputElement );
 	const lateral = find( root, '#spr-routes-lateral', HTMLInputElement );
 	const elevation = find( root, '#spr-routes-elevation', HTMLInputElement );
+	const removeTimes = find(
+		root,
+		'#spr-routes-remove-times',
+		HTMLInputElement
+	);
+	const noTimesNote = find(
+		root,
+		'.spr-routes-admin__no-times',
+		HTMLElement
+	);
 	const fileNameMessage = find(
 		root,
 		'#spr-routes-file-name-problem',
@@ -361,7 +371,9 @@ export function initUploadPage( root, dependencies ) {
 				'rowDuration',
 				formatter.duration( before.duration ),
 				formatter.duration( after.duration ),
-				text( 'notAvailable' ),
+				analysis.removeTimes && analysis.hasTimes
+					? text( 'durationRemoved' )
+					: text( 'notAvailable' ),
 			],
 		];
 
@@ -379,6 +391,8 @@ export function initUploadPage( root, dependencies ) {
 				return row;
 			} )
 		);
+
+		noTimesNote.hidden = analysis.hasTimes;
 
 		checks.replaceChildren(
 			...[
@@ -542,7 +556,8 @@ export function initUploadPage( root, dependencies ) {
 				bytes,
 				current.tolerances,
 				current.trackName,
-				dependencies.now()
+				dependencies.now(),
+				removeTimes.checked
 			);
 			showAnalysis();
 		}
@@ -603,6 +618,8 @@ export function initUploadPage( root, dependencies ) {
 		trackName.value = track.name;
 		lateral.value = String( startTolerances.lateral );
 		elevation.value = String( startTolerances.elevation );
+		// Ticked for every new file (decision Q1): times are published only by choice.
+		removeTimes.checked = true;
 		options.hidden = false;
 		recalculate();
 	} );
@@ -610,6 +627,8 @@ export function initUploadPage( root, dependencies ) {
 	for ( const field of [ lateral, elevation, trackName ] ) {
 		field.addEventListener( 'input', recalculateSoon );
 	}
+
+	removeTimes.addEventListener( 'change', recalculate );
 
 	for ( const field of [ fileName, category, replace ] ) {
 		field.addEventListener(
@@ -645,6 +664,8 @@ export function initUploadPage( root, dependencies ) {
 					fileName: current.fileName,
 					trackName: current.trackName,
 					replace: current.exists && current.replaceConfirmed,
+					// The choice the saved track was built with, so the two always agree.
+					removeTimestamps: analysis.removeTimes,
 					...toPayload( analysis.reduced ),
 				} ),
 			} );

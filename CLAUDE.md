@@ -16,8 +16,8 @@ Status (2026-12-03):
 - **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
 - **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **0.6.0, being designed:** timestamp removal on upload (`docs/features/timestamp-removal.md`). Draft awaiting the product manager's approval.
-- **Code review phase (0.6.1):** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Starts after 0.6.0 is ready**, and covers everything up to 0.6.0; no new features are built while it runs.
+- **0.6.0:** timestamp removal on upload (`docs/features/timestamp-removal.md`; ticked by default). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
+- **Code review phase (0.6.1):** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Due to start now** (0.6.0 was accepted on 2026-12-03), and covers everything up to 0.6.0; no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
   - **Separate phase:** the full code review (`docs/features/code-review.md`) runs once 0.6.0 is ready, before the feature after it.
@@ -26,7 +26,7 @@ Status (2026-12-03):
     2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
     3. ~~the shortcode check page~~ (built in 0.5.0);
     4. ~~named style presets~~ (built in 0.4.0);
-    5. timestamp removal on upload;
+    5. ~~timestamp removal on upload~~ (built in 0.6.0);
     6. gradient colouring on the chart, optionally on the track;
     7. rename, move and delete files on the GPX Files page;
     8. kilometre markers and direction arrows on the track;

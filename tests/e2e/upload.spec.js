@@ -365,6 +365,8 @@ test.describe( 'upload (criteria 3–7, 12–14, 17, 18)', () => {
 		);
 		expect( saved.text ).toContain( '<name>Kenting Loop</name>' );
 		expect( saved.text ).not.toMatch( /extensions|gpxtpx|<metadata/ );
+		// Timestamps are removed by default (timestamp removal criteria 1, 2).
+		expect( saved.text ).not.toContain( '<time>' );
 
 		await openPost( page, 'uploaded-ride' );
 		const viewer = page.locator( '.spr-routes-viewer' );
@@ -374,6 +376,49 @@ test.describe( 'upload (criteria 3–7, 12–14, 17, 18)', () => {
 		await expect( viewer.locator( '[data-stat="gain"]' ) ).toHaveText(
 			( gainLoss ?? '' ).split( ' / ' )[ 0 ] ?? ''
 		);
+		// No times, so no duration; the chart still works (timestamp removal criterion 12).
+		await expect( viewer.locator( '[data-stat="duration"]' ) ).toHaveText(
+			'—'
+		);
+		await expect( viewer.getByRole( 'slider' ) ).toBeVisible();
+	} );
+
+	test( 'unticking "Remove timestamps" keeps the times exactly as recorded (timestamp removal criteria 1, 3)', async ( {
+		page,
+	} ) => {
+		await openAsEditor( page );
+		await chooseFile( page, KENTING );
+
+		const removeTimes = page.getByLabel(
+			'Remove timestamps (the date and time of each point)'
+		);
+		const duration = page
+			.locator( '.spr-routes-admin__comparison tr', {
+				hasText: 'Duration',
+			} )
+			.locator( 'td' );
+
+		await expect( removeTimes ).toBeChecked();
+		await expect( duration.nth( 1 ) ).toHaveText( '—' );
+		await expect( duration.nth( 2 ) ).toHaveText( 'Removed' );
+
+		await removeTimes.focus();
+		await page.keyboard.press( 'Space' );
+		await expect( removeTimes ).not.toBeChecked();
+		await expect( duration.nth( 1 ) ).toHaveText(
+			( await duration.nth( 0 ).textContent() ) ?? ''
+		);
+
+		await saveKenting( page, 'Kenting Loop' );
+
+		const saved = await libraryFile( page.request, UPLOADED );
+		expect( saved.text ).toContain( '<time>2026-04-23T' );
+
+		await openPost( page, 'uploaded-ride' );
+		await expect(
+			page.locator( '.spr-routes-viewer [data-stat="duration"]' )
+		).not.toHaveText( '—' );
+		await expectNoPhpErrors( page );
 	} );
 
 	test( 'replacing a file needs confirmation (criterion 14)', async ( {

@@ -234,6 +234,12 @@ final class GpxFilesPage {
 					<input type="number" id="spr-routes-elevation" min="0.5" max="50" step="0.5">
 					<span class="spr-routes-admin__field-problem spr-routes-admin__tolerance-problem"></span>
 				</fieldset>
+				<p>
+					<input type="checkbox" id="spr-routes-remove-times" checked aria-describedby="spr-routes-remove-times-hint">
+					<label for="spr-routes-remove-times"><?php esc_html_e( 'Remove timestamps (the date and time of each point)', 'sprocketry-routes' ); ?></label><br>
+					<span id="spr-routes-remove-times-hint" class="description"><?php esc_html_e( 'Recommended for privacy: the saved file then shows the route but not when you rode it, and posts show no duration. The file name and track name are not changed, so check that they do not give the date away.', 'sprocketry-routes' ); ?></span><br>
+					<span class="spr-routes-admin__no-times" hidden><?php esc_html_e( 'This file has no timestamps.', 'sprocketry-routes' ); ?></span>
+				</p>
 			</div>
 			<div class="spr-routes-admin__preview" hidden>
 				<h3><?php esc_html_e( 'Before and after', 'sprocketry-routes' ); ?></h3>

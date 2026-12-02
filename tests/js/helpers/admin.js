@@ -21,6 +21,7 @@ export const ADMIN_STRINGS = {
 	rowDistance: 'Distance',
 	rowGainLoss: 'Elevation gain / loss',
 	rowDuration: 'Duration',
+	durationRemoved: 'Removed',
 	checkEndpoints: 'Start and end of every segment unchanged',
 	checkTolerance: 'Every removed point within the tolerances',
 	checkNotLarger: 'No more points than the original',
@@ -113,6 +114,8 @@ const PAGE = `
 		<input type="text" id="spr-routes-track-name"><span id="spr-routes-track-name-problem"></span>
 		<input type="number" id="spr-routes-lateral"><input type="number" id="spr-routes-elevation">
 		<span class="spr-routes-admin__tolerance-problem"></span>
+		<input type="checkbox" id="spr-routes-remove-times" checked>
+		<span class="spr-routes-admin__no-times" hidden></span>
 	</div>
 	<div class="spr-routes-admin__preview" hidden>
 		<div class="spr-routes-admin__map"></div>

@@ -42,4 +42,21 @@ final class TrackData {
 	public function point_count(): int {
 		return array_sum( array_map( 'count', $this->segments ) );
 	}
+
+	/**
+	 * Whether any track point has a timestamp.
+	 *
+	 * @return bool
+	 */
+	public function has_times(): bool {
+		foreach ( $this->segments as $segment ) {
+			foreach ( $segment as $point ) {
+				if ( null !== $point[3] ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
 }

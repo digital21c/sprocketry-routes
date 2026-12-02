@@ -201,11 +201,27 @@ describe( 'choosing a file', () => {
 			'Duration',
 		] );
 		expect( rows[ 0 ]?.[ 1 ] ).toBe( '300' );
+		// Timestamps are removed by default (timestamp removal, decision Q1).
+		const removeTimes = /** @type {HTMLInputElement} */ (
+			$( root, '#spr-routes-remove-times' )
+		);
+
+		expect( removeTimes.checked ).toBe( true );
 		expect( rows[ 4 ]?.slice( 1 ) ).toEqual( [
 			'0 h 4 min',
-			'0 h 4 min',
 			'—',
+			'Removed',
 		] );
+		expect( $( root, '.spr-routes-admin__no-times' ).hidden ).toBe( true );
+
+		// Unticking keeps the times, and the preview (map included) updates at once.
+		removeTimes.checked = false;
+		removeTimes.dispatchEvent( new Event( 'change' ) );
+		expect(
+			[ ...root.querySelectorAll( '.spr-routes-admin__comparison tr' ) ]
+				.at( 4 )
+				?.textContent?.includes( '0 h 4 min0 h 4 min—' )
+		).toBe( true );
 		expect(
 			[ ...root.querySelectorAll( '.spr-routes-admin__checks li' ) ].map(
 				( li ) => li.textContent
@@ -215,7 +231,7 @@ describe( 'choosing a file', () => {
 			'Every removed point within the tolerances: Passed',
 			'No more points than the original: Passed',
 		] );
-		expect( show ).toHaveBeenCalledTimes( 1 );
+		expect( show ).toHaveBeenCalledTimes( 2 );
 		expect(
 			root.querySelector( '.spr-routes-admin__chart [role="slider"]' )
 		).not.toBeNull();
@@ -561,14 +577,22 @@ describe( 'saving', () => {
 			fileName: 'Morning Ride.gpx',
 			trackName: 'Morning ride',
 			replace: false,
+			removeTimestamps: true,
 		} );
 		expect( body.segments[ 0 ].length ).toBeLessThan( 300 );
 		expect( body.segments[ 0 ][ 0 ] ).toEqual( [
 			'22',
 			'120',
 			'100',
-			'2026-04-23T00:00:00Z',
+			null,
 		] );
+		expect(
+			body.segments
+				.flat()
+				.every(
+					( /** @type {unknown[]} */ point ) => point[ 3 ] === null
+				)
+		).toBe( true );
 		expect( $( root, '.spr-routes-admin__result p' ).textContent ).toBe(
 			'Saved Morning Ride.gpx (4.0 KB, 30 points). Shortcode:'
 		);
@@ -731,5 +755,79 @@ describe( 'library and protection', () => {
 		expect(
 			$( empty.root, '.spr-routes-admin__protection' ).textContent
 		).toBe( 'Not checked yet: upload a file first.' );
+	} );
+} );
+
+describe( 'timestamp removal (timestamp removal criteria 1, 3, 6, 7)', () => {
+	it( 'keeps the times when unticked, and sends that choice', async () => {
+		const { root, fetch } = start( {
+			fetch: async ( url ) =>
+				String( url ).includes( 'sprocketry-routes/v1' )
+					? {
+							status: 201,
+							json: async () => ( {
+								shortcode:
+									'[gpx-view category="E2E Uploads" gpx-file="Morning Ride.gpx"]',
+							} ),
+						}
+					: response( {}, 404 ),
+		} );
+		await choose( root, RIDE );
+		/** @type {HTMLSelectElement} */ (
+			$( root, '#spr-routes-category' )
+		).value = 'e2e-uploads';
+
+		const removeTimes = /** @type {HTMLInputElement} */ (
+			$( root, '#spr-routes-remove-times' )
+		);
+
+		removeTimes.checked = false;
+		removeTimes.dispatchEvent( new Event( 'change' ) );
+		$( root, '.spr-routes-admin__save' ).click();
+		await vi.waitFor( () =>
+			expect( $( root, '.spr-routes-admin__result code' ) ).not.toBeNull()
+		);
+
+		const call = fetch.mock.calls.find( ( [ url ] ) =>
+			String( url ).includes( 'sprocketry-routes/v1' )
+		);
+		const body = JSON.parse( String( call?.[ 1 ]?.body ) );
+
+		expect( body.removeTimestamps ).toBe( false );
+		expect( body.segments[ 0 ][ 0 ][ 3 ] ).toBe( '2026-04-23T00:00:00Z' );
+	} );
+
+	it( 'is ticked again for each new file', async () => {
+		const { root } = start();
+		await choose( root, RIDE );
+
+		const removeTimes = /** @type {HTMLInputElement} */ (
+			$( root, '#spr-routes-remove-times' )
+		);
+
+		removeTimes.checked = false;
+		await choose( root, RIDE, 'Evening Ride.gpx' );
+
+		expect( removeTimes.checked ).toBe( true );
+	} );
+
+	it( 'notes a file without timestamps and shows no "Removed"', async () => {
+		const { root } = start();
+		const untimed = gpxTrack( [
+			[
+				{ lat: 22, lon: 120, ele: 10 },
+				{ lat: 22.001, lon: 120, ele: 12 },
+				{ lat: 22.002, lon: 120, ele: 14 },
+			],
+		] );
+
+		await choose( root, untimed, 'Plan.gpx' );
+
+		expect( $( root, '.spr-routes-admin__no-times' ).hidden ).toBe( false );
+		expect(
+			[
+				...root.querySelectorAll( '.spr-routes-admin__comparison tr' ),
+			].at( 4 )?.lastElementChild?.textContent
+		).toBe( '—' );
 	} );
 } );

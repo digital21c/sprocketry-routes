@@ -134,6 +134,8 @@ final class Strings {
 			'rowDistance'         => __( 'Distance', 'sprocketry-routes' ),
 			'rowGainLoss'         => __( 'Elevation gain / loss', 'sprocketry-routes' ),
 			'rowDuration'         => __( 'Duration', 'sprocketry-routes' ),
+			/* translators: Shown in the comparison table's Change column when timestamps are removed, so the reduced file has no duration. */
+			'durationRemoved'     => __( 'Removed', 'sprocketry-routes' ),
 			'checkEndpoints'      => __( 'Start and end of every segment unchanged', 'sprocketry-routes' ),
 			'checkTolerance'      => __( 'Every removed point within the tolerances', 'sprocketry-routes' ),
 			'checkNotLarger'      => __( 'No more points than the original', 'sprocketry-routes' ),

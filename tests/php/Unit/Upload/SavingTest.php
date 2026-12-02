@@ -122,17 +122,18 @@ final class SavingTest extends TestCase {
 	 */
 	private static function request( array $overrides = array() ): array {
 		return $overrides + array(
-			'category'  => 'e2e-uploads',
-			'fileName'  => 'ride.gpx',
-			'trackName' => 'Ride <1>',
-			'replace'   => false,
-			'segments'  => array(
+			'category'         => 'e2e-uploads',
+			'fileName'         => 'ride.gpx',
+			'trackName'        => 'Ride <1>',
+			'replace'          => false,
+			'removeTimestamps' => false,
+			'segments'         => array(
 				array(
 					array( '22.0000000', '120.0000000', '10', '2026-04-23T00:00:00Z' ),
 					array( '22.0009000', '120.0000000', '12', '2026-04-23T00:00:30Z' ),
 				),
 			),
-			'waypoints' => array( array( '22', '120', 'Start' ) ),
+			'waypoints'        => array( array( '22', '120', 'Start' ) ),
 		);
 	}
 
@@ -169,6 +170,48 @@ final class SavingTest extends TestCase {
 	}
 
 	/**
+	 * With timestamps removed, the saved file contains no time, and every
+	 * position and elevation is unchanged (timestamp removal criteria 2, 10).
+	 */
+	#[Test]
+	public function a_file_saved_without_timestamps_contains_no_time(): void {
+		$result = $this->service()->handle(
+			self::request(
+				array(
+					'removeTimestamps' => true,
+					'segments'         => array(
+						array(
+							array( '22.0000000', '120.0000000', '10', null ),
+							array( '22.0009000', '120.0000000', '12', null ),
+						),
+					),
+				)
+			)
+		);
+		$xml    = (string) file_get_contents( $this->base . '/e2e-uploads/ride.gpx' );
+
+		self::assertSame( 201, $result->status );
+		self::assertStringNotContainsString( '<time>', $xml );
+		self::assertStringContainsString( '<trkpt lat="22.0009000" lon="120.0000000"><ele>12</ele></trkpt>', $xml );
+	}
+
+	/**
+	 * The store refuses to save a file that should have no times but does,
+	 * and leaves nothing behind (timestamp removal criterion 10).
+	 */
+	#[Test]
+	public function the_store_verifies_that_no_time_was_written(): void {
+		$store = new TrackStore( $this->base );
+		$xml   = ( new GpxWriter() )->write(
+			new TrackData( 'Ride', array( array( array( '22', '120', '10', '2026-04-23T00:00:00Z' ), array( '22.001', '120', '12', null ) ) ), array() )
+		);
+
+		self::assertSame( SaveOutcome::FAILED, $store->save( 'e2e-uploads', 'ride.gpx', $xml, 2, false, true )->status );
+		self::assertSame( array(), self::files( $this->base . '/e2e-uploads' ) );
+		self::assertSame( SaveOutcome::SAVED, $store->save( 'e2e-uploads', 'ride.gpx', $xml, 2, false, false )->status );
+	}
+
+	/**
 	 * Every invalid field is refused, and nothing is written (criteria 15, 16).
 	 *
 	 * @param array<string, mixed> $overrides Field overrides.
@@ -194,14 +237,17 @@ final class SavingTest extends TestCase {
 	 */
 	public static function invalid_requests(): array {
 		return array(
-			'category not text'     => array( array( 'category' => 5 ), 'The request is missing' ),
-			'replace not a boolean' => array( array( 'replace' => 'yes' ), 'The request is missing' ),
-			'unknown category'      => array( array( 'category' => 'atlantis' ), 'Choose an existing category' ),
-			'odd category slug'     => array( array( 'category' => '../e2e-uploads' ), 'Choose an existing category' ),
-			'path traversal'        => array( array( 'fileName' => '../ride.gpx' ), 'The file name must start' ),
-			'script part'           => array( array( 'fileName' => 'ride.php.gpx' ), 'The file name must not contain' ),
-			'control in track name' => array( array( 'trackName' => "a\tb" ), 'The track name must not' ),
-			'bad points'            => array( array( 'segments' => array( array( array( '99', '0', null, null ) ) ) ), 'Point 1' ),
+			'category not text'        => array( array( 'category' => 5 ), 'The request is missing' ),
+			'replace not a boolean'    => array( array( 'replace' => 'yes' ), 'The request is missing' ),
+			'timestamp choice missing' => array( array( 'removeTimestamps' => null ), 'The request is missing a category, file name, track name, replace choice or timestamp choice.' ),
+			'timestamp choice as text' => array( array( 'removeTimestamps' => 'yes' ), 'The request is missing' ),
+			'timestamps left in'       => array( array( 'removeTimestamps' => true ), 'Removing timestamps was chosen, but the track still contains them. Nothing was saved.' ),
+			'unknown category'         => array( array( 'category' => 'atlantis' ), 'Choose an existing category' ),
+			'odd category slug'        => array( array( 'category' => '../e2e-uploads' ), 'Choose an existing category' ),
+			'path traversal'           => array( array( 'fileName' => '../ride.gpx' ), 'The file name must start' ),
+			'script part'              => array( array( 'fileName' => 'ride.php.gpx' ), 'The file name must not contain' ),
+			'control in track name'    => array( array( 'trackName' => "a\tb" ), 'The track name must not' ),
+			'bad points'               => array( array( 'segments' => array( array( array( '99', '0', null, null ) ) ) ), 'Point 1' ),
 		);
 	}
 

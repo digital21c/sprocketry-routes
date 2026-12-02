@@ -11,9 +11,12 @@ import {
 	LIMITS,
 	analyse,
 	change,
+	hasTimes,
 	readUpload,
 	saveBlockers,
+	withoutTimes,
 } from '../../../../plugin/assets/js/lib/upload-model.js';
+import { serializeGpx } from '../../../../plugin/assets/js/lib/gpx-write.js';
 import { gpxTrack } from '../../helpers/gpx.js';
 
 const NOW = Date.UTC( 2026, 11, 2 );
@@ -246,11 +249,127 @@ describe( 'analyse (criteria 4, 5)', () => {
 
 		expect( result.warnings ).toEqual( [
 			{
-				id: 'data-0',
+				id: 'data-elevation-11-0',
 				type: 'data',
 				data: expect.objectContaining( { kind: 'elevation' } ),
 			},
 		] );
+	} );
+} );
+
+describe( 'timestamp removal (timestamp removal criteria 2–5)', () => {
+	/** A ride with a glitch, a 6 km jump in 10 s, and a missing time. */
+	const RIDE_WITH_PROBLEMS = gpxTrack( [
+		[
+			{ lat: 22, lon: 120, ele: 10, time: '2026-04-23T00:00:00Z' },
+			{
+				lat: 22.0001,
+				lon: 120,
+				ele: 20000,
+				time: '2026-04-23T00:00:10Z',
+			},
+			{ lat: 22.0002, lon: 120, ele: 12, time: '2026-04-23T00:00:20Z' },
+			{ lat: 22.0602, lon: 120, ele: 14, time: '2026-04-23T00:00:30Z' },
+			{ lat: 22.0603, lon: 120, ele: 15 },
+		],
+	] );
+
+	it( 'leaves every time out of the saved file and keeps positions and elevations exactly', () => {
+		const track = usable( KENTING );
+		const kept = analyse(
+			track,
+			KENTING.length,
+			DEFAULT_TOLERANCES,
+			'Loop',
+			NOW
+		);
+		const removed = analyse(
+			track,
+			KENTING.length,
+			DEFAULT_TOLERANCES,
+			'Loop',
+			NOW,
+			true
+		);
+
+		expect( kept.gpx ).toContain( '<time>' );
+		expect( removed.gpx ).not.toContain( '<time>' );
+		expect( removed.gpx ).toBe(
+			kept.gpx.replace( /<time>[^<]*<\/time>/g, '' )
+		);
+		expect( removed.removeTimes ).toBe( true );
+		expect( removed.hasTimes ).toBe( true );
+		expect( removed.after.duration ).toBeNull();
+		expect( removed.before.duration ).toBe( kept.before.duration );
+		expect( removed.after.points ).toBe( kept.after.points );
+		expect( removed.verification.ok ).toBe( true );
+	} );
+
+	it( 'checks the file as it will be saved: no time-only warnings, untimed gaps by distance', () => {
+		const track = usable( RIDE_WITH_PROBLEMS );
+		const kinds = ( /** @type {boolean} */ remove ) =>
+			analyse( track, 1, DEFAULT_TOLERANCES, '', NOW, remove )
+				.warnings.filter( ( w ) => w.type === 'data' )
+				.map( ( w ) => w.data?.kind );
+
+		expect( kinds( false ) ).toEqual( [
+			'elevation',
+			'speed',
+			'timeMissing',
+		] );
+		expect( kinds( true ) ).toEqual( [ 'elevation', 'jump' ] );
+	} );
+
+	it( 'keeps an acknowledgement with its own warning when the list changes', () => {
+		const track = usable( RIDE_WITH_PROBLEMS );
+		const elevation = ( /** @type {boolean} */ remove ) =>
+			analyse(
+				track,
+				1,
+				DEFAULT_TOLERANCES,
+				'',
+				NOW,
+				remove
+			).warnings.find( ( w ) => w.data?.kind === 'elevation' )?.id;
+
+		expect( elevation( true ) ).toBe( elevation( false ) );
+	} );
+
+	it( 'gives repeated warnings distinct ids', () => {
+		const ids = analyse(
+			usable( RIDE_WITH_PROBLEMS ),
+			1,
+			DEFAULT_TOLERANCES,
+			'',
+			NOW
+		).warnings.map( ( w ) => w.id );
+
+		expect( new Set( ids ).size ).toBe( ids.length );
+	} );
+
+	it( 'reports whether a track has times, and strips them without touching anything else', () => {
+		const track = usable( RIDE_WITH_PROBLEMS );
+		const stripped = withoutTimes( track );
+
+		expect( hasTimes( track ) ).toBe( true );
+		expect( hasTimes( stripped ) ).toBe( false );
+		expect( serializeGpx( stripped, 'x' ) ).toBe(
+			serializeGpx( track, 'x' ).replace( /<time>[^<]*<\/time>/g, '' )
+		);
+		expect( stripped.waypoints ).toBe( track.waypoints );
+		expect( track.segments[ 0 ]?.[ 0 ]?.time ).not.toBeNull();
+
+		const plain = withoutTimes( {
+			...track,
+			segments: [ [ { lat: 1, lon: 1, ele: null, time: 5 } ] ],
+		} );
+
+		expect( plain.segments[ 0 ]?.[ 0 ] ).toEqual( {
+			lat: 1,
+			lon: 1,
+			ele: null,
+			time: null,
+		} );
 	} );
 } );
 

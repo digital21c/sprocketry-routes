@@ -71,5 +71,6 @@ Each section saves separately. Invalid fields are rejected one by one and keep t
 
 **GPX Files** in the admin menu (editors and administrators):
 - upload a GPX file, reduce its points (starting from the saved tolerances), and check the before/after preview;
+- remove the date and time of every point before saving (ticked by default; untick it to keep times and show the ride's duration);
 - save it into `uploads/gpx/<category>/`, then copy the shortcode it gives you;
 - see the library and whether the GPX folder protection is working (it should say "Protected" on the live site).

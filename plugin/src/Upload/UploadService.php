@@ -49,9 +49,11 @@ final class UploadService {
 		$file_name = $params['fileName'] ?? null;
 		$name      = $params['trackName'] ?? '';
 		$replace   = $params['replace'] ?? false;
+		// No default: a missing choice must never keep timestamps by accident (timestamp removal design note, section 4).
+		$no_times = $params['removeTimestamps'] ?? null;
 
-		if ( ! is_string( $slug ) || ! is_string( $file_name ) || ! is_string( $name ) || ! is_bool( $replace ) ) {
-			return UploadResult::invalid( __( 'The request is missing a category, file name, track name or replace choice.', 'sprocketry-routes' ) );
+		if ( ! is_string( $slug ) || ! is_string( $file_name ) || ! is_string( $name ) || ! is_bool( $replace ) || ! is_bool( $no_times ) ) {
+			return UploadResult::invalid( __( 'The request is missing a category, file name, track name, replace choice or timestamp choice.', 'sprocketry-routes' ) );
 		}
 
 		$term = 1 === preg_match( '/^[a-z0-9%_-]{1,200}$/', $slug ) ? get_term_by( 'slug', $slug, 'category' ) : false;
@@ -72,7 +74,11 @@ final class UploadService {
 			return UploadResult::invalid( $track );
 		}
 
-		$outcome = $this->store->save( $slug, $file_name, $this->writer->write( $track ), $track->point_count(), $replace );
+		if ( $no_times && $track->has_times() ) {
+			return UploadResult::invalid( __( 'Removing timestamps was chosen, but the track still contains them. Nothing was saved.', 'sprocketry-routes' ) );
+		}
+
+		$outcome = $this->store->save( $slug, $file_name, $this->writer->write( $track ), $track->point_count(), $replace, $no_times );
 
 		if ( SaveOutcome::EXISTS === $outcome->status ) {
 			return UploadResult::exists(

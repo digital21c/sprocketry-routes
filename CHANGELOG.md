@@ -4,6 +4,18 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- **Remove timestamps on upload** (`docs/features/timestamp-removal.md`). A "Remove timestamps (the date and time of each point)" tick box on the GPX Files page, **ticked by default** for every file. The saved file then contains the route and elevations but no times, so posts don't reveal when you rode; they show no duration. Untick it to keep the times exactly as recorded.
+  - The preview shows the result (Duration: "—", "Removed"), and its warnings describe the file as it will be saved.
+  - The server requires the choice with every upload, refuses an upload that asks for removal but still contains times, and checks the saved file has none.
+
+### Changed
+
+- Acknowledging a data warning on the upload page now stays with that warning when the list changes.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added

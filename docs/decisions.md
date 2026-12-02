@@ -4,6 +4,10 @@ One entry per decision, newest first. PM = product manager (the user), Eng = eng
 
 | Date | Decision | Reason | By |
 |---|---|---|---|
+| 2026-12-03 | Version 0.6.0 (timestamp removal on upload) accepted. The duration staying "—" during the demo was a file without timestamps, as designed. | Demo reviewed; all checks pass. | PM |
+| 2026-12-03 | Data warnings on the upload page get ids from what they say (kind, position, count), not their place in the list. | Removing timestamps changes the list; an acknowledgement must stay with its own warning, never move to another. | Eng |
+| 2026-12-03 | The upload request must state the timestamp choice; the server has no default and rejects a request without it. | A missing value can never keep times by accident. Security/privacy: fails closed. | Eng |
+| 2026-12-03 | The timestamp removal design note (`docs/features/timestamp-removal.md`, 0.6.0) is approved. The tick box is ticked by default (Q1 B, changed from the recommendation); no site-wide setting (Q2 A); every time is removed rather than shifted (Q3 A). | Privacy by default: the date and time of a ride are not published unless the editor chooses to keep them. | PM |
 | 2026-12-03 | The code review plan (`docs/features/code-review.md`) is approved with the recommendations for Q2–Q4: a full review, then a review of each release's changes; an independent second pass; the report in `docs/reviews/`. For Q1, the review starts after 0.6.0 is ready and covers everything up to 0.6.0; its fixes go into 0.6.1. | Review once 0.6.0 is done rather than straight away. | PM |
 | 2026-12-03 | A full code review is added as a separate development phase: comments and documentation; compliance with strict contemporary coding standards; security, access and integrity vulnerabilities. Plan in `docs/features/code-review.md`. | A whole-code-base review, separate from feature work, before the plugin goes live. | PM |
 | 2026-12-03 | Version 0.5.0 (shortcode check page) accepted. | Demo reviewed; all checks pass. | PM |

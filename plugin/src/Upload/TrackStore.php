@@ -79,9 +79,10 @@ final class TrackStore {
 	 * @param string $xml       GPX text from GpxWriter.
 	 * @param int    $points    Number of track points the text contains.
 	 * @param bool   $replace   Whether replacing an existing file was confirmed.
+	 * @param bool   $no_times  Whether the file must contain no timestamps (verified before saving).
 	 * @return SaveOutcome What happened.
 	 */
-	public function save( string $slug, string $file_name, string $xml, int $points, bool $replace ): SaveOutcome {
+	public function save( string $slug, string $file_name, string $xml, int $points, bool $replace, bool $no_times = false ): SaveOutcome {
 		$folder = $this->base_dir . '/' . $slug;
 
 		if ( ! is_dir( $folder ) && ! wp_mkdir_p( $folder ) ) {
@@ -104,7 +105,7 @@ final class TrackStore {
 
 		$temporary = $real . DIRECTORY_SEPARATOR . '.sprocketry-routes-' . bin2hex( random_bytes( 8 ) ) . '.tmp';
 
-		if ( ! $this->write_verified( $temporary, $xml, $points ) || ! rename( $temporary, $target ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder rename is the atomic step; see class comment.
+		if ( ! $this->write_verified( $temporary, $xml, $points, $no_times ) || ! rename( $temporary, $target ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder rename is the atomic step; see class comment.
 			self::remove( $temporary );
 			return SaveOutcome::failed();
 		}
@@ -117,10 +118,11 @@ final class TrackStore {
 	 *
 	 * @param string $path   File to write.
 	 * @param string $xml    Text to write.
-	 * @param int    $points Expected number of track points.
-	 * @return bool Whether the file is present, identical and well-formed with that many points.
+	 * @param int    $points   Expected number of track points.
+	 * @param bool   $no_times Whether the file must contain no timestamps.
+	 * @return bool Whether the file is present, identical and well-formed with that many points (and, if required, no times).
 	 */
-	private function write_verified( string $path, string $xml, int $points ): bool {
+	private function write_verified( string $path, string $xml, int $points, bool $no_times ): bool {
 		if ( strlen( $xml ) !== file_put_contents( $path, $xml, LOCK_EX ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- See class comment.
 			return false;
 		}
@@ -138,7 +140,10 @@ final class TrackStore {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 
-		return $loaded && null === $document->doctype && $points === $document->getElementsByTagName( 'trkpt' )->length;
+		return $loaded
+			&& null === $document->doctype
+			&& $points === $document->getElementsByTagName( 'trkpt' )->length
+			&& ( ! $no_times || 0 === $document->getElementsByTagName( 'time' )->length );
 	}
 
 	/**
