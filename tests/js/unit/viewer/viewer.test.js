@@ -230,14 +230,13 @@ describe( 'initViewer', () => {
 			...editor.querySelectorAll( '.spr-routes-notice li' ),
 		].map( ( li ) => li.textContent );
 
+		// Between timestamped points a long gap is judged by speed, not distance.
 		expect( state.warnings.map( ( w ) => w.kind ) ).toEqual( [
 			'elevation',
-			'jump',
 			'speed',
 		] );
 		expect( items ).toEqual( [
 			'Implausible elevation at 1.1 km.',
-			'Jump of 1,112 m between consecutive points at 1.1 km.',
 			'Implausible speed of 801 km/h at 1.1 km (possible GPS glitch).',
 		] );
 		expect( editor.firstElementChild?.getAttribute( 'role' ) ).toBe(
@@ -279,12 +278,13 @@ describe( 'initViewer', () => {
 
 	it( 'uses the string key when a warning text is missing', async () => {
 		const strings = { ...config().strings };
-		delete strings.warnDuplicate;
+		delete strings.warnJump;
 		const root = viewerRoot( config( { isEditor: true, strings } ) );
+		// Two untimed points about 6.7 km apart: a gap warning.
 		const twice = gpxTrack( [
 			[
 				{ lat: 1, lon: 1 },
-				{ lat: 1, lon: 1 },
+				{ lat: 1.06, lon: 1 },
 			],
 		] );
 
@@ -296,7 +296,7 @@ describe( 'initViewer', () => {
 
 		expect(
 			root.querySelector( '.spr-routes-notice li' )?.textContent
-		).toBe( 'warnDuplicate' );
+		).toBe( 'warnJump' );
 	} );
 
 	it( 'shows the unavailable message for a broken file, with the reason for editors', async () => {

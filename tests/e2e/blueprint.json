@@ -31,6 +31,65 @@
 			"step": "wp-cli",
 			"command": [
 				"wp",
+				"term",
+				"create",
+				"category",
+				"E2E Uploads",
+				"--slug=e2e-uploads"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"user",
+				"create",
+				"test-editor",
+				"editor@example.test",
+				"--role=editor",
+				"--user_pass=password"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"user",
+				"create",
+				"test-author",
+				"author@example.test",
+				"--role=author",
+				"--user_pass=password"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"user",
+				"create",
+				"test-contributor",
+				"contributor@example.test",
+				"--role=contributor",
+				"--user_pass=password"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"user",
+				"create",
+				"test-subscriber",
+				"subscriber@example.test",
+				"--role=subscriber",
+				"--user_pass=password"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
 				"post",
 				"create",
 				"--post_type=post",
@@ -220,6 +279,19 @@
 				"--post_title=Bare shortcode",
 				"--post_name=bare",
 				"--post_content=[gpx-view]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Uploaded ride",
+				"--post_name=uploaded-ride",
+				"--post_content=[gpx-view category=\"E2E Uploads\" gpx-file=\"kenting-upload.gpx\"]"
 			]
 		},
 		{

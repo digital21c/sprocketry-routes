@@ -14,11 +14,13 @@ Short and kept current. Review before every release (CLAUDE.md, "Security verifi
 |---|---|---|---|
 | Direct HTTP requests to plugin PHP files | Anyone | Exists (0.1.0) | `ABSPATH` / `WP_UNINSTALL_PLUGIN` guards; empty `index.php` in every folder. Covered by the end-to-end smoke tests. |
 | Front-end shortcode output | Anyone (read-only) | Exists (0.2.0) | Reads only its own attributes (no request parameters or cookies). Attributes are validated against the settings schema. File names must be plain `.gpx` names, and resolved paths must lie inside `uploads/gpx/`. Output is escaped late, and configuration travels as a JSON data block (`JSON_HEX_*`). GPX text is inserted with `textContent` only. Editor notices are decided on the server. |
-| Static GPX files | Anyone (download) | Existing files | **Not yet in place:** on 2026-11-30 the live site served GPX files with no content type and no forced download. Planned: an `.htaccess` that blocks scripts and directory listing and forces download, checked from the settings page. Files will also be rebuilt on upload. |
+| Static GPX files | Anyone (download) | Exists (0.3.0) | An `.htaccess` block refuses everything except `.gpx` files (including listings and scripts) and sends GPX files as downloads with `nosniff`. It is written on activation and whenever the GPX Files page opens, and verified from the editor's browser. Uploaded files are rebuilt from checked values. **Still to check on the live host after installing:** that the status says "Protected". |
 | Settings page | `manage_options` | Planned | Capability check in the handler, nonce, POST only, full validation. |
-| GPX upload and file management | `edit_others_posts` | Planned | Capability, nonce, POST only, path confinement, size limit, GPX validation, atomic writes. |
+| GPX Files page | `edit_others_posts` | Exists (0.3.0) | Menu and handler both check the capability. The page is read-only and gets its REST nonce from the server. |
+| Save endpoint (`POST /wp-json/sprocketry-routes/v1/tracks`) | `edit_others_posts` | Exists (0.3.0) | `permission_callback`, the REST nonce (without it WordPress treats the request as logged out), POST only and a 32 MB body limit. Every value is checked (category exists; file name rules, including no script extensions; coordinates, elevations and ISO times; point and segment limits; non-zero distance). The file is rebuilt from those values, and no uploaded XML is parsed. Paths are confined to `uploads/gpx/<slug>/`. Writes are atomic and verified, replacement needs explicit confirmation, and failures return a generic message. |
 | Shortcode check page | `edit_others_posts` | Planned | Capability check; read-only. |
-| Uninstall | WordPress core uninstall process | Exists | Deletes only the settings option. Never deletes GPX files. |
+| Uninstall | WordPress core uninstall process | Exists | Deletes only the settings option. Never deletes GPX files or the `.htaccess` block. |
+| Clash notice | `activate_plugins` | Exists (0.3.0) | Read-only; text only. |
 
 ## Out of scope by design
 

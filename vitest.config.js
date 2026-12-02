@@ -21,6 +21,8 @@ export default defineConfig( {
 				// (map layout, tiles, full screen); the end-to-end tests cover them.
 				'plugin/assets/js/viewer/map.js',
 				'plugin/assets/js/viewer/index.js',
+				'plugin/assets/js/admin/preview-map.js',
+				'plugin/assets/js/admin/index.js',
 			],
 			reporter: [ 'text', 'html', 'lcov' ],
 			reportsDirectory: 'coverage/js',

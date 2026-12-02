@@ -106,7 +106,6 @@ function warningMessage( warning, strings, decimal, whole ) {
 		timeFuture: 'warnTimeFuture',
 		speed: 'warnSpeed',
 		jump: 'warnJump',
-		duplicate: 'warnDuplicate',
 		emptySegment: 'warnEmptySegment',
 		timeMissing: 'warnTimeMissing',
 	};

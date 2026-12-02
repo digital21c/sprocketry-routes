@@ -154,3 +154,43 @@ export function createFormatter( options ) {
 		},
 	};
 }
+
+/**
+ * Formats a file size, e.g. "1.2 MB", "31.0 KB" or "512 B".
+ *
+ * @param {number} bytes  Size in bytes.
+ * @param {string} locale BCP 47 language tag.
+ * @return {string} Size with unit.
+ */
+export function formatBytes( bytes, locale ) {
+	if ( bytes < 1024 ) {
+		return `${ numberFormat( locale, {} ).format( bytes ) } B`;
+	}
+
+	const oneDecimal = numberFormat( locale, {
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+	} );
+
+	return bytes < 1024 * 1024
+		? `${ oneDecimal.format( bytes / 1024 ) } KB`
+		: `${ oneDecimal.format( bytes / ( 1024 * 1024 ) ) } MB`;
+}
+
+/**
+ * Formats a fractional change as a signed percentage, e.g. "−0.4 %".
+ *
+ * @param {number} fraction Change as a fraction (−0.004 for −0.4 %).
+ * @param {string} locale   BCP 47 language tag.
+ * @return {string} Percentage; "0.0 %" for no change.
+ */
+export function formatChange( fraction, locale ) {
+	const format = numberFormat( locale, {
+		style: 'percent',
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+		signDisplay: 'exceptZero',
+	} );
+
+	return format.format( fraction );
+}

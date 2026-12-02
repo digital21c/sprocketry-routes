@@ -9,11 +9,19 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes;
 
+use Sprocketry\Routes\Admin\ClashNotice;
+use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Gpx\GpxWriter;
 use Sprocketry\Routes\Gpx\Library;
+use Sprocketry\Routes\Protection\HtaccessProtection;
+use Sprocketry\Routes\Rest\UploadController;
 use Sprocketry\Routes\Rendering\ViewerRenderer;
 use Sprocketry\Routes\Settings\Resolver;
 use Sprocketry\Routes\Settings\Schema;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
+use Sprocketry\Routes\Upload\TrackPayloadReader;
+use Sprocketry\Routes\Upload\TrackStore;
+use Sprocketry\Routes\Upload\UploadService;
 
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
@@ -31,7 +39,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.2.0';
+	public const VERSION = '0.3.1';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -51,12 +59,21 @@ final class Plugin {
 	 * Registers all WordPress hooks used by the plugin.
 	 */
 	public function register(): void {
+		register_activation_hook( $this->main_file, array( self::class, 'activate' ) );
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'init', array( $this, 'boot' ) );
 	}
 
 	/**
-	 * Creates the plugin's services and registers the assets and the shortcode.
+	 * Runs when the plugin is activated: puts the GPX folder protection in place.
+	 */
+	public static function activate(): void {
+		HtaccessProtection::for_site()->ensure();
+	}
+
+	/**
+	 * Creates the plugin's services and registers the assets, the shortcode,
+	 * the upload endpoint and, in the admin, the GPX Files page and the clash notice.
 	 *
 	 * Runs on init, once WordPress's APIs are ready.
 	 */
@@ -72,6 +89,22 @@ final class Plugin {
 			static fn (): bool => self::current_user_is_editor(),
 			static fn (): string => wp_unique_id( 'spr-routes-viewer-' )
 		) )->register();
+
+		$controller = new UploadController(
+			static fn (): UploadService => new UploadService( new TrackPayloadReader(), new GpxWriter(), TrackStore::for_site() )
+		);
+		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
+
+		if ( is_admin() ) {
+			$page = new GpxFilesPage(
+				static fn (): Library => Library::for_site(),
+				static fn (): HtaccessProtection => HtaccessProtection::for_site(),
+				$assets
+			);
+			add_action( 'admin_menu', array( $page, 'add_menu' ) );
+			add_action( 'admin_enqueue_scripts', array( $page, 'enqueue' ) );
+			add_action( 'admin_notices', array( new ClashNotice(), 'render' ) );
+		}
 	}
 
 	/**

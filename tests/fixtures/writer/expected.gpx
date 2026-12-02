@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Sprocketry Routes" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="21.95" lon="120.75"><name>Café &lt;stop&gt;</name></wpt>
+  <wpt lat="22" lon="121"></wpt>
+  <trk>
+    <name>Kenting &lt;Loop&gt; &amp; &quot;friends&quot; &apos;day 8&apos;</name>
+    <trkseg>
+      <trkpt lat="21.9481230" lon="120.7445670"><ele>12.4</ele><time>2026-04-23T00:41:12Z</time></trkpt>
+      <trkpt lat="21.9490000" lon="120.7450000"><time>2026-04-23T00:41:30Z</time></trkpt>
+      <trkpt lat="21.9500000" lon="120.7460000"><ele>15</ele></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="-0.000000123" lon="179.9999999"><ele>-3.25</ele><time>2026-04-23T08:41:12+08:00</time></trkpt>
+      <trkpt lat="0" lon="-180"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

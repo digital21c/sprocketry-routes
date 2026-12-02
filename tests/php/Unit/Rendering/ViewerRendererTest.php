@@ -223,6 +223,36 @@ final class ViewerRendererTest extends TestCase {
 	}
 
 	/**
+	 * List mode renders escaped download links, with notices for editors only.
+	 */
+	#[Test]
+	public function list_mode_renders_escaped_download_links(): void {
+		$renderer = new ViewerRenderer();
+		$files    = array( new GpxFile( 'https://example.test/gpx/t/a%3Cb%3E.gpx', 'a<b>.gpx', 'a<b>', 1 ) );
+
+		self::assertSame(
+			'<ul class="spr-routes-list"><li class="spr-routes-list__item"><a class="spr-routes-list__link" href="https://example.test/gpx/t/a%3Cb%3E.gpx" download="a&lt;b&gt;.gpx">a&lt;b&gt;</a></li></ul>',
+			$renderer->render_list( $files, false, array( 'Note' ) )
+		);
+		self::assertStringStartsWith( '<div class="spr-routes-notice"', $renderer->render_list( $files, true, array( 'Note' ) ) );
+		self::assertSame( '', $renderer->render_list( array(), false, array( 'Note' ) ) );
+	}
+
+	/**
+	 * Every admin string is present, and the admin strings include the browser strings.
+	 */
+	#[Test]
+	public function every_admin_string_is_present(): void {
+		$strings = Strings::for_admin();
+
+		foreach ( $strings as $key => $text ) {
+			self::assertNotSame( '', $text, $key );
+		}
+
+		self::assertSame( Strings::for_browser(), array_intersect_key( $strings, Strings::for_browser() ) );
+	}
+
+	/**
 	 * Every browser string is a non-empty translated string.
 	 */
 	#[Test]

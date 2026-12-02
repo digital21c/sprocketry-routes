@@ -1,0 +1,385 @@
+<?php
+/**
+ * Tests for storing files, the upload service and the REST endpoint.
+ *
+ * @package Sprocketry\Routes\Tests
+ */
+
+declare(strict_types=1);
+
+namespace Sprocketry\Routes\Tests\Unit\Upload;
+
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Gpx\Geo;
+use Sprocketry\Routes\Gpx\GpxWriter;
+use Sprocketry\Routes\Rest\UploadController;
+use Sprocketry\Routes\Tests\Unit\TestCase;
+use Sprocketry\Routes\Upload\NameRules;
+use Sprocketry\Routes\Upload\SaveOutcome;
+use Sprocketry\Routes\Upload\TrackData;
+use Sprocketry\Routes\Upload\TrackPayloadReader;
+use Sprocketry\Routes\Upload\TrackStore;
+use Sprocketry\Routes\Upload\UploadResult;
+use Sprocketry\Routes\Upload\UploadService;
+
+/**
+ * Builds a real library folder in the system temp directory (upload release
+ * criteria 2, 12, 14–17).
+ */
+#[CoversClass( TrackStore::class )]
+#[CoversClass( SaveOutcome::class )]
+#[CoversClass( UploadService::class )]
+#[CoversClass( UploadResult::class )]
+#[CoversClass( UploadController::class )]
+#[UsesClass( TrackPayloadReader::class )]
+#[UsesClass( TrackData::class )]
+#[UsesClass( GpxWriter::class )]
+#[UsesClass( NameRules::class )]
+#[UsesClass( Geo::class )]
+final class SavingTest extends TestCase {
+
+	/**
+	 * Temporary uploads/gpx folder.
+	 *
+	 * @var string
+	 */
+	private string $base = '';
+
+	/**
+	 * Creates the library folder and stubs WordPress functions.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+
+		$this->base = sys_get_temp_dir() . '/spr-routes-save-' . bin2hex( random_bytes( 6 ) );
+		mkdir( $this->base, 0777, true );
+
+		Functions\when( 'wp_mkdir_p' )->alias( static fn ( string $dir ): bool => is_dir( $dir ) || mkdir( $dir, 0777, true ) );
+		Functions\when( 'wp_delete_file' )->alias( static fn ( string $file ): bool => unlink( $file ) );
+		Functions\when( 'get_term_by' )->alias(
+			static fn ( string $field, string $value ): \WP_Term|false => 'e2e-uploads' === $value
+				? new \WP_Term(
+					(object) array(
+						'slug' => 'e2e-uploads',
+						'name' => 'E2E Uploads',
+					)
+				)
+				: false
+		);
+	}
+
+	/**
+	 * Removes the temporary folder.
+	 */
+	protected function tearDown(): void {
+		self::remove( $this->base );
+		parent::tearDown();
+	}
+
+	/**
+	 * Deletes a folder tree.
+	 *
+	 * @param string $path Folder or file.
+	 */
+	private static function remove( string $path ): void {
+		if ( is_link( $path ) || is_file( $path ) ) {
+			unlink( $path );
+			return;
+		}
+
+		if ( is_dir( $path ) ) {
+			foreach ( (array) scandir( $path ) as $entry ) {
+				if ( is_string( $entry ) && '.' !== $entry && '..' !== $entry ) {
+					self::remove( $path . '/' . $entry );
+				}
+			}
+			rmdir( $path );
+		}
+	}
+
+	/**
+	 * Files in a folder, ignoring . and ..
+	 *
+	 * @param string $folder Folder.
+	 * @return list<string>
+	 */
+	private static function files( string $folder ): array {
+		$entries = scandir( $folder );
+		self::assertIsArray( $entries );
+
+		return array_values( array_diff( $entries, array( '.', '..' ) ) );
+	}
+
+	/**
+	 * A valid request body.
+	 *
+	 * @param array<string, mixed> $overrides Field overrides.
+	 * @return array<string, mixed>
+	 */
+	private static function request( array $overrides = array() ): array {
+		return $overrides + array(
+			'category'  => 'e2e-uploads',
+			'fileName'  => 'ride.gpx',
+			'trackName' => 'Ride <1>',
+			'replace'   => false,
+			'segments'  => array(
+				array(
+					array( '22.0000000', '120.0000000', '10', '2026-04-23T00:00:00Z' ),
+					array( '22.0009000', '120.0000000', '12', '2026-04-23T00:00:30Z' ),
+				),
+			),
+			'waypoints' => array( array( '22', '120', 'Start' ) ),
+		);
+	}
+
+	/**
+	 * The service under test, writing into the temporary folder.
+	 *
+	 * @return UploadService
+	 */
+	private function service(): UploadService {
+		return new UploadService( new TrackPayloadReader(), new GpxWriter(), new TrackStore( $this->base ) );
+	}
+
+	/**
+	 * A valid request saves a clean GPX 1.1 file and returns the minimal shortcode (criteria 12, 17).
+	 */
+	#[Test]
+	public function a_valid_request_saves_the_file(): void {
+		$result = $this->service()->handle( self::request() );
+		$path   = $this->base . '/e2e-uploads/ride.gpx';
+
+		self::assertSame( 201, $result->status );
+		self::assertSame(
+			array(
+				'category'  => 'e2e-uploads',
+				'fileName'  => 'ride.gpx',
+				'bytes'     => (int) filesize( $path ),
+				'points'    => 2,
+				'shortcode' => '[gpx-view category="E2E Uploads" gpx-file="ride.gpx"]',
+			),
+			$result->data
+		);
+		self::assertStringContainsString( '<name>Ride &lt;1&gt;</name>', (string) file_get_contents( $path ) );
+		self::assertSame( array( 'ride.gpx' ), self::files( $this->base . '/e2e-uploads' ), 'No temporary file is left behind.' );
+	}
+
+	/**
+	 * Every invalid field is refused, and nothing is written (criteria 15, 16).
+	 *
+	 * @param array<string, mixed> $overrides Field overrides.
+	 * @param non-empty-string     $message   Expected start of the message.
+	 */
+	#[Test]
+	#[DataProvider( 'invalid_requests' )]
+	public function invalid_requests_write_nothing( array $overrides, string $message ): void {
+		$result = $this->service()->handle( self::request( $overrides ) );
+
+		self::assertSame( 400, $result->status );
+		self::assertSame( 'invalid', $result->data['code'] ?? null );
+		$text = self::at( $result->data, 'message' );
+		self::assertIsString( $text );
+		self::assertStringStartsWith( $message, $text );
+		self::assertSame( array(), self::files( $this->base ) );
+	}
+
+	/**
+	 * Invalid request fields.
+	 *
+	 * @return array<string, array{array<string, mixed>, non-empty-string}>
+	 */
+	public static function invalid_requests(): array {
+		return array(
+			'category not text'     => array( array( 'category' => 5 ), 'The request is missing' ),
+			'replace not a boolean' => array( array( 'replace' => 'yes' ), 'The request is missing' ),
+			'unknown category'      => array( array( 'category' => 'atlantis' ), 'Choose an existing category' ),
+			'odd category slug'     => array( array( 'category' => '../e2e-uploads' ), 'Choose an existing category' ),
+			'path traversal'        => array( array( 'fileName' => '../ride.gpx' ), 'The file name must start' ),
+			'script part'           => array( array( 'fileName' => 'ride.php.gpx' ), 'The file name must not contain' ),
+			'control in track name' => array( array( 'trackName' => "a\tb" ), 'The track name must not' ),
+			'bad points'            => array( array( 'segments' => array( array( array( '99', '0', null, null ) ) ) ), 'Point 1' ),
+		);
+	}
+
+	/**
+	 * An existing file is replaced only with confirmation (criterion 14).
+	 */
+	#[Test]
+	public function an_existing_file_is_replaced_only_with_confirmation(): void {
+		$service = $this->service();
+		$service->handle( self::request() );
+		$path     = $this->base . '/e2e-uploads/ride.gpx';
+		$original = (string) file_get_contents( $path );
+
+		$refused = $service->handle( self::request( array( 'trackName' => 'Second' ) ) );
+
+		self::assertSame( 409, $refused->status );
+		self::assertSame( 'exists', $refused->data['code'] ?? null );
+		self::assertSame( $original, (string) file_get_contents( $path ) );
+
+		$replaced = $service->handle(
+			self::request(
+				array(
+					'trackName' => 'Second',
+					'replace'   => true,
+				)
+			)
+		);
+
+		self::assertSame( 201, $replaced->status );
+		self::assertStringContainsString( '<name>Second</name>', (string) file_get_contents( $path ) );
+		self::assertSame( array( 'ride.gpx' ), self::files( $this->base . '/e2e-uploads' ) );
+	}
+
+	/**
+	 * The store reports existing files with size and time.
+	 */
+	#[Test]
+	public function the_store_describes_existing_files(): void {
+		$store = new TrackStore( $this->base );
+
+		self::assertNull( $store->existing( 'e2e-uploads', 'ride.gpx' ) );
+
+		$this->service()->handle( self::request() );
+		$existing = $store->existing( 'e2e-uploads', 'ride.gpx' );
+
+		self::assertIsArray( $existing );
+		self::assertGreaterThan( 0, $existing['bytes'] );
+		self::assertGreaterThan( 0, $existing['modified'] );
+	}
+
+	/**
+	 * A failed verification leaves nothing behind (criterion 16).
+	 */
+	#[Test]
+	public function a_failed_verification_leaves_nothing_behind(): void {
+		$store   = new TrackStore( $this->base );
+		$outcome = $store->save( 'e2e-uploads', 'ride.gpx', "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"1\"/></trkseg></trk></gpx>\n", 2, false );
+
+		self::assertSame( SaveOutcome::FAILED, $outcome->status );
+		self::assertSame( array(), self::files( $this->base . '/e2e-uploads' ) );
+	}
+
+	/**
+	 * Malformed text and a DOCTYPE fail verification.
+	 */
+	#[Test]
+	public function malformed_or_doctype_text_fails_verification(): void {
+		$store = new TrackStore( $this->base );
+
+		self::assertSame( SaveOutcome::FAILED, $store->save( 'e2e-uploads', 'a.gpx', '<gpx>', 0, false )->status );
+		self::assertSame( SaveOutcome::FAILED, $store->save( 'e2e-uploads', 'b.gpx', "<!DOCTYPE gpx><gpx/>\n", 0, false )->status );
+		self::assertSame( array(), self::files( $this->base . '/e2e-uploads' ) );
+	}
+
+	/**
+	 * A category folder that links outside the library is refused.
+	 */
+	#[Test]
+	public function a_folder_leading_outside_the_library_is_refused(): void {
+		$outside = $this->base . '-outside';
+		mkdir( $outside );
+		symlink( $outside, $this->base . '/escape' );
+
+		$outcome = ( new TrackStore( $this->base ) )->save( 'escape', 'a.gpx', "<gpx/>\n", 0, false );
+
+		self::assertSame( SaveOutcome::FAILED, $outcome->status );
+		self::assertSame( array(), self::files( $outside ) );
+		self::remove( $outside );
+	}
+
+	/**
+	 * A folder that cannot be created, or a missing library, is a failure.
+	 */
+	#[Test]
+	public function an_unusable_library_is_a_failure(): void {
+		Functions\when( 'wp_mkdir_p' )->justReturn( false );
+		self::assertSame( SaveOutcome::FAILED, ( new TrackStore( $this->base ) )->save( 'new', 'a.gpx', "<gpx/>\n", 0, false )->status );
+
+		Functions\when( 'wp_mkdir_p' )->justReturn( true );
+		self::assertSame( SaveOutcome::FAILED, ( new TrackStore( $this->base . '/missing' ) )->save( 'new', 'a.gpx', "<gpx/>\n", 0, false )->status );
+	}
+
+	/**
+	 * A storage failure gets a generic message only.
+	 */
+	#[Test]
+	public function a_storage_failure_reveals_nothing(): void {
+		Functions\when( 'wp_mkdir_p' )->justReturn( false );
+
+		$result = $this->service()->handle( self::request() );
+
+		self::assertSame( 500, $result->status );
+		self::assertSame(
+			array(
+				'code'    => 'not-saved',
+				'message' => 'The file could not be saved. Nothing was changed.',
+			),
+			$result->data
+		);
+	}
+
+	/**
+	 * The site store uses WordPress's uploads folder.
+	 */
+	#[Test]
+	public function the_site_store_uses_the_uploads_folder(): void {
+		Functions\expect( 'wp_upload_dir' )->once()->andReturn( array( 'basedir' => $this->base . '/up/' ) );
+		mkdir( $this->base . '/up/gpx/e2e-uploads', 0777, true );
+		file_put_contents( $this->base . '/up/gpx/e2e-uploads/x.gpx', 'x' );
+
+		self::assertSame( 1, TrackStore::for_site()->existing( 'e2e-uploads', 'x.gpx' )['bytes'] ?? null );
+	}
+
+	/**
+	 * The endpoint is POST only, needs edit_others_posts and checks permission in its own callback (criterion 2).
+	 */
+	#[Test]
+	public function the_endpoint_registers_post_only_with_a_permission_check(): void {
+		$controller = new UploadController( fn (): UploadService => $this->service() );
+
+		Functions\expect( 'register_rest_route' )
+			->once()
+			->with(
+				'sprocketry-routes/v1',
+				'/tracks',
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $controller, 'handle' ),
+					'permission_callback' => array( $controller, 'permitted' ),
+				)
+			);
+		Functions\expect( 'current_user_can' )->twice()->with( 'edit_others_posts' )->andReturn( true, false );
+
+		$controller->register_routes();
+
+		self::assertTrue( $controller->permitted() );
+		self::assertFalse( $controller->permitted() );
+	}
+
+	/**
+	 * The endpoint saves valid JSON and refuses invalid or oversized bodies (criterion 2).
+	 */
+	#[Test]
+	public function the_endpoint_handles_bodies(): void {
+		$controller = new UploadController( fn (): UploadService => $this->service() );
+
+		$valid = new \WP_REST_Request();
+		$valid->set_body( (string) json_encode( self::request() ) );
+		self::assertSame( 201, $controller->handle( $valid )->get_status() );
+
+		$broken = new \WP_REST_Request();
+		$broken->set_body( '{not json' );
+		self::assertSame( 400, $controller->handle( $broken )->get_status() );
+
+		$huge = new \WP_REST_Request();
+		$huge->set_body( str_repeat( ' ', UploadController::MAX_BODY_BYTES + 1 ) );
+		$response = $controller->handle( $huge );
+		self::assertSame( 413, $response->get_status() );
+		self::assertSame( array( 'ride.gpx' ), self::files( $this->base . '/e2e-uploads' ) );
+	}
+}

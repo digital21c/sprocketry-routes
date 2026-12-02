@@ -5,10 +5,16 @@
  * end-to-end tests. WordPress runs on PHP 8.3 to match the live host, with
  * WP_DEBUG on so PHP errors appear in pages and fail the tests.
  *
+ * The GPX library is a fresh copy of tests/fixtures/uploads/gpx/ in
+ * .playground/<port>/gpx/, so uploads and the .htaccess the plugin writes never
+ * touch the committed fixtures. End-to-end tests read that copy to check what
+ * the plugin wrote.
+ *
  * Usage: node scripts/playground.mjs [--port <number>]
  */
 
 import { spawn } from 'node:child_process';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -28,6 +34,24 @@ if ( ! port || ! /^\d{2,5}$/.test( port ) ) {
 	process.stderr.write( 'playground: --port needs a number.\n' );
 	process.exit( 2 );
 }
+
+/**
+ * Folder holding this server's copy of the GPX library.
+ *
+ * @param {string} forPort Server port.
+ * @return {string} Absolute path.
+ */
+function libraryCopy( forPort ) {
+	return path.join( root, '.playground', forPort, 'gpx' );
+}
+
+const library = libraryCopy( port );
+
+rmSync( library, { recursive: true, force: true } );
+mkdirSync( path.dirname( library ), { recursive: true } );
+cpSync( path.join( root, 'tests/fixtures/uploads/gpx' ), library, {
+	recursive: true,
+} );
 
 const args = [
 	'server',

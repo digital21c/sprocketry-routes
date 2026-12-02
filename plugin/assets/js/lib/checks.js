@@ -13,7 +13,8 @@ import { distanceMeters } from './geo.js';
 /** @typedef {import('./profile.js').ProfilePoint} ProfilePoint */
 
 /**
- * Thresholds approved in the single-map viewer design note.
+ * Thresholds approved in the single-map viewer design note, with the gap
+ * threshold from the fewer-warnings design note (0.3.1).
  */
 export const LIMITS = Object.freeze( {
 	/** Lowest plausible elevation in metres (Dead Sea shore is about −430 m). */
@@ -22,8 +23,11 @@ export const LIMITS = Object.freeze( {
 	maxElevation: 9000,
 	/** Fastest plausible speed between points, in km/h. */
 	maxSpeedKmh: 150,
-	/** Longest plausible gap between consecutive points, in metres. */
-	maxJumpMetres: 1000,
+	/**
+	 * Longest plausible gap between consecutive points when at least one has no
+	 * timestamp, in metres. Timestamped pairs are judged by speed instead.
+	 */
+	maxJumpMetres: 5000,
 	/** Reports per kind of warning. */
 	maxPerKind: 3,
 } );
@@ -32,11 +36,11 @@ export const LIMITS = Object.freeze( {
  * One warning.
  *
  * @typedef {Object} Warning
- * @property {'elevation'|'timeBackward'|'timeFuture'|'speed'|'jump'|'duplicate'|'emptySegment'|'timeMissing'} kind       What is wrong.
- * @property {number}                                                                                          [distance] Metres along the route where it happens.
- * @property {number}                                                                                          [speed]    Speed in km/h, for speed warnings.
- * @property {number}                                                                                          [jump]     Gap in metres, for jump warnings.
- * @property {number}                                                                                          [count]    How many, for counted warnings.
+ * @property {'elevation'|'timeBackward'|'timeFuture'|'speed'|'jump'|'emptySegment'|'timeMissing'} kind       What is wrong.
+ * @property {number}                                                                              [distance] Metres along the route where it happens.
+ * @property {number}                                                                              [speed]    Speed in km/h, for speed warnings.
+ * @property {number}                                                                              [jump]     Gap in metres, for jump warnings.
+ * @property {number}                                                                              [count]    How many, for counted warnings.
  */
 
 /**
@@ -96,13 +100,15 @@ export function checkRoute( points, emptySegments, now ) {
 
 		const metres = distanceMeters( previous, point );
 
-		if ( metres === 0 ) {
-			add( { kind: 'duplicate', distance: point.distance } );
-		} else if ( metres > LIMITS.maxJumpMetres ) {
-			add( { kind: 'jump', distance: point.distance, jump: metres } );
-		}
-
-		if ( previous.time !== null && point.time !== null ) {
+		// Repeated points are not reported: they are harmless and point
+		// reduction removes them (fewer-warnings design note).
+		if ( previous.time === null || point.time === null ) {
+			// Without both timestamps, only a very long gap suggests a glitch;
+			// reduced files have long straight stretches between points.
+			if ( metres > LIMITS.maxJumpMetres ) {
+				add( { kind: 'jump', distance: point.distance, jump: metres } );
+			}
+		} else {
 			const seconds = ( point.time - previous.time ) / 1000;
 
 			if ( seconds < 0 ) {

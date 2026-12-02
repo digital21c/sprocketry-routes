@@ -242,8 +242,33 @@ final class GpxViewShortcodeTest extends TestCase {
 		return array(
 			'bare (old track editor)' => array( '', 'old GPX Viewer track editor' ),
 			'empty attributes'        => array( array(), 'old GPX Viewer track editor' ),
-			'list mode'               => array( array( 'category' => 'Taiwan' ), 'once list mode is built' ),
 		);
+	}
+
+	/**
+	 * List mode shows readers download links, and editors a notice too (upload release criteria 23, 24).
+	 */
+	#[Test]
+	public function list_mode_shows_download_links(): void {
+		$for_reader = $this->shortcode( false )->render( array( 'category' => 'Taiwan' ) );
+		$for_editor = $this->shortcode( true )->render( array( 'category' => 'Taiwan' ) );
+
+		self::assertSame(
+			'<ul class="spr-routes-list"><li class="spr-routes-list__item"><a class="spr-routes-list__link" href="https://example.test/gpx/taiwan/loop.gpx" download="loop.gpx">loop</a></li></ul>',
+			$for_reader
+		);
+		self::assertStringContainsString( 'replaced by the Trip overview map', $for_editor );
+		self::assertStringContainsString( 'spr-routes-list__link', $for_editor );
+		self::assertSame( array(), $this->enqueued_modules, 'List mode loads no scripts.' );
+	}
+
+	/**
+	 * List mode for an unknown category shows readers nothing and explains to editors.
+	 */
+	#[Test]
+	public function list_mode_for_an_unknown_category_explains_to_editors_only(): void {
+		self::assertSame( '', $this->shortcode( false )->render( array( 'category' => 'Atlantis' ) ) );
+		self::assertStringContainsString( 'There is no category called &quot;Atlantis&quot;.', $this->shortcode( true )->render( array( 'category' => 'Atlantis' ) ) );
 	}
 
 	/**

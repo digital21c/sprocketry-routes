@@ -61,13 +61,72 @@ final class Strings {
 			'warnSpeed'        => __( 'Implausible speed of {speed} km/h at {km} km (possible GPS glitch).', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {km} is the distance along the route, {jump} a distance in metres. */
 			'warnJump'         => __( 'Jump of {jump} m between consecutive points at {km} km.', 'sprocketry-routes' ),
-			/* translators: Data warning for editors. {km} is the distance along the route. */
-			'warnDuplicate'    => __( 'Duplicate consecutive points at {km} km.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {count} is a number of segments. */
 			'warnEmptySegment' => __( '{count} empty track segment(s) were ignored.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {count} is a number of points. */
 			'warnTimeMissing'  => __( '{count} point(s) have missing or unreadable timestamps.', 'sprocketry-routes' ),
 		);
+	}
+
+	/**
+	 * Text for the GPX Files admin page's browser module.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function for_admin(): array {
+		return array(
+			'reading'             => __( 'Reading the file…', 'sprocketry-routes' ),
+			/* translators: {limit} is a size in MB. */
+			'tooLarge'            => __( 'The file is larger than {limit} MB.', 'sprocketry-routes' ),
+			/* translators: {limit} is a number of points. */
+			'tooManyPoints'       => __( 'The file has more than {limit} points.', 'sprocketry-routes' ),
+			'zeroDistance'        => __( 'The track covers no distance: all its points are in the same place.', 'sprocketry-routes' ),
+			/* translators: {reason} is a technical explanation. */
+			'unreadable'          => __( 'This file can\'t be used: {reason}.', 'sprocketry-routes' ),
+			'rowPoints'           => __( 'Points', 'sprocketry-routes' ),
+			'rowSize'             => __( 'File size', 'sprocketry-routes' ),
+			'rowDistance'         => __( 'Distance', 'sprocketry-routes' ),
+			'rowGainLoss'         => __( 'Elevation gain / loss', 'sprocketry-routes' ),
+			'rowDuration'         => __( 'Duration', 'sprocketry-routes' ),
+			'checkEndpoints'      => __( 'Start and end of every segment unchanged', 'sprocketry-routes' ),
+			'checkTolerance'      => __( 'Every removed point within the tolerances', 'sprocketry-routes' ),
+			'checkNotLarger'      => __( 'No more points than the original', 'sprocketry-routes' ),
+			'passed'              => __( 'Passed', 'sprocketry-routes' ),
+			'failed'              => __( 'Failed', 'sprocketry-routes' ),
+			/* translators: {change} is a percentage, e.g. "-2.5 %". */
+			'warnDistanceChange'  => __( 'The distance changes by {change}. Acknowledge to save anyway.', 'sprocketry-routes' ),
+			/* translators: {change} is a percentage. */
+			'warnGainChange'      => __( 'The elevation gain changes by {change}. Acknowledge to save anyway.', 'sprocketry-routes' ),
+			'acknowledge'         => __( 'I have checked this', 'sprocketry-routes' ),
+			'warningsHeading'     => __( 'Warnings to acknowledge', 'sprocketry-routes' ),
+			/* translators: Replace confirmation. {size} and {date} describe the existing file. */
+			'replace'             => __( 'Replace the existing file of this name ({size}, saved {date})', 'sprocketry-routes' ),
+			'fileNameEmpty'       => __( 'Enter a file name.', 'sprocketry-routes' ),
+			'fileNameTooLong'     => __( 'The file name must be at most 200 characters.', 'sprocketry-routes' ),
+			'fileNameExtension'   => __( 'The file name must end in .gpx.', 'sprocketry-routes' ),
+			'fileNameCharacters'  => __( 'Use only letters, digits, spaces and . _ ( ) -, starting with a letter or digit.', 'sprocketry-routes' ),
+			'fileNameScript'      => __( 'The file name must not contain a script extension such as .php before .gpx.', 'sprocketry-routes' ),
+			'trackNameTooLong'    => __( 'The track name must be at most 200 characters.', 'sprocketry-routes' ),
+			'trackNameCharacters' => __( 'The track name must not contain tabs or line breaks.', 'sprocketry-routes' ),
+			'toleranceRange'      => __( 'Each tolerance must be from 0.5 to 50 m.', 'sprocketry-routes' ),
+			'saving'              => __( 'Saving…', 'sprocketry-routes' ),
+			/* translators: {file}, {size} and {points} describe the saved file. */
+			'saved'               => __( 'Saved {file} ({size}, {points} points). Shortcode:', 'sprocketry-routes' ),
+			'copy'                => __( 'Copy shortcode', 'sprocketry-routes' ),
+			'copied'              => __( 'Copied', 'sprocketry-routes' ),
+			'saveFailed'          => __( 'The file could not be saved. Nothing was changed.', 'sprocketry-routes' ),
+			'original'            => __( 'Original', 'sprocketry-routes' ),
+			'reduced'             => __( 'Reduced', 'sprocketry-routes' ),
+			'protected'           => __( 'Protected: GPX files are always downloaded, and nothing else in the folder can be fetched.', 'sprocketry-routes' ),
+			'unchecked'           => __( 'Not checked yet: upload a file first.', 'sprocketry-routes' ),
+			'broken'              => __( 'Problem: the server could not serve a GPX file, so maps may not work. Remove the "Sprocketry Routes" block from wp-content/uploads/gpx/.htaccess and ask your host which rules are allowed.', 'sprocketry-routes' ),
+			/* translators: {missing} is a list of missing protections. */
+			'notProtected'        => __( 'Not protected: {missing}.', 'sprocketry-routes' ),
+			'missingDownload'     => __( 'files are not forced to download', 'sprocketry-routes' ),
+			'missingType'         => __( 'files are not sent as GPX', 'sprocketry-routes' ),
+			'missingNosniff'      => __( 'browsers may treat files as web pages', 'sprocketry-routes' ),
+			'missingListing'      => __( 'the folder can be listed', 'sprocketry-routes' ),
+		) + self::for_browser();
 	}
 
 	/**

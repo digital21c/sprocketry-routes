@@ -20,6 +20,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Plugin;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
+use Sprocketry\Routes\Admin\ClashNotice;
+use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Protection\HtaccessProtection;
+use Sprocketry\Routes\Rest\UploadController;
 
 /**
  * Verifies hook registration and translation loading.
@@ -31,6 +35,10 @@ use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 #[UsesClass( Setting::class )]
 #[UsesClass( GpxViewShortcode::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( UploadController::class )]
+#[UsesClass( GpxFilesPage::class )]
+#[UsesClass( ClashNotice::class )]
+#[UsesClass( HtaccessProtection::class )]
 final class PluginTest extends TestCase {
 
 	/**
@@ -39,6 +47,10 @@ final class PluginTest extends TestCase {
 	#[Test]
 	public function it_hooks_translation_loading_and_boot_onto_init(): void {
 		$plugin = new Plugin( '/wp/wp-content/plugins/sprocketry-routes/sprocketry-routes.php' );
+
+		Functions\expect( 'register_activation_hook' )
+			->once()
+			->with( '/wp/wp-content/plugins/sprocketry-routes/sprocketry-routes.php', array( Plugin::class, 'activate' ) );
 
 		$plugin->register();
 
@@ -52,14 +64,50 @@ final class PluginTest extends TestCase {
 	#[Test]
 	public function booting_registers_assets_and_the_shortcode(): void {
 		Functions\when( 'plugin_dir_url' )->justReturn( 'https://example.test/p/' );
-		Functions\expect( 'wp_register_style' )->twice();
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\expect( 'wp_register_style' )->times( 3 );
 		Functions\expect( 'wp_register_script' )->once();
-		Functions\expect( 'wp_register_script_module' )->once();
+		Functions\expect( 'wp_register_script_module' )->twice();
 		Functions\expect( 'add_shortcode' )
 			->once()
 			->with( 'gpx-view', \Mockery::on( static fn ( mixed $callback ): bool => is_array( $callback ) && ( $callback[0] ?? null ) instanceof GpxViewShortcode ) );
 
+		$plugin = new Plugin( '/p/sprocketry-routes.php' );
+		$plugin->boot();
+
+		self::assertTrue( has_action( 'rest_api_init' ) );
+		self::assertFalse( has_action( 'admin_menu' ), 'The admin page is not registered outside the admin.' );
+	}
+
+	/**
+	 * In the admin, booting also adds the GPX Files page and the clash notice.
+	 */
+	#[Test]
+	public function booting_in_the_admin_adds_the_page_and_notice(): void {
+		Functions\when( 'plugin_dir_url' )->justReturn( 'https://example.test/p/' );
+		Functions\when( 'is_admin' )->justReturn( true );
+		Functions\when( 'wp_register_style' )->justReturn( true );
+		Functions\when( 'wp_register_script' )->justReturn( true );
+		Functions\when( 'wp_register_script_module' )->justReturn( null );
+		Functions\when( 'add_shortcode' )->justReturn( null );
+
 		( new Plugin( '/p/sprocketry-routes.php' ) )->boot();
+
+		self::assertTrue( has_action( 'admin_menu' ) );
+		self::assertTrue( has_action( 'admin_enqueue_scripts' ) );
+		self::assertTrue( has_action( 'admin_notices' ) );
+	}
+
+	/**
+	 * Activation puts the folder protection in place.
+	 */
+	#[Test]
+	public function activation_protects_the_gpx_folder(): void {
+		Functions\when( 'wp_upload_dir' )->justReturn( array( 'basedir' => '/up' ) );
+		Functions\expect( 'wp_mkdir_p' )->once()->with( '/up/gpx' )->andReturn( true );
+		Functions\expect( 'insert_with_markers' )->once()->andReturn( true );
+
+		Plugin::activate();
 	}
 
 	/**

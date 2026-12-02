@@ -2,7 +2,12 @@
  * Unit tests for lib/checks.js.
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { parseGpx } from '../../../../plugin/assets/js/lib/gpx.js';
+import { buildProfile } from '../../../../plugin/assets/js/lib/profile.js';
 
 import { LIMITS, checkRoute } from '../../../../plugin/assets/js/lib/checks.js';
 
@@ -99,28 +104,63 @@ describe( 'checkRoute', () => {
 		expect( over.some( ( w ) => w.kind === 'speed' ) ).toBe( true );
 	} );
 
-	it( 'warns about jumps over 1 km between consecutive points', () => {
+	it( 'does not warn about long gaps between timestamped points (fewer-warnings 1)', () => {
+		// 2 km in 400 s is 18 km/h: a straight road in a reduced file.
+		expect( checkRoute( [ at( 0 ), at( 2000 ) ], 0, NOW ) ).toEqual( [] );
+	} );
+
+	it( 'warns about gaps over 5 km only when a point is untimed (fewer-warnings 2, 3)', () => {
+		const untimed = { time: null };
+		const gap = (
+			/** @type {number} */ metres,
+			/** @type {Object} */ first,
+			/** @type {Object} */ second
+		) =>
+			checkRoute(
+				[ at( 0, first ), at( metres, second ) ],
+				0,
+				NOW
+			).filter( ( w ) => w.kind === 'jump' );
+
+		expect( gap( 4900, untimed, untimed ) ).toEqual( [] );
+		expect( gap( 5100, untimed, untimed )[ 0 ]?.jump ).toBeCloseTo(
+			5100,
+			3
+		);
+		expect( gap( 5100, {}, untimed ) ).toHaveLength( 1 );
+		expect( gap( 5100, untimed, {} ) ).toHaveLength( 1 );
+	} );
+
+	it( 'does not warn about repeated consecutive points (fewer-warnings 4)', () => {
+		expect( checkRoute( [ at( 0 ), at( 0 ), at( 10 ) ], 0, NOW ) ).toEqual(
+			[]
+		);
+	} );
+
+	it( 'still reports a GPS glitch between timestamped points as a speed (fewer-warnings 5)', () => {
+		// 3 km in 10 s.
 		const warnings = checkRoute(
-			[ at( 0 ), at( 1001, { time: null } ) ],
+			[ at( 0 ), at( 3000, { time: START + 10000 } ) ],
 			0,
 			NOW
 		);
 
-		expect( warnings.find( ( w ) => w.kind === 'jump' )?.jump ).toBeCloseTo(
-			1001,
-			3
-		);
-		expect(
-			checkRoute( [ at( 0 ), at( 999 ) ], 0, NOW ).some(
-				( w ) => w.kind === 'jump'
-			)
-		).toBe( false );
+		expect( warnings.map( ( w ) => w.kind ) ).toEqual( [ 'speed' ] );
 	} );
 
-	it( 'warns about duplicate consecutive points', () => {
-		expect( checkRoute( [ at( 0 ), at( 0 ) ], 0, NOW ) ).toEqual( [
-			{ kind: 'duplicate', distance: 0 },
-		] );
+	it( 'finds nothing to report in the real Kenting Loop file (fewer-warnings 6)', () => {
+		const track = parseGpx(
+			readFileSync(
+				resolve(
+					'tests/fixtures/uploads/gpx/gpx-cycling-taiwan/2026-04-23_Kenting_Loop.gpx'
+				),
+				'utf8'
+			)
+		);
+
+		expect(
+			checkRoute( buildProfile( track ).points, track.emptySegments, NOW )
+		).toEqual( [] );
 	} );
 
 	it( 'does not compare points across a gap between segments', () => {

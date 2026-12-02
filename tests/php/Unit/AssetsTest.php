@@ -38,6 +38,12 @@ final class AssetsTest extends TestCase {
 		Functions\expect( 'wp_register_style' )
 			->once()
 			->with( Assets::STYLE_HANDLE, self::URL . 'assets/css/sprocketry-routes.css', array( Assets::LEAFLET_HANDLE ), Plugin::VERSION );
+		Functions\expect( 'wp_register_style' )
+			->once()
+			->with( Assets::ADMIN_STYLE, self::URL . 'assets/css/admin.css', array( Assets::STYLE_HANDLE ), Plugin::VERSION );
+		Functions\expect( 'wp_register_script_module' )
+			->once()
+			->with( Assets::ADMIN_MODULE, self::URL . 'assets/js/admin/index.js', array(), Plugin::VERSION );
 		Functions\expect( 'wp_register_script' )
 			->once()
 			->with( Assets::LEAFLET_HANDLE, self::URL . 'assets/vendor/leaflet/dist/leaflet.js', array(), '1.9.4', array( 'in_footer' => true ) );
@@ -58,6 +64,18 @@ final class AssetsTest extends TestCase {
 		Functions\expect( 'wp_enqueue_script_module' )->once()->with( Assets::MODULE_ID );
 
 		( new Assets( self::MAIN_FILE ) )->enqueue_viewer();
+	}
+
+	/**
+	 * Enqueueing the admin page enqueues its style, Leaflet and its module.
+	 */
+	#[Test]
+	public function it_enqueues_everything_the_admin_page_needs(): void {
+		Functions\expect( 'wp_enqueue_style' )->once()->with( Assets::ADMIN_STYLE );
+		Functions\expect( 'wp_enqueue_script' )->once()->with( Assets::LEAFLET_HANDLE );
+		Functions\expect( 'wp_enqueue_script_module' )->once()->with( Assets::ADMIN_MODULE );
+
+		( new Assets( self::MAIN_FILE ) )->enqueue_admin();
 	}
 
 	/**

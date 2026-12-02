@@ -81,11 +81,7 @@ final class GpxViewShortcode {
 		}
 
 		if ( '' !== trim( $category ) && '' === trim( $file_name ) ) {
-			// List mode becomes the Trip overview map later; its interim fallback is a separate feature.
-			return $this->renderer->notices(
-				$is_editor,
-				array( __( 'A [gpx-view] shortcode with a category but no gpx-file will show a list of that category\'s tracks once list mode is built. Nothing is shown to readers yet.', 'sprocketry-routes' ) )
-			);
+			return $this->render_list( $category, $is_editor );
 		}
 
 		$file = ( $this->library )()->find( $category, $file_name );
@@ -105,6 +101,28 @@ final class GpxViewShortcode {
 			$is_editor,
 			array_map( static fn ( Problem $problem ): string => $problem->message, $settings->problems ),
 			self::locale()
+		);
+	}
+
+	/**
+	 * Renders list mode: download links for the category's files (upload
+	 * release design note, part C). Loads no scripts.
+	 *
+	 * @param string $category  Category name or slug.
+	 * @param bool   $is_editor Whether the current user may see editor notices.
+	 * @return string HTML.
+	 */
+	private function render_list( string $category, bool $is_editor ): string {
+		$files = ( $this->library )()->files( $category );
+
+		if ( $files instanceof LookupFailure ) {
+			return $this->renderer->notices( $is_editor, array( $files->editor_message ) );
+		}
+
+		return $this->renderer->render_list(
+			$files,
+			$is_editor,
+			array( __( 'This list of download links will be replaced by the Trip overview map in a later version.', 'sprocketry-routes' ) )
 		);
 	}
 

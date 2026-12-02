@@ -1,7 +1,7 @@
 # Feature: single-map viewer
 
 **Status:** Approved by the product manager on 2026-11-30, with all six recommendations in section 9 accepted
-**Version target:** 0.2.0 (built; awaiting product manager acceptance after the demo)
+**Version target:** 0.2.0. Built, and accepted by the product manager on 2026-12-02.
 **Depends on:** tooling and skeleton (0.1.0)
 
 ## 1. Purpose

@@ -146,6 +146,92 @@ final class Library {
 	}
 
 	/**
+	 * Lists the GPX files in a category's folder, for list mode.
+	 *
+	 * @param string $category Category name or slug, as written in the shortcode.
+	 * @return list<GpxFile>|LookupFailure Files sorted by name (empty if the folder is missing), or why the category cannot be used.
+	 */
+	public function files( string $category ): array|LookupFailure {
+		$slug = $this->category_slug( trim( $category ) );
+
+		return $slug instanceof LookupFailure ? $slug : $this->files_in( $slug );
+	}
+
+	/**
+	 * Lists the GPX files in a category folder.
+	 *
+	 * Only plain .gpx names inside the library are listed; links that lead
+	 * outside it and anything else in the folder are skipped.
+	 *
+	 * @param string $slug Category slug (already validated).
+	 * @return list<GpxFile> Files sorted naturally by name, ignoring case.
+	 */
+	public function files_in( string $slug ): array {
+		$base   = realpath( $this->base_dir );
+		$folder = realpath( $this->base_dir . '/' . $slug );
+
+		if ( false === $base || false === $folder || ! str_starts_with( $folder, $base . DIRECTORY_SEPARATOR ) ) {
+			return array();
+		}
+
+		$names = array_values(
+			array_filter(
+				(array) scandir( $folder ),
+				static fn ( mixed $name ): bool => is_string( $name ) && 1 === preg_match( self::FILE_NAME_PATTERN, $name )
+			)
+		);
+		natcasesort( $names );
+
+		$files = array();
+
+		foreach ( $names as $name ) {
+			$path = realpath( $folder . '/' . $name );
+
+			if ( false === $path || ! str_starts_with( $path, $base . DIRECTORY_SEPARATOR ) || ! is_file( $path ) ) {
+				continue;
+			}
+
+			$files[] = new GpxFile(
+				$this->base_url . '/' . rawurlencode( $slug ) . '/' . rawurlencode( $name ),
+				$name,
+				(string) preg_replace( '/\.gpx$/i', '', $name ),
+				(int) filesize( $path ),
+				(int) filemtime( $path )
+			);
+		}
+
+		return $files;
+	}
+
+	/**
+	 * Counts the track and route points in a library file without parsing it.
+	 *
+	 * @param string $slug      Category slug (already validated).
+	 * @param string $file_name File name, as returned by files_in().
+	 * @return int Number of <trkpt> and <rtept> elements, or 0 if the file is unreadable or over the size limit.
+	 */
+	public function point_count( string $slug, string $file_name ): int {
+		$path = $this->base_dir . '/' . $slug . '/' . $file_name;
+
+		if ( 1 !== preg_match( self::FILE_NAME_PATTERN, $file_name ) || ! is_file( $path ) || filesize( $path ) > self::MAX_BYTES ) {
+			return 0;
+		}
+
+		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local library file, size-checked above.
+
+		return substr_count( $text, '<trkpt' ) + substr_count( $text, '<rtept' );
+	}
+
+	/**
+	 * Public URL of the library folder itself, used to check that listings are refused.
+	 *
+	 * @return string URL ending with a slash.
+	 */
+	public function folder_url(): string {
+		return $this->base_url . '/';
+	}
+
+	/**
 	 * Resolves a category name or slug to its slug, which names its folder.
 	 *
 	 * @param string $category Category name or slug.

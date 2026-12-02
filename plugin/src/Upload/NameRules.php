@@ -1,0 +1,107 @@
+<?php
+/**
+ * Rules for file names and track names on upload.
+ *
+ * @package Sprocketry\Routes
+ */
+
+declare(strict_types=1);
+
+namespace Sprocketry\Routes\Upload;
+
+// Refuse direct access: this file must only run inside WordPress.
+// The guard runs when the file is loaded, outside any test's coverage target.
+defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
+
+/**
+ * The authoritative name rules (the browser's lib/names.js mirrors them for
+ * earlier feedback). Messages are plain text for editors, escaped on output.
+ */
+final class NameRules {
+
+	/**
+	 * Longest file name, including ".gpx".
+	 */
+	public const MAX_FILE_NAME_LENGTH = 200;
+
+	/**
+	 * Longest track name.
+	 */
+	public const MAX_TRACK_NAME_LENGTH = 200;
+
+	/**
+	 * Starts with a letter or digit, then letters, digits, spaces and ._()- only, ending ".gpx".
+	 */
+	private const FILE_NAME_PATTERN = '/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]*\.gpx$/iu';
+
+	/**
+	 * Name parts some web servers would run as scripts, e.g. "ride.php.gpx".
+	 */
+	private const SCRIPT_PART_PATTERN = '/\.(php\d*|phtml|phar|pht|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|htaccess)\./i';
+
+	/**
+	 * Explains why a file name is not allowed.
+	 *
+	 * @param string $name File name, including ".gpx".
+	 * @return string|null Message for editors, or null if the name is allowed.
+	 */
+	public static function file_name_problem( string $name ): ?string {
+		if ( '' === $name ) {
+			return __( 'Enter a file name.', 'sprocketry-routes' );
+		}
+
+		if ( 1 !== preg_match( '//u', $name ) || mb_strlen( $name ) > self::MAX_FILE_NAME_LENGTH ) {
+			return sprintf(
+				/* translators: %d: maximum number of characters. */
+				__( 'The file name must be at most %d characters.', 'sprocketry-routes' ),
+				self::MAX_FILE_NAME_LENGTH
+			);
+		}
+
+		if ( 1 !== preg_match( self::FILE_NAME_PATTERN, $name ) ) {
+			return __( 'The file name must start with a letter or digit, use only letters, digits, spaces and . _ ( ) -, and end in .gpx.', 'sprocketry-routes' );
+		}
+
+		if ( 1 === preg_match( self::SCRIPT_PART_PATTERN, $name ) ) {
+			return __( 'The file name must not contain a script extension such as .php before .gpx.', 'sprocketry-routes' );
+		}
+
+		return null;
+	}
+
+	/**
+	 * Explains why a track name is not allowed (an empty name is allowed).
+	 *
+	 * @param string $name Track name.
+	 * @return string|null Message for editors, or null if the name is allowed.
+	 */
+	public static function track_name_problem( string $name ): ?string {
+		if ( 1 !== preg_match( '//u', $name ) || mb_strlen( $name ) > self::MAX_TRACK_NAME_LENGTH ) {
+			return sprintf(
+				/* translators: %d: maximum number of characters. */
+				__( 'The track name must be at most %d characters of text.', 'sprocketry-routes' ),
+				self::MAX_TRACK_NAME_LENGTH
+			);
+		}
+
+		if ( 1 === preg_match( '/[\x00-\x1F\x7F]/', $name ) ) {
+			return __( 'The track name must not contain control characters such as tabs or line breaks.', 'sprocketry-routes' );
+		}
+
+		return null;
+	}
+
+	/**
+	 * The minimal shortcode for a saved file: category and gpx-file only.
+	 *
+	 * @param string $category_name Category name (the slug is used if the name contains quotes or brackets).
+	 * @param string $category_slug Category slug.
+	 * @param string $file_name     File name.
+	 * @return string Shortcode text.
+	 */
+	public static function minimal_shortcode( string $category_name, string $category_slug, string $file_name ): string {
+		$category = 1 === preg_match( '/["\[\]]/', $category_name ) ? $category_slug : $category_name;
+
+		return sprintf( '[gpx-view category="%s" gpx-file="%s"]', $category, $file_name );
+	}
+}

@@ -95,6 +95,8 @@ final class PluginFilesTest extends TestCase {
 	#[Test]
 	#[RunInSeparateProcess]
 	public function the_main_file_boots_the_plugin(): void {
+		Functions\when( 'register_activation_hook' )->justReturn( null );
+
 		// Translation loading and booting both run on init.
 		Actions\expectAdded( 'init' )
 			->twice()

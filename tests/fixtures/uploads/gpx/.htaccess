@@ -1,0 +1,22 @@
+# A rule that is not Sprocketry Routes' own. Tests check it survives the plugin writing its block.
+AddDefaultCharset UTF-8
+
+# BEGIN Sprocketry Routes
+# The directives (lines) between "BEGIN Sprocketry Routes" and "END Sprocketry Routes" are
+# dynamically generated, and should only be modified via WordPress filters.
+# Any changes to the directives between these markers will be overwritten.
+# Only .gpx files may be fetched from this folder; everything else, including listings, is refused.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule !\.gpx$ - [F,NC]
+</IfModule>
+<IfModule mod_mime.c>
+AddType application/gpx+xml .gpx
+</IfModule>
+<IfModule mod_headers.c>
+<FilesMatch "\.(?i:gpx)$">
+Header set Content-Disposition "attachment"
+Header set X-Content-Type-Options "nosniff"
+</FilesMatch>
+</IfModule>
+# END Sprocketry Routes

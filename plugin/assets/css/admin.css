@@ -1,0 +1,89 @@
+/**
+ * Sprocketry Routes: GPX Files admin page.
+ *
+ * Builds on the front-end styles (chart and colours) loaded before it.
+ */
+
+/* The preview chart uses the viewer's colours, which are defined on the viewer itself. */
+.spr-routes-admin {
+	--spr-routes-track-color: #0f0;
+	--spr-routes-border: #c3c4c7;
+	--spr-routes-grid: #e5e5e5;
+	--spr-routes-text: #1e1e1e;
+	--spr-routes-muted: #50575e;
+	--spr-routes-focus: #2271b1;
+	--spr-routes-position: #d63638;
+}
+
+.spr-routes-admin__section {
+	max-width: 960px;
+	margin-bottom: 2em;
+}
+
+.spr-routes-admin__map {
+	height: 320px;
+	margin-bottom: 1em;
+	border: 1px solid #c3c4c7;
+}
+
+.spr-routes-admin__chart {
+	max-width: 720px;
+	margin-bottom: 1em;
+}
+
+.spr-routes-admin__comparison {
+	max-width: 720px;
+}
+
+.spr-routes-admin__problem,
+.spr-routes-admin__field-problem {
+	color: #b32d2e;
+}
+
+.spr-routes-admin__field-problem {
+	display: block;
+	margin-top: 0.25em;
+}
+
+.spr-routes-admin__check--passed {
+	color: #1e7e34;
+}
+
+.spr-routes-admin__check--failed {
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.spr-routes-admin__warnings {
+	padding: 0 1em;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+}
+
+.spr-routes-admin__warnings:empty {
+	display: none;
+}
+
+.spr-routes-admin__warnings label {
+	margin-left: 0.4em;
+}
+
+.spr-routes-admin__protection[data-state="protected"] {
+	color: #1e7e34;
+}
+
+.spr-routes-admin__protection[data-state="not-protected"],
+.spr-routes-admin__protection[data-state="broken"] {
+	color: #b32d2e;
+}
+
+.spr-routes-admin__library {
+	margin-bottom: 1.5em;
+}
+
+/* The original track drawn under the reduced one in the chart. */
+.spr-routes-chart__background {
+	fill: none;
+	stroke: #a7aaad;
+	stroke-width: 1;
+}

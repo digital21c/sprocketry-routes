@@ -2,7 +2,7 @@
 
 A private WordPress plugin for <https://sprocketry.wilsonconnect.com/>. It displays GPX cycling routes on maps with an elevation profile, statistics and a download link, and simplifies GPX files on upload. It replaces the GPX Viewer plugin and keeps its `[gpx-view]` shortcodes working.
 
-**Status:** version 0.2.0. The single-map viewer is built. The settings page, upload and list mode are still to come.
+**Status:** version 0.3.0. The viewer, the GPX Files upload page, folder protection and list mode are built. The site-wide settings page is still to come.
 
 ## For development
 
@@ -46,3 +46,12 @@ Optional attributes override the defaults for that map only:
 | `chart` / `stats` / `download` | `yes` | `yes`, `no` |
 
 An invalid value falls back to the default, and editors see a notice explaining why. Readers never see technical messages.
+
+`[gpx-view category="…"]` without `gpx-file` shows a list of download links for that category's files.
+
+## GPX Files page
+
+**GPX Files** in the admin menu (editors and administrators):
+- upload a GPX file, reduce its points, and check the before/after preview;
+- save it into `uploads/gpx/<category>/`, then copy the shortcode it gives you;
+- see the library and whether the GPX folder protection is working (it should say "Protected" on the live site).

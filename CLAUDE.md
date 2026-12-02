@@ -10,16 +10,26 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status (2026-11-30):
-- **0.1.0:** tooling and skeleton. Done and committed.
-- **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). Built, and every check passes. It is **awaiting the product manager's acceptance** after the demo, and is not installed on the live site.
-- **Next feature candidates** (the product manager chooses):
-  - site-wide settings page;
-  - list-mode fallback (download links);
-  - GPX upload with point reduction and the GPX-folder `.htaccess` protections;
-  - the first-version shortlist from the backlog.
-
-  The Trip overview map is deferred.
+Status (2026-12-02):
+- **0.1.0:** tooling and skeleton. Done.
+- **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
+- **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
+- **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`, approved on 2026-12-02). Built; awaiting the product manager's acceptance after the demo.
+- **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
+  - **Active, in order:**
+    1. ~~the warnings adjustment~~ (built in 0.3.1);
+    2. the site-wide settings page (all display defaults, an editable tile-provider list with API keys, default map position and tolerances, a one-off import of GPX Viewer's settings, a cache reminder, plus the marker-style and scroll/zoom settings);
+    3. the shortcode check page;
+    4. named style presets;
+    5. timestamp removal on upload;
+    6. gradient colouring on the chart, optionally on the track;
+    7. rename, move and delete files on the GPX Files page;
+    8. kilometre markers and direction arrows on the track;
+    9. two-way hover (hovering the track moves the chart marker);
+    10. a km/miles switch for readers;
+    11. a text summary of the chart for screen-reader users.
+  - **Deferred, short term** (next to consider once the active list is done): lazy-loaded maps; drag-to-zoom on the chart.
+  - **Deferred, long term:** privacy trimming on upload; the Trip overview map (list mode stays a list of download links until then); merging GPX files; moving time and average moving speed; the automatic climb list; photo markers; optional sensor data; a still map image for RSS and email; a block editor block.
 
 ## Working agreement
 
@@ -254,8 +264,7 @@ These ranges are proposals. The product manager approves the final numbers in ea
   - timestamps going backwards;
   - timestamps in the future;
   - speed between consecutive points above a cycling-plausible limit (e.g. 150 km/h), which suggests a GPS glitch;
-  - a jump of more than about 1 km between consecutive points;
-  - duplicate consecutive points;
+  - a gap of more than 5 km between consecutive points when either has no timestamp (timestamped pairs are judged by speed instead);
   - empty segments.
 
 ### Consistency checks
@@ -591,6 +600,10 @@ The first run of the end-to-end tests needs Playwright's Chromium (`npx playwrig
   - New test posts and GPX fixtures go in `tests/e2e/blueprint.json` and `tests/fixtures/uploads/gpx/`. Keep `long-post` the last post the blueprint creates, because Playwright waits for it before starting.
   - Phone-only tests go in `tests/e2e/touch.spec.js`, which runs on the Pixel 7 project and sends real touches through CDP.
 - **Compatibility:** `tests/js/unit/compat/kenting.test.js` pins the figures GPX Viewer showed for the real ride. Never change them to make a test pass.
+- **Files the test site writes:**
+  - Read them through the site over HTTP (`libraryFile()` in `tests/e2e/upload.spec.js`), never from `.playground/`. WordPress Playground does not reliably write new files back to the folder a server was started with.
+  - The test site may also keep files between runs, so tests must cope with files left by earlier runs (e.g. confirm a replacement if one appears).
+- **Test users:** `test-editor`, `test-author`, `test-contributor` and `test-subscriber`, created by the blueprint with the same throwaway password as the Playground administrator. Use `logIn( page, TEST_USERS.editor )`.
 - **Avoid `pkill -f` patterns that appear in your own command line.** They kill the shell running the command. Stop servers by port (`fuser -k <port>/tcp`) instead.
 - **Licence:** **GPL v2 or later**. Leaflet and the Leaflet GPX add-on are BSD.
 - **Old plugin source for reference:** `https://downloads.wordpress.org/plugin/gpx-viewer.2.3.2.zip`. Extract it outside the repo, and treat it as reference only.

@@ -24,7 +24,6 @@ export const STRINGS = {
 	warnSpeed:
 		'Implausible speed of {speed} km/h at {km} km (possible GPS glitch).',
 	warnJump: 'Jump of {jump} m between consecutive points at {km} km.',
-	warnDuplicate: 'Duplicate consecutive points at {km} km.',
 	warnEmptySegment: '{count} empty track segment(s) were ignored.',
 	warnTimeMissing: '{count} point(s) have missing or unreadable timestamps.',
 };

@@ -26,11 +26,13 @@ final class GpxFile {
 	 * @param string $file_name File name including ".gpx".
 	 * @param string $title     Display title: the file name without ".gpx".
 	 * @param int    $bytes     File size in bytes.
+	 * @param int    $modified  Last modification time (Unix timestamp), or 0 if not needed.
 	 */
 	public function __construct(
 		public readonly string $url,
 		public readonly string $file_name,
 		public readonly string $title,
-		public readonly int $bytes
+		public readonly int $bytes,
+		public readonly int $modified = 0
 	) {}
 }

@@ -107,6 +107,36 @@ final class ViewerRenderer {
 	}
 
 	/**
+	 * Renders list mode: download links for a category's GPX files (upload
+	 * release design note, part C). No scripts are needed.
+	 *
+	 * @param list<GpxFile> $files     Files, already sorted.
+	 * @param bool          $is_editor Whether the current user may see editor notices.
+	 * @param list<string>  $notices   Editor notices.
+	 * @return string HTML; only the notices (for editors) when there are no files.
+	 */
+	public function render_list( array $files, bool $is_editor, array $notices ): string {
+		$html = $this->notices( $is_editor, $notices );
+
+		if ( array() === $files ) {
+			return $html;
+		}
+
+		$html .= '<ul class="spr-routes-list">';
+
+		foreach ( $files as $file ) {
+			$html .= sprintf(
+				'<li class="spr-routes-list__item"><a class="spr-routes-list__link" href="%1$s" download="%2$s">%3$s</a></li>',
+				esc_url( $file->url ),
+				esc_attr( $file->file_name ),
+				esc_html( $file->title )
+			);
+		}
+
+		return $html . '</ul>';
+	}
+
+	/**
 	 * Renders editor notices on their own (used where no viewer is shown).
 	 *
 	 * @param bool         $is_editor Whether the current user may see editor notices.

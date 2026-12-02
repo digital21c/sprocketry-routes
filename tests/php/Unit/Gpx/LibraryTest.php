@@ -240,6 +240,59 @@ final class LibraryTest extends TestCase {
 	}
 
 	/**
+	 * Listing returns only plain .gpx files inside the library, sorted naturally (upload release criterion 23).
+	 */
+	#[Test]
+	public function listing_returns_plain_gpx_files_in_order(): void {
+		file_put_contents( $this->uploads . '/gpx/' . self::SLUG . '/notes.txt', 'x' );
+		file_put_contents( $this->uploads . '/gpx/' . self::SLUG . '/day 10.gpx', '<gpx/>' );
+		file_put_contents( $this->uploads . '/gpx/' . self::SLUG . '/day 9.gpx', '<gpx/>' );
+
+		$files = $this->library()->files( 'GPX Cycling Taiwan' );
+
+		self::assertIsArray( $files );
+		self::assertSame(
+			array( '2026-04-23_Kenting_Loop.gpx', 'day 9.gpx', 'day 10.gpx', 'empty.gpx', 'huge.gpx', 'Kenting (day 8) é.gpx' ),
+			array_map( static fn ( GpxFile $file ): string => $file->file_name, $files )
+		);
+		$day9 = self::at( $files, 1 );
+		self::assertSame( 'day 9', $day9->title );
+		self::assertGreaterThan( 0, $day9->modified );
+		self::assertStringEndsWith( '/gpx-cycling-taiwan/day%209.gpx', $day9->url );
+	}
+
+	/**
+	 * Listing an unknown category reports it; a category without a folder lists nothing.
+	 */
+	#[Test]
+	public function listing_handles_unknown_and_missing_folders(): void {
+		self::assertInstanceOf( LookupFailure::class, $this->library()->files( 'Atlantis' ) );
+		self::assertSame( array(), $this->library()->files_in( 'no-folder' ) );
+		self::assertSame( array(), $this->library()->files_in( '..' ) );
+	}
+
+	/**
+	 * Points are counted from track and route point tags; unusable files count as zero.
+	 */
+	#[Test]
+	public function points_are_counted_without_parsing(): void {
+		file_put_contents( $this->uploads . '/gpx/' . self::SLUG . '/points.gpx', '<trkpt/><trkpt/><rtept/>' );
+
+		self::assertSame( 3, $this->library()->point_count( self::SLUG, 'points.gpx' ) );
+		self::assertSame( 0, $this->library()->point_count( self::SLUG, 'missing.gpx' ) );
+		self::assertSame( 0, $this->library()->point_count( self::SLUG, 'huge.gpx' ) );
+		self::assertSame( 0, $this->library()->point_count( self::SLUG, '../secret.gpx' ) );
+	}
+
+	/**
+	 * The folder URL is the library's own URL.
+	 */
+	#[Test]
+	public function the_folder_url_is_the_library_url(): void {
+		self::assertSame( 'https://example.test/wp-content/uploads/gpx/', $this->library()->folder_url() );
+	}
+
+	/**
 	 * The size message gives the size and the limit.
 	 */
 	#[Test]

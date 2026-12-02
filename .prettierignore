@@ -11,3 +11,4 @@ package-lock.json
 *.php
 # Markdown documents are prose maintained by hand.
 *.md
+tests/fixtures/writer/expected.gpx

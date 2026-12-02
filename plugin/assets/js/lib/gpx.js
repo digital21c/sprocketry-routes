@@ -15,19 +15,43 @@ import { isValidLatLon } from './geo.js';
  * One point of a track or route.
  *
  * @typedef {Object} TrackPoint
- * @property {number}      lat  Latitude in decimal degrees.
- * @property {number}      lon  Longitude in decimal degrees.
- * @property {number|null} ele  Elevation in metres, or null if absent or unreadable.
- * @property {number|null} time Time in milliseconds since 1970, or null if absent or unreadable.
+ * @property {number}      lat    Latitude in decimal degrees.
+ * @property {number}      lon    Longitude in decimal degrees.
+ * @property {number|null} ele    Elevation in metres, or null if absent or unreadable.
+ * @property {number|null} time   Time in milliseconds since 1970, or null if absent or unreadable.
+ * @property {PointText}   [text] The values as written in the file (only when read with keepText).
+ */
+
+/**
+ * The original text of a point's values, so a saved file keeps them exactly.
+ *
+ * Numbers are kept as plain decimals. A value the file wrote another way
+ * (e.g. "2.5e1") is rewritten as a plain decimal of the same number.
+ * Unreadable elevations and times are null, so they are dropped on save.
+ *
+ * @typedef {Object} PointText
+ * @property {string}      lat  Latitude.
+ * @property {string}      lon  Longitude.
+ * @property {string|null} ele  Elevation, or null.
+ * @property {string|null} time ISO 8601 time, or null.
+ */
+
+/**
+ * Options for reading a file.
+ *
+ * @typedef {Object} ParseOptions
+ * @property {boolean}   [keepText] Keep each value's original text (needed to save a file).
+ * @property {DOMParser} [parser]   XML parser (injectable for tests).
  */
 
 /**
  * A waypoint shown as a marker.
  *
  * @typedef {Object} Waypoint
- * @property {number} lat  Latitude in decimal degrees.
- * @property {number} lon  Longitude in decimal degrees.
- * @property {string} name Name as plain text (may be empty).
+ * @property {number}                     lat    Latitude in decimal degrees.
+ * @property {number}                     lon    Longitude in decimal degrees.
+ * @property {string}                     name   Name as plain text (may be empty).
+ * @property {{lat: string, lon: string}} [text] Coordinates as written (only when read with keepText).
  */
 
 /**
@@ -125,6 +149,26 @@ function readTime( text ) {
 }
 
 /**
+ * A number as plain decimal text: the file's own text when it is already a
+ * plain decimal, otherwise the number rewritten without an exponent.
+ *
+ * @param {string} text  Original text (trimmed).
+ * @param {number} value The number it represents.
+ * @return {string} Plain decimal text, e.g. "25.0330000".
+ */
+export function decimalText( text, value ) {
+	if ( /^-?\d+(\.\d+)?$/.test( text ) ) {
+		return text;
+	}
+
+	const shortest = String( value );
+
+	return /e/i.test( shortest )
+		? value.toFixed( 15 ).replace( /\.?0+$/, '' )
+		: shortest;
+}
+
+/**
  * Reads and validates the coordinates of a point element.
  *
  * @param {Element} element A trkpt, rtept or wpt element.
@@ -151,14 +195,37 @@ function readCoordinates( element, index ) {
  *
  * @param {Element[]} elements Point elements.
  * @param {number}    offset   Index of the first element in the whole file.
+ * @param {boolean}   keepText Whether to keep each value's original text.
  * @return {TrackPoint[]} Points.
  */
-function readPoints( elements, offset ) {
-	return elements.map( ( element, index ) => ( {
-		...readCoordinates( element, offset + index ),
-		ele: readNumber( childText( element, 'ele' ) ),
-		time: readTime( childText( element, 'time' ) ),
-	} ) );
+function readPoints( elements, offset, keepText ) {
+	return elements.map( ( element, index ) => {
+		const { lat, lon } = readCoordinates( element, offset + index );
+		const eleText = childText( element, 'ele' );
+		const timeText = childText( element, 'time' );
+		const ele = readNumber( eleText );
+		const time = readTime( timeText );
+
+		/** @type {TrackPoint} */
+		const point = { lat, lon, ele, time };
+
+		if ( keepText ) {
+			point.text = {
+				lat: decimalText(
+					element.getAttribute( 'lat' )?.trim() ?? '',
+					lat
+				),
+				lon: decimalText(
+					element.getAttribute( 'lon' )?.trim() ?? '',
+					lon
+				),
+				ele: ele === null ? null : decimalText( eleText, ele ),
+				time: time === null ? null : timeText,
+			};
+		}
+
+		return point;
+	} );
 }
 
 /**
@@ -168,12 +235,14 @@ function readPoints( elements, offset ) {
  * used, one segment per route. Waypoints with valid coordinates become
  * markers.
  *
- * @param {string}    text   Contents of a GPX file.
- * @param {DOMParser} parser XML parser (injectable for tests).
+ * @param {string}       text      Contents of a GPX file.
+ * @param {ParseOptions} [options] Reading options.
  * @return {Track} The track.
  * @throws {GpxError} If the file is not well-formed GPX, has invalid coordinates or fewer than two points.
  */
-export function parseGpx( text, parser = new DOMParser() ) {
+export function parseGpx( text, options = {} ) {
+	const keepText = options.keepText ?? false;
+	const parser = options.parser ?? new DOMParser();
 	const doc = parser.parseFromString( text, 'application/xml' );
 
 	if ( doc.getElementsByTagName( 'parsererror' ).length > 0 ) {
@@ -211,7 +280,7 @@ export function parseGpx( text, parser = new DOMParser() ) {
 			continue;
 		}
 
-		segments.push( readPoints( group, offset ) );
+		segments.push( readPoints( group, offset, keepText ) );
 		offset += group.length;
 	}
 
@@ -239,7 +308,23 @@ export function parseGpx( text, parser = new DOMParser() ) {
 
 		// A broken waypoint is skipped rather than blocking the whole map.
 		if ( lat !== null && lon !== null && isValidLatLon( { lat, lon } ) ) {
-			waypoints.push( { lat, lon, name: childText( wpt, 'name' ) } );
+			/** @type {Waypoint} */
+			const waypoint = { lat, lon, name: childText( wpt, 'name' ) };
+
+			if ( keepText ) {
+				waypoint.text = {
+					lat: decimalText(
+						wpt.getAttribute( 'lat' )?.trim() ?? '',
+						lat
+					),
+					lon: decimalText(
+						wpt.getAttribute( 'lon' )?.trim() ?? '',
+						lon
+					),
+				};
+			}
+
+			waypoints.push( waypoint );
 		}
 	}
 

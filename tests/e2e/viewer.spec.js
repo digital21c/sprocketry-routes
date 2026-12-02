@@ -529,7 +529,7 @@ test.describe( 'failures (criteria 19–23)', () => {
 		);
 	} );
 
-	for ( const slug of [ 'list-mode', 'bare' ] ) {
+	for ( const slug of [ 'bare' ] ) {
 		test( `${ slug }: nothing for readers, an explanation for editors`, async ( {
 			page,
 		} ) => {

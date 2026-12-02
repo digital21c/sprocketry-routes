@@ -26,6 +26,8 @@ final class Assets {
 	public const LEAFLET_HANDLE = 'sprocketry-routes-leaflet';
 	public const STYLE_HANDLE   = 'sprocketry-routes';
 	public const MODULE_ID      = 'sprocketry-routes-viewer';
+	public const ADMIN_STYLE    = 'sprocketry-routes-admin';
+	public const ADMIN_MODULE   = 'sprocketry-routes-admin';
 
 	/**
 	 * Version of the vendored Leaflet files (see vendor.json).
@@ -72,6 +74,18 @@ final class Assets {
 			array(),
 			Plugin::VERSION
 		);
+		wp_register_style(
+			self::ADMIN_STYLE,
+			$url . 'assets/css/admin.css',
+			array( self::STYLE_HANDLE ),
+			Plugin::VERSION
+		);
+		wp_register_script_module(
+			self::ADMIN_MODULE,
+			$url . 'assets/js/admin/index.js',
+			array(),
+			Plugin::VERSION
+		);
 	}
 
 	/**
@@ -81,5 +95,14 @@ final class Assets {
 		wp_enqueue_style( self::STYLE_HANDLE );
 		wp_enqueue_script( self::LEAFLET_HANDLE );
 		wp_enqueue_script_module( self::MODULE_ID );
+	}
+
+	/**
+	 * Enqueues everything the GPX Files admin page needs.
+	 */
+	public function enqueue_admin(): void {
+		wp_enqueue_style( self::ADMIN_STYLE );
+		wp_enqueue_script( self::LEAFLET_HANDLE );
+		wp_enqueue_script_module( self::ADMIN_MODULE );
 	}
 }

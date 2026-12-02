@@ -50,11 +50,12 @@ const KEY_STEP = 0.01;
  * Options for a chart.
  *
  * @typedef {Object} ChartOptions
- * @property {Profile}                 profile    Route profile (must have elevation data).
- * @property {ViewerSettings}          settings   Display settings.
- * @property {Formatter}               formatter  Number formatting.
- * @property {Record<string, string>}  strings    Translated text.
- * @property {(index: number) => void} onPosition Called with the point index whenever the position changes.
+ * @property {Profile}                 profile      Route profile (must have elevation data).
+ * @property {ViewerSettings}          settings     Display settings.
+ * @property {Formatter}               formatter    Number formatting.
+ * @property {Record<string, string>}  strings      Translated text.
+ * @property {(index: number) => void} onPosition   Called with the point index whenever the position changes.
+ * @property {Profile}                 [background] Another profile drawn as a thin grey line behind the main one (the upload preview's original track).
  */
 
 /**
@@ -119,18 +120,38 @@ function translated( strings, key ) {
  * @return {Chart} The chart.
  */
 export function createChart( host, options ) {
-	const { profile, settings, formatter, strings, onPosition } = options;
+	const { profile, settings, formatter, strings, onPosition, background } =
+		options;
 	const { distanceUnit, elevationUnit } = settings;
 	const points = profile.points;
 	const distances = points.map( ( point ) => point.distance );
 	const totalMetres = profile.totals.distance;
 
+	// The axis spans the longer of the two profiles: in the upload preview the
+	// original track is a little longer than the reduced one, because reduction
+	// cuts corners, and both lines must stay inside the chart.
+	const axisMetres = Math.max(
+		totalMetres,
+		background?.totals.distance ?? 0
+	);
 	const xAxis = distanceAxis(
-		Math.max( toDistanceUnit( totalMetres, distanceUnit ), Number.EPSILON )
+		Math.max( toDistanceUnit( axisMetres, distanceUnit ), Number.EPSILON )
 	);
 	const yAxis = elevationAxis(
-		toElevationUnit( profile.totals.minElevation ?? 0, elevationUnit ),
-		toElevationUnit( profile.totals.maxElevation ?? 0, elevationUnit ),
+		toElevationUnit(
+			Math.min(
+				profile.totals.minElevation ?? 0,
+				background?.totals.minElevation ?? Number.POSITIVE_INFINITY
+			),
+			elevationUnit
+		),
+		toElevationUnit(
+			Math.max(
+				profile.totals.maxElevation ?? 0,
+				background?.totals.maxElevation ?? Number.NEGATIVE_INFINITY
+			),
+			elevationUnit
+		),
 		settings.minElevationSpan
 	);
 
@@ -168,9 +189,12 @@ export function createChart( host, options ) {
 	surface.setAttribute( 'role', 'slider' );
 	surface.setAttribute( 'aria-label', translated( strings, 'chartLabel' ) );
 	surface.setAttribute( 'aria-valuemin', '0' );
+	// The slider moves along the main profile only, so its range is that profile's length.
 	surface.setAttribute(
 		'aria-valuemax',
-		String( Number( xAxis.max.toFixed( 2 ) ) )
+		String(
+			Number( toDistanceUnit( totalMetres, distanceUnit ).toFixed( 2 ) )
+		)
 	);
 
 	const root = svg( 'svg', {
@@ -261,34 +285,62 @@ export function createChart( host, options ) {
 		root
 	);
 
-	// The profile line and the area beneath it, drawn from a downsampled set of points.
-	/** @type {{distance: number, ele: number}[]} */
-	const drawn = [];
+	/**
+	 * SVG path through a downsampled set of a profile's points with elevation.
+	 *
+	 * @param {Profile} source Profile to draw.
+	 * @return {{line: string, first: number|undefined, last: number|undefined}} The path, and the first and last distances drawn.
+	 */
+	const pathFor = ( source ) => {
+		/** @type {{distance: number, ele: number}[]} */
+		const drawn = [];
 
-	for ( const index of downsample( distances, MAX_DRAWN_POINTS ) ) {
-		const point = points[ index ];
+		for ( const index of downsample(
+			source.points.map( ( point ) => point.distance ),
+			MAX_DRAWN_POINTS
+		) ) {
+			const point = source.points[ index ];
 
-		if ( point && point.ele !== null ) {
-			drawn.push( { distance: point.distance, ele: point.ele } );
+			if ( point && point.ele !== null ) {
+				drawn.push( { distance: point.distance, ele: point.ele } );
+			}
 		}
-	}
 
-	const line = drawn
-		.map(
-			( point, index ) =>
-				`${ index === 0 ? 'M' : 'L' }${ xOf( point.distance ).toFixed(
-					1
-				) },${ yOf( point.ele ).toFixed( 1 ) }`
-		)
-		.join( '' );
-	const first = drawn[ 0 ];
-	const last = drawn[ drawn.length - 1 ];
+		return {
+			line: drawn
+				.map(
+					( point, index ) =>
+						`${ index === 0 ? 'M' : 'L' }${ xOf(
+							point.distance
+						).toFixed( 1 ) },${ yOf( point.ele ).toFixed( 1 ) }`
+				)
+				.join( '' ),
+			first: drawn[ 0 ]?.distance,
+			last: drawn[ drawn.length - 1 ]?.distance,
+		};
+	};
 
-	if ( first && last ) {
+	if ( background ) {
 		svg(
 			'path',
 			{
-				d: `${ line }L${ xOf( last.distance ).toFixed( 1 ) },${ PLOT.bottom }L${ xOf( first.distance ).toFixed( 1 ) },${ PLOT.bottom }Z`,
+				d: pathFor( background ).line,
+				class: 'spr-routes-chart__background',
+			},
+			root
+		);
+	}
+
+	// The profile line and the area beneath it.
+	const { line, first, last } = pathFor( profile );
+
+	if ( first !== undefined && last !== undefined ) {
+		svg(
+			'path',
+			{
+				d: `${ line }L${ xOf( last ).toFixed( 1 ) },${ PLOT.bottom }L${ xOf(
+					first
+				).toFixed( 1 ) },${ PLOT.bottom }Z`,
 				class: 'spr-routes-chart__area',
 			},
 			root

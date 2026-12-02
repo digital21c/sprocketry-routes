@@ -7,6 +7,8 @@ import fc from 'fast-check';
 
 import {
 	createFormatter,
+	formatBytes,
+	formatChange,
 	fill,
 	fromDistanceUnit,
 	fromElevationUnit,
@@ -131,5 +133,21 @@ describe( 'fill', () => {
 
 	it( 'does not read inherited properties', () => {
 		expect( fill( '{toString}', {} ) ).toBe( '{toString}' );
+	} );
+} );
+
+describe( 'formatBytes and formatChange', () => {
+	it.each( [
+		[ 512, '512 B' ],
+		[ 1536, '1.5 KB' ],
+		[ 1258291, '1.2 MB' ],
+	] )( 'formats %i bytes as %s', ( bytes, text ) => {
+		expect( formatBytes( bytes, 'en-AU' ) ).toBe( text );
+	} );
+
+	it( 'formats signed percentages', () => {
+		expect( formatChange( -0.004, 'en-AU' ) ).toBe( '-0.4%' );
+		expect( formatChange( 0.1, 'en-AU' ) ).toBe( '+10.0%' );
+		expect( formatChange( 0, 'en-AU' ) ).toBe( '0.0%' );
 	} );
 } );

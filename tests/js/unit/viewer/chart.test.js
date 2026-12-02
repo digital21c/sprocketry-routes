@@ -12,13 +12,14 @@ import { STRINGS, config } from '../../helpers/viewer.js';
 /**
  * A straight 10 km ride north, climbing from 0 m to 100 m.
  *
- * @param {number}                         count Number of points.
- * @param {(index: number) => number|null} [ele] Elevation for each point.
+ * @param {number}                         count    Number of points.
+ * @param {(index: number) => number|null} [ele]    Elevation for each point.
+ * @param {number}                         [metres] Length of the ride.
  * @return {import('../../../../plugin/assets/js/lib/profile.js').Profile} Profile.
  */
-function profile( count = 11, ele = ( i ) => i * 10 ) {
+function profile( count = 11, ele = ( i ) => i * 10, metres = 10000 ) {
 	const segment = Array.from( { length: count }, ( _, i ) => ( {
-		lat: ( ( i * 10000 ) / ( count - 1 ) / 6371008.8 ) * ( 180 / Math.PI ),
+		lat: ( ( i * metres ) / ( count - 1 ) / 6371008.8 ) * ( 180 / Math.PI ),
 		lon: 0,
 		ele: ele( i ),
 		time: null,
@@ -36,9 +37,10 @@ function profile( count = 11, ele = ( i ) => i * 10 ) {
  * Options for drawing a test chart.
  *
  * @typedef {Object} DrawOptions
- * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [profile]  Profile.
- * @property {Record<string, string>}                                        [settings] Settings overrides.
- * @property {Record<string, string>}                                        [strings]  Strings.
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [profile]    Profile.
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [background] Profile drawn behind (the upload preview's original).
+ * @property {Record<string, string>}                                        [settings]   Settings overrides.
+ * @property {Record<string, string>}                                        [strings]    Strings.
  */
 
 /**
@@ -66,6 +68,7 @@ function draw( options = {} ) {
 		} ),
 		strings: options.strings ?? STRINGS,
 		onPosition,
+		...( options.background ? { background: options.background } : {} ),
 	} );
 
 	return { host, chart, onPosition };
@@ -326,6 +329,43 @@ describe( 'createChart', () => {
 		expect( chart.surface.getAttribute( 'aria-valuetext' ) ).toBe(
 			'readout'
 		);
+	} );
+
+	it( 'keeps a longer background profile inside the chart (upload preview bug)', () => {
+		// Reduction cuts corners, so the original track is longer than the reduced one.
+		const { host, chart } = draw( {
+			profile: profile( 11 ),
+			background: profile( 101, ( i ) => i, 10300 ),
+		} );
+
+		/**
+		 * The x coordinates of a path's points.
+		 *
+		 * @param {string} selector Path selector.
+		 * @return {number[]} x values.
+		 */
+		const xs = ( selector ) =>
+			[
+				...(
+					host.querySelector( selector )?.getAttribute( 'd' ) ?? ''
+				).matchAll( /[ML]([\d.]+),/g ),
+			].map( ( match ) => Number( match[ 1 ] ) );
+		const background = xs( '.spr-routes-chart__background' );
+		const line = xs( '.spr-routes-chart__line' );
+
+		expect( Math.max( ...background ) ).toBeLessThanOrEqual( 626 );
+		expect( Math.max( ...background ) ).toBeCloseTo( 626, 0 );
+		expect( Math.max( ...line ) ).toBeLessThan( Math.max( ...background ) );
+		expect( Math.min( ...background, ...line ) ).toBeGreaterThanOrEqual(
+			58
+		);
+
+		// The slider still runs over the main (reduced) route only.
+		chart.surface.dispatchEvent(
+			new KeyboardEvent( 'keydown', { key: 'End' } )
+		);
+		expect( chart.surface.getAttribute( 'aria-valuemax' ) ).toBe( '10' );
+		expect( chart.surface.getAttribute( 'aria-valuenow' ) ).toBe( '10' );
 	} );
 
 	it( 'inserts names and numbers as text only', () => {

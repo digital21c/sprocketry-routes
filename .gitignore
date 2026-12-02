@@ -4,6 +4,7 @@
 
 # Test and tool output
 /coverage/
+/.playground/
 /test-results/
 /playwright-report/
 /.phpunit.cache/

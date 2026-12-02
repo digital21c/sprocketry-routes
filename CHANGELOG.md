@@ -4,6 +4,35 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-02
+
+### Changed
+
+- Fewer noisy data warnings, in both the upload preview and the editor notices on posts (`docs/features/fewer-warnings.md`).
+  - A long gap between two timestamped points is no longer reported, because an implausible speed already catches GPS glitches.
+  - A gap where a point has no timestamp is reported only above 5 km (was 1 km).
+  - Repeated consecutive points are no longer reported.
+
+## [0.3.0] - 2026-12-02
+
+### Added
+
+- **GPX Files admin page**, for editors and administrators.
+  - Upload a GPX file and reduce its points (Douglas-Peucker; sideways and elevation tolerances of 8 m and 4 m by default, adjustable from 0.5 to 50 m).
+  - Mandatory before/after preview: map overlay, chart overlay, and a comparison of points, size, distance, gain/loss and duration.
+  - Automatic checks: endpoints unchanged, every removed point within tolerance, no more points than the original.
+  - Warnings that must be acknowledged before saving: distance changed by more than 2 %, gain by more than 10 %, and GPS data problems.
+  - Change the track name; replace an existing file only after confirmation.
+  - Ready-to-copy minimal shortcode after saving.
+  - Read-only library list with point counts and Copy shortcode buttons.
+- **Save endpoint** (`POST /wp-json/sprocketry-routes/v1/tracks`).
+  - Logged-in editors only, with the REST nonce.
+  - The server checks every value and rebuilds a clean GPX 1.1 file. Kept points are saved exactly as recorded.
+  - Atomic, verified writes; nothing changes on any failure.
+- **GPX folder protection:** an `.htaccess` block in `uploads/gpx/` that refuses everything except `.gpx` files and always downloads GPX files. The GPX Files page shows whether it is working.
+- **List mode:** `[gpx-view category="…"]` without a file shows a list of download links. Editors see a note that the Trip overview map will replace it.
+- **Clash warning** for administrators while GPX Viewer is still active.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added
