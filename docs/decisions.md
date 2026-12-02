@@ -4,6 +4,8 @@ One entry per decision, newest first. PM = product manager (the user), Eng = eng
 
 | Date | Decision | Reason | By |
 |---|---|---|---|
+| 2026-12-03 | The full code review is deferred until after the next set of features (it was due once 0.6.0 was ready). | Product manager's choice of timing. | PM |
+| 2026-12-03 | Bug fix: the test-site launcher now mounts each server's copy of the GPX fixtures, not the committed folder. The leaked test output (`curl-test.gpx`, a timestamp-free `kenting-upload.gpx`, and the plugin's block in the fixture `.htaccess`) is removed or restored, and `npm run check` now fails if the end-to-end tests change any fixture. | The launcher made the copy but mounted the original, so demo and test uploads were written into the repository and committed. Dev tooling only; nothing ships. This also explains the earlier "folder swap" seen between two test servers. | Eng |
 | 2026-12-03 | Version 0.6.0 (timestamp removal on upload) accepted. The duration staying "—" during the demo was a file without timestamps, as designed. | Demo reviewed; all checks pass. | PM |
 | 2026-12-03 | Data warnings on the upload page get ids from what they say (kind, position, count), not their place in the list. | Removing timestamps changes the list; an acknowledgement must stay with its own warning, never move to another. | Eng |
 | 2026-12-03 | The upload request must state the timestamp choice; the server has no default and rejects a request without it. | A missing value can never keep times by accident. Security/privacy: fails closed. | Eng |

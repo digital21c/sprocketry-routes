@@ -6,6 +6,12 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+
+import { differences, fingerprint } from './fixture-guard.mjs';
+
+/** Committed fixtures the end-to-end tests must leave untouched. */
+const FIXTURES = path.resolve( 'tests/fixtures' );
 
 /**
  * Each step is a label and an npm script defined in package.json.
@@ -33,6 +39,7 @@ for ( const [ index, [ label, script ] ] of STEPS.entries() ) {
 		`\n=== [${ index + 1 }/${ STEPS.length }] ${ label } (npm run ${ script }) ===\n`
 	);
 
+	const before = script === 'test:e2e' ? fingerprint( FIXTURES ) : null;
 	const result = spawnSync( 'npm', [ 'run', '--silent', script ], {
 		stdio: 'inherit',
 	} );
@@ -40,6 +47,20 @@ for ( const [ index, [ label, script ] ] of STEPS.entries() ) {
 	if ( result.status !== 0 ) {
 		process.stderr.write( `\nCHECK FAILED at: ${ label }\n` );
 		process.exit( result.status ?? 1 );
+	}
+
+	// Checked after the step, once the test site's server has stopped.
+	const changed = before
+		? differences( before, fingerprint( FIXTURES ) )
+		: [];
+
+	if ( changed.length > 0 ) {
+		process.stderr.write(
+			`\nCHECK FAILED at: ${ label }: the tests changed the committed fixtures:\n${ changed.join(
+				'\n'
+			) }\n`
+		);
+		process.exit( 1 );
 	}
 }
 

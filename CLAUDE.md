@@ -17,10 +17,10 @@ Status (2026-12-03):
 - **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.6.0:** timestamp removal on upload (`docs/features/timestamp-removal.md`; ticked by default). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **Code review phase (0.6.1):** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Due to start now** (0.6.0 was accepted on 2026-12-03), and covers everything up to 0.6.0; no new features are built while it runs.
+- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Deferred on 2026-12-03 until after the next set of features**; it covers everything up to then, its fixes go into a patch release, and no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
-  - **Separate phase:** the full code review (`docs/features/code-review.md`) runs once 0.6.0 is ready, before the feature after it.
+  - **Separate phase:** the full code review (`docs/features/code-review.md`), deferred until after the next set of features.
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);
     2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
@@ -608,7 +608,8 @@ The first run of the end-to-end tests needs Playwright's Chromium (`npx playwrig
   - Phone-only tests go in `tests/e2e/touch.spec.js`, which runs on the Pixel 7 project and sends real touches through CDP.
 - **Compatibility:** `tests/js/unit/compat/kenting.test.js` pins the figures GPX Viewer showed for the real ride. Never change them to make a test pass.
 - **Files the test site writes:**
-  - Read them through the site over HTTP (`libraryFile()` in `tests/e2e/upload.spec.js`), never from `.playground/`. WordPress Playground does not reliably write new files back to the folder a server was started with.
+  - Each test or demo server works on its own copy of `tests/fixtures/uploads/gpx/` in `.playground/<port>/gpx/` (`scripts/playground.mjs`), so uploads never touch the committed fixtures. `npm run check` fails if the end-to-end tests change any fixture.
+  - Read saved files through the site over HTTP (`libraryFile()` in `tests/e2e/upload.spec.js`), never from `.playground/`.
   - The test site may also keep files between runs, so tests must cope with files left by earlier runs (e.g. confirm a replacement if one appears).
 - **Test users:** `test-editor`, `test-author`, `test-contributor` and `test-subscriber`, created by the blueprint with the same throwaway password as the Playground administrator. Use `logIn( page, TEST_USERS.editor )`.
 - **Avoid `pkill -f` patterns that appear in your own command line.** They kill the shell running the command. Stop servers by port (`fuser -k <port>/tcp`) instead.

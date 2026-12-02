@@ -59,8 +59,10 @@ const args = [
 	`--wp=${ WORDPRESS_VERSION }`,
 	`--port=${ port }`,
 	`--mount=${ path.join( root, 'plugin' ) }:/wordpress/wp-content/plugins/sprocketry-routes`,
-	// Test GPX library: the real Kenting Loop ride plus synthetic edge cases.
-	`--mount=${ path.join( root, 'tests/fixtures/uploads/gpx' ) }:/wordpress/wp-content/uploads/gpx`,
+	// Test GPX library: this server's fresh copy of the fixtures (the real
+	// Kenting Loop ride plus synthetic edge cases). Mounting the copy, never
+	// the fixtures themselves, keeps uploads out of the repository.
+	`--mount=${ library }:/wordpress/wp-content/uploads/gpx`,
 	`--blueprint=${ path.join( root, 'tests/e2e/blueprint.json' ) }`,
 	'--define-bool',
 	'WP_DEBUG',

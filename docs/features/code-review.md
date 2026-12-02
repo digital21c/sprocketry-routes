@@ -1,9 +1,9 @@
 # Phase: full code review
 
 **Status:** Phase added by the product manager on 2026-12-03. Plan approved on 2026-12-03, with the decisions in section 8.
-**Starts:** after 0.6.0 is ready (decision Q1)
-**Version target:** 0.6.1 (fixes only; no new features)
-**Covers:** everything up to and including 0.6.0
+**Starts:** after the next set of features (deferred by the product manager on 2026-12-03; it was due after 0.6.0)
+**Version target:** a patch release after that set (fixes only; no new features)
+**Covers:** everything up to and including that set
 
 ## 1. Purpose
 
@@ -76,7 +76,7 @@ Every entry point in `docs/security.md` is walked through, and every file is che
 
 ## 5. Deliverable
 
-A review report, `docs/reviews/2026-12-code-review.md`, with:
+A review report in `docs/reviews/`, named after the month it is written (e.g. `2026-12-code-review.md`), with:
 
 - a summary: what was reviewed, the number of findings by area and severity, and what is still open;
 - one entry per finding: an id, the area (A, B or C), a severity, the file and line, what is wrong, the fix, and its status (fixed, deferred by the product manager, or not a problem after all);
@@ -98,7 +98,7 @@ A review report, `docs/reviews/2026-12-code-review.md`, with:
 - **Each bug fix starts with a failing test** that reproduces it.
 - **Anything that changes behaviour, wording, the public interface, stored data or a security trade-off** is listed for the product manager with options and a recommendation, and is not changed until approved.
 - **Critical and High findings** are reported as soon as they are found, not at the end, and fixed first.
-- **Fixes go into 0.6.1.** New features wait until the phase is accepted.
+- **Fixes go into a patch release** after the last feature release reviewed. New features wait until the phase is accepted.
 
 ## 7. Acceptance criteria
 
@@ -110,12 +110,12 @@ A review report, `docs/reviews/2026-12-code-review.md`, with:
 6. WordPress.org Plugin Check passes, apart from directory-only rules, which are listed.
 7. `docs/security.md` reflects the reviewed entry points and mitigations.
 8. `README.md`, `CHANGELOG.md`, `docs/` and `CLAUDE.md` agree with the code.
-9. 0.6.1 is demoed: the review report is presented, plus any behaviour changes that were approved.
+9. The patch release is demoed: the review report is presented, plus any behaviour changes that were approved.
 
 ## 8. Decisions (product manager, 2026-12-03)
 
-- **Q1.** Neither option as offered: the review starts **after 0.6.0 is ready**, and covers everything up to and including 0.6.0.
-- **Q2.** A: a full review now (once 0.6.0 is ready), then a review of each release's changes.
+- **Q1.** Neither option as offered: the review was to start after 0.6.0 was ready. On 2026-12-03, once 0.6.0 was accepted, it was **deferred until after the next set of features**, and covers everything up to and including that set.
+- **Q2.** A: one full review (at the time above), then a review of each release's changes.
 - **Q3.** A: an independent second pass.
 - **Q4.** A: the report lives in the repository, in `docs/reviews/`.
 
