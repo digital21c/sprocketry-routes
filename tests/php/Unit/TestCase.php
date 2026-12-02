@@ -46,6 +46,22 @@ abstract class TestCase extends PHPUnitTestCase {
 	}
 
 	/**
+	 * Stands in for wp_kses() and wp_strip_all_tags() with the one rule the
+	 * plugin uses: links with an http(s) href are kept, every other tag and
+	 * attribute is removed.
+	 */
+	protected static function stub_kses(): void {
+		Functions\when( 'wp_strip_all_tags' )->alias( static fn ( string $text ): string => strip_tags( $text ) );
+		Functions\when( 'wp_kses' )->alias(
+			static fn ( string $html ): string => (string) preg_replace_callback(
+				'/<[^>]*>?/',
+				static fn ( array $tag ): string => 1 === preg_match( '#^(?:<a href="https?://[^"<>]*">|</a>)$#', $tag[0] ) ? $tag[0] : '',
+				$html
+			)
+		);
+	}
+
+	/**
 	 * Returns an array element after asserting that it exists.
 	 *
 	 * Keeps tests honest under PHPStan's strict array-offset checks: a missing

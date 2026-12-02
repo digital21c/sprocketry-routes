@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Tests\Unit\Rendering;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use Sprocketry\Routes\Tiles\Provider;
 use Sprocketry\Routes\Tiles\Providers;
+use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Settings\Setting;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -33,6 +35,8 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
 #[UsesClass( Schema::class )]
 #[UsesClass( Setting::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( Provider::class )]
+#[UsesClass( SiteSettings::class )]
 final class ViewerRendererTest extends TestCase {
 
 	/**
@@ -42,7 +46,22 @@ final class ViewerRendererTest extends TestCase {
 	 * @return Resolved
 	 */
 	private static function settings( array $attributes = array() ): Resolved {
-		return ( new Resolver( Schema::settings() ) )->resolve( false, $attributes );
+		return ( new Resolver() )->resolve( SiteSettings::defaults(), $attributes );
+	}
+
+	/**
+	 * The built-in providers as the browser receives them.
+	 *
+	 * @return array<string, array{label: string, url: string, attribution: string, maxZoom: int}>
+	 */
+	private static function tiles(): array {
+		$tiles = array();
+
+		foreach ( Providers::builtins() as $provider ) {
+			$tiles[ $provider->key ] = $provider->for_browser();
+		}
+
+		return $tiles;
 	}
 
 	/**
@@ -74,7 +93,7 @@ final class ViewerRendererTest extends TestCase {
 	 */
 	#[Test]
 	public function it_renders_every_part_of_a_default_viewer(): void {
-		$html = ( new ViewerRenderer() )->render( self::file(), self::settings(), 'spr-routes-viewer-1', false, array(), 'en-AU' );
+		$html = ( new ViewerRenderer() )->render( self::file(), self::settings(), self::tiles(), 'spr-routes-viewer-1', false, array(), 'en-AU' );
 
 		self::assertStringStartsWith( '<div class="spr-routes-viewer" id="spr-routes-viewer-1" style="--spr-routes-map-height:400px">', $html );
 		self::assertStringContainsString( '<div class="spr-routes-viewer__map"></div>', $html );
@@ -102,8 +121,11 @@ final class ViewerRendererTest extends TestCase {
 					'color'         => '#ABC',
 					'distance-unit' => 'mi',
 					'map-height'    => '300',
+					'markers'       => 'pins',
+					'scroll'        => 'direct',
 				)
 			),
+			self::tiles(),
 			'spr-routes-viewer-2',
 			true,
 			array(),
@@ -124,6 +146,8 @@ final class ViewerRendererTest extends TestCase {
 				'chart'            => true,
 				'stats'            => true,
 				'download'         => true,
+				'markers'          => 'pins',
+				'scroll'           => 'direct',
 			),
 			self::at( $config, 'settings' )
 		);
@@ -136,7 +160,7 @@ final class ViewerRendererTest extends TestCase {
 		);
 		self::assertSame( 'en-AU', self::at( $config, 'locale' ) );
 		self::assertTrue( self::at( $config, 'isEditor' ) );
-		self::assertIsArray( self::at( $config, 'tiles' ) );
+		self::assertSame( self::tiles(), self::at( $config, 'tiles' ) );
 		self::assertSame( Strings::for_browser(), self::at( $config, 'strings' ) );
 		self::assertStringContainsString( '--spr-routes-map-height:300px', $html );
 	}
@@ -155,6 +179,7 @@ final class ViewerRendererTest extends TestCase {
 					'download' => 'no',
 				)
 			),
+			self::tiles(),
 			'spr-routes-viewer-3',
 			false,
 			array(),
@@ -174,7 +199,7 @@ final class ViewerRendererTest extends TestCase {
 	#[Test]
 	public function hostile_text_is_escaped_in_html_and_json(): void {
 		$title = '</script><script>alert(1)</script>&"\'';
-		$html  = ( new ViewerRenderer() )->render( self::file( $title ), self::settings(), 'id', false, array(), 'en' );
+		$html  = ( new ViewerRenderer() )->render( self::file( $title ), self::settings(), self::tiles(), 'id', false, array(), 'en' );
 
 		self::assertStringNotContainsString( '<script>alert', $html );
 		self::assertSame( 1, substr_count( $html, '</script>' ) );
@@ -189,8 +214,8 @@ final class ViewerRendererTest extends TestCase {
 		$renderer = new ViewerRenderer();
 		$notices  = array( 'Width <b>99</b> is not valid.' );
 
-		$for_editor = $renderer->render( self::file(), self::settings(), 'id', true, $notices, 'en' );
-		$for_reader = $renderer->render( self::file(), self::settings(), 'id', false, $notices, 'en' );
+		$for_editor = $renderer->render( self::file(), self::settings(), self::tiles(), 'id', true, $notices, 'en' );
+		$for_reader = $renderer->render( self::file(), self::settings(), self::tiles(), 'id', false, $notices, 'en' );
 
 		self::assertStringContainsString( '<div class="spr-routes-notice" role="note"><p class="spr-routes-notice__title">Sprocketry Routes: visible to editors only</p>', $for_editor );
 		self::assertStringContainsString( '<li>Width &lt;b&gt;99&lt;/b&gt; is not valid.</li>', $for_editor );

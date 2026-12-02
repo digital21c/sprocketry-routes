@@ -375,6 +375,34 @@ describe( 'form checks', () => {
 		);
 	} );
 
+	it.each( [
+		[ 'the saved defaults', { lateral: 12.5, elevation: 2 }, '12.5', '2' ],
+		[
+			'built-in defaults when the saved ones are damaged',
+			{ lateral: 99, elevation: 2 },
+			'8',
+			'4',
+		],
+		[ 'built-in defaults when none are given', undefined, '8', '4' ],
+	] )(
+		'starts with %s (settings release criterion 8)',
+		async ( _label, tolerances, lateral, elevation ) => {
+			const { root } = start( { config: { tolerances } } );
+			await choose( root, RIDE );
+
+			expect(
+				/** @type {HTMLInputElement} */ (
+					$( root, '#spr-routes-lateral' )
+				).value
+			).toBe( lateral );
+			expect(
+				/** @type {HTMLInputElement} */ (
+					$( root, '#spr-routes-elevation' )
+				).value
+			).toBe( elevation );
+		}
+	);
+
 	it( 'refuses out-of-range tolerances and recalculates valid ones (criterion 6)', async () => {
 		vi.useFakeTimers( { shouldAdvanceTime: true } );
 		const { root, show } = start();

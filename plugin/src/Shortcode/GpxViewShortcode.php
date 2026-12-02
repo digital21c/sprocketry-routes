@@ -15,6 +15,7 @@ use Sprocketry\Routes\Gpx\LookupFailure;
 use Sprocketry\Routes\Rendering\ViewerRenderer;
 use Sprocketry\Routes\Settings\Problem;
 use Sprocketry\Routes\Settings\Resolver;
+use Sprocketry\Routes\Settings\SiteSettings;
 
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
@@ -37,15 +38,17 @@ final class GpxViewShortcode {
 	/**
 	 * Creates the handler.
 	 *
-	 * @param \Closure(): Library $library   Creates the GPX library (deferred until a shortcode renders).
-	 * @param Resolver            $resolver  Resolves display settings.
-	 * @param ViewerRenderer      $renderer  Builds the HTML.
-	 * @param Assets              $assets    Enqueues scripts and styles.
-	 * @param \Closure(): bool    $is_editor Whether the current user may see editor notices.
-	 * @param \Closure(): string  $next_id   Returns a unique HTML id for each viewer.
+	 * @param \Closure(): Library      $library   Creates the GPX library (deferred until a shortcode renders).
+	 * @param \Closure(): SiteSettings $site      Loads the site-wide settings.
+	 * @param Resolver                 $resolver  Resolves display settings.
+	 * @param ViewerRenderer           $renderer  Builds the HTML.
+	 * @param Assets                   $assets    Enqueues scripts and styles.
+	 * @param \Closure(): bool         $is_editor Whether the current user may see editor notices.
+	 * @param \Closure(): string       $next_id   Returns a unique HTML id for each viewer.
 	 */
 	public function __construct(
 		private readonly \Closure $library,
+		private readonly \Closure $site,
 		private readonly Resolver $resolver,
 		private readonly ViewerRenderer $renderer,
 		private readonly Assets $assets,
@@ -90,13 +93,20 @@ final class GpxViewShortcode {
 			return $this->renderer->render_unavailable( $is_editor, array( $file->editor_message ) );
 		}
 
-		$settings = $this->resolver->resolve( get_option( Resolver::OPTION, false ), $attributes );
+		$site     = ( $this->site )();
+		$settings = $this->resolver->resolve( $site, $attributes );
+		$tiles    = array();
+
+		foreach ( $site->enabled_providers() as $provider ) {
+			$tiles[ $provider->key ] = $provider->for_browser();
+		}
 
 		$this->assets->enqueue_viewer();
 
 		return $this->renderer->render(
 			$file,
 			$settings,
+			$tiles,
 			( $this->next_id )(),
 			$is_editor,
 			array_map( static fn ( Problem $problem ): string => $problem->message, $settings->problems ),

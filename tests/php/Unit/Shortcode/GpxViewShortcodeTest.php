@@ -11,7 +11,10 @@ namespace Sprocketry\Routes\Tests\Unit\Shortcode;
 
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Sprocketry\Routes\Tiles\Provider;
 use Sprocketry\Routes\Tiles\Providers;
+use Sprocketry\Routes\Settings\Preset;
+use Sprocketry\Routes\Settings\SiteSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -45,6 +48,9 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
 #[UsesClass( Schema::class )]
 #[UsesClass( Setting::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( Provider::class )]
+#[UsesClass( Preset::class )]
+#[UsesClass( SiteSettings::class )]
 final class GpxViewShortcodeTest extends TestCase {
 
 	/**
@@ -60,6 +66,13 @@ final class GpxViewShortcodeTest extends TestCase {
 	 * @var list<string>
 	 */
 	private array $enqueued_modules = array();
+
+	/**
+	 * Site-wide settings the shortcode sees.
+	 *
+	 * @var SiteSettings|null
+	 */
+	private ?SiteSettings $site = null;
 
 	/**
 	 * Creates a library with one file and stubs WordPress lookups.
@@ -112,7 +125,8 @@ final class GpxViewShortcodeTest extends TestCase {
 
 		return new GpxViewShortcode(
 			fn (): Library => new Library( $this->base, 'https://example.test/gpx' ),
-			new Resolver( Schema::settings() ),
+			fn (): SiteSettings => $this->site ?? SiteSettings::defaults(),
+			new Resolver(),
 			new ViewerRenderer(),
 			new Assets( '/plugins/sprocketry-routes/sprocketry-routes.php' ),
 			static fn (): bool => $is_editor,
@@ -152,6 +166,39 @@ final class GpxViewShortcodeTest extends TestCase {
 		self::assertStringContainsString( '"locale":"en-AU"', $html );
 		self::assertStringNotContainsString( $this->base, $html );
 		self::assertSame( array( Assets::MODULE_ID ), $this->enqueued_modules );
+	}
+
+	/**
+	 * The site-wide settings, presets and enabled providers reach the viewer
+	 * without editing the post (settings release criteria 3, 9 and 14).
+	 */
+	#[Test]
+	public function site_settings_and_presets_reach_the_viewer(): void {
+		$this->site = SiteSettings::defaults()
+			->with_providers( Providers::builtins( array( 'opentopomap' => false ) ) )
+			->with_display( array( 'color' => '#ff0000' ) )
+			->with_presets( array( 'trip' => new Preset( 'trip', '', array( 'markers' => 'pins' ) ) ) );
+
+		$plain  = $this->shortcode()->render(
+			array(
+				'category' => 'Taiwan',
+				'gpx-file' => 'loop.gpx',
+			)
+		);
+		$preset = $this->shortcode( true )->render(
+			array(
+				'category' => 'Taiwan',
+				'gpx-file' => 'loop.gpx',
+				'preset'   => 'trip',
+				'tiles'    => 'opentopomap',
+			)
+		);
+
+		self::assertStringContainsString( '"color":"#ff0000"', $plain );
+		self::assertStringContainsString( '"markers":"dots"', $plain );
+		self::assertStringNotContainsString( '"opentopomap"', $plain, 'Disabled providers are not offered.' );
+		self::assertStringContainsString( '"markers":"pins"', $preset );
+		self::assertStringContainsString( 'tiles=&quot;opentopomap&quot; is not valid', $preset );
 	}
 
 	/**

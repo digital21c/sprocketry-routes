@@ -11,13 +11,19 @@ namespace Sprocketry\Routes;
 
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Admin\SettingsEditor;
+use Sprocketry\Routes\Admin\SettingsForms;
+use Sprocketry\Routes\Admin\SettingsHandler;
+use Sprocketry\Routes\Admin\SettingsPage;
+use Sprocketry\Routes\Admin\UsageScanner;
 use Sprocketry\Routes\Gpx\GpxWriter;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Rest\UploadController;
 use Sprocketry\Routes\Rendering\ViewerRenderer;
 use Sprocketry\Routes\Settings\Resolver;
-use Sprocketry\Routes\Settings\Schema;
+use Sprocketry\Routes\Settings\SiteSettings;
+use Sprocketry\Routes\Settings\Store;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Upload\TrackPayloadReader;
 use Sprocketry\Routes\Upload\TrackStore;
@@ -39,7 +45,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.3.1';
+	public const VERSION = '0.4.0';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -73,17 +79,21 @@ final class Plugin {
 
 	/**
 	 * Creates the plugin's services and registers the assets, the shortcode,
-	 * the upload endpoint and, in the admin, the GPX Files page and the clash notice.
+	 * the upload endpoint and, in the admin, the GPX Files page, the settings
+	 * page and its form handler, and the notices.
 	 *
 	 * Runs on init, once WordPress's APIs are ready.
 	 */
 	public function boot(): void {
 		$assets = new Assets( $this->main_file );
 		$assets->register();
+		$store = new Store();
+		$site  = static fn (): SiteSettings => $store->load();
 
 		( new GpxViewShortcode(
 			static fn (): Library => Library::for_site(),
-			new Resolver( Schema::settings() ),
+			$site,
+			new Resolver(),
 			new ViewerRenderer(),
 			$assets,
 			static fn (): bool => self::current_user_is_editor(),
@@ -96,13 +106,27 @@ final class Plugin {
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
 
 		if ( is_admin() ) {
-			$page = new GpxFilesPage(
+			$page     = new GpxFilesPage(
 				static fn (): Library => Library::for_site(),
 				static fn (): HtaccessProtection => HtaccessProtection::for_site(),
+				$site,
 				$assets
+			);
+			$settings = new SettingsPage( $store, new SettingsForms(), $assets );
+			$handler  = new SettingsHandler(
+				$store,
+				new SettingsEditor( UsageScanner::for_site() ),
+				static function ( string $url ): void {
+					wp_safe_redirect( $url );
+					exit;
+				}
 			);
 			add_action( 'admin_menu', array( $page, 'add_menu' ) );
 			add_action( 'admin_enqueue_scripts', array( $page, 'enqueue' ) );
+			add_action( 'admin_menu', array( $settings, 'add_menu' ) );
+			add_action( 'admin_enqueue_scripts', array( $settings, 'enqueue' ) );
+			add_action( 'admin_notices', array( $settings, 'render_problems_notice' ) );
+			add_action( 'admin_post_' . SettingsHandler::ACTION, array( $handler, 'handle' ) );
 			add_action( 'admin_notices', array( new ClashNotice(), 'render' ) );
 		}
 	}

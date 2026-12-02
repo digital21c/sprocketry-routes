@@ -28,6 +28,8 @@ export function validConfig() {
 			chart: true,
 			stats: true,
 			download: true,
+			markers: 'dots',
+			scroll: 'modifier',
 		},
 		tiles: {
 			osm: {
@@ -62,6 +64,39 @@ describe( 'readConfig', () => {
 		expect( readConfig( JSON.stringify( validConfig() ) ) ).toEqual(
 			validConfig()
 		);
+	} );
+
+	it( 'reads pins and direct scrolling (settings release criteria 6 and 7)', () => {
+		const config = readConfig(
+			changed( ( c ) => {
+				c.settings.markers = 'pins';
+				c.settings.scroll = 'direct';
+			} )
+		);
+
+		expect( config.settings.markers ).toBe( 'pins' );
+		expect( config.settings.scroll ).toBe( 'direct' );
+	} );
+
+	it( 'reads an added provider with its key filled in (criterion 9)', () => {
+		const config = readConfig(
+			changed( ( c ) => {
+				c.tiles.thunderforest = {
+					label: 'OpenCycleMap',
+					url: 'https://tile.thunderforest.com/cycle/{z}/{x}/{y}.png?apikey=abc123',
+					attribution:
+						'Maps &copy; <a href="https://www.thunderforest.com">Thunderforest</a>',
+					maxZoom: 22,
+				};
+				c.settings.tiles = 'thunderforest';
+			} )
+		);
+
+		expect( config.settings.tiles ).toBe( 'thunderforest' );
+		expect( Object.keys( config.tiles ) ).toEqual( [
+			'osm',
+			'thunderforest',
+		] );
 	} );
 
 	it( 'accepts protocol-relative file URLs', () => {
@@ -111,6 +146,16 @@ describe( 'readConfig', () => {
 			'an unknown tile provider',
 			changed( ( c ) => ( c.settings.tiles = 'google' ) ),
 			'tiles',
+		],
+		[
+			'an unknown marker style',
+			changed( ( c ) => ( c.settings.markers = 'flags' ) ),
+			'markers',
+		],
+		[
+			'an unknown scroll mode',
+			changed( ( c ) => ( c.settings.scroll = 'always' ) ),
+			'scroll',
 		],
 		[
 			'a text flag',

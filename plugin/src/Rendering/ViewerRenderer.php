@@ -11,7 +11,6 @@ namespace Sprocketry\Routes\Rendering;
 
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Settings\Resolved;
-use Sprocketry\Routes\Tiles\Providers;
 
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
@@ -35,15 +34,16 @@ final class ViewerRenderer {
 	/**
 	 * Renders a working viewer.
 	 *
-	 * @param GpxFile      $file      The file to show.
-	 * @param Resolved     $settings  Effective settings.
-	 * @param string       $id        Unique HTML id for this viewer.
-	 * @param bool         $is_editor Whether the current user may see editor notices.
-	 * @param list<string> $notices   Editor notices (already translated).
-	 * @param string       $locale    BCP 47 language tag for number formatting, e.g. "en-AU".
+	 * @param GpxFile                                                                             $file      The file to show.
+	 * @param Resolved                                                                            $settings  Effective settings.
+	 * @param array<string, array{label: string, url: string, attribution: string, maxZoom: int}> $tiles Enabled tile providers by key, in switcher order.
+	 * @param string                                                                              $id        Unique HTML id for this viewer.
+	 * @param bool                                                                                $is_editor Whether the current user may see editor notices.
+	 * @param list<string>                                                                        $notices   Editor notices (already translated).
+	 * @param string                                                                              $locale    BCP 47 language tag for number formatting, e.g. "en-AU".
 	 * @return string HTML.
 	 */
-	public function render( GpxFile $file, Resolved $settings, string $id, bool $is_editor, array $notices, string $locale ): string {
+	public function render( GpxFile $file, Resolved $settings, array $tiles, string $id, bool $is_editor, array $notices, string $locale ): string {
 		$config = array(
 			'file'     => array(
 				'url'   => $file->url,
@@ -60,8 +60,10 @@ final class ViewerRenderer {
 				'chart'            => $settings->switch( 'chart' ),
 				'stats'            => $settings->switch( 'stats' ),
 				'download'         => $settings->switch( 'download' ),
+				'markers'          => $settings->string( 'markers' ),
+				'scroll'           => $settings->string( 'scroll' ),
 			),
-			'tiles'    => Providers::all(),
+			'tiles'    => $tiles,
 			'locale'   => $locale,
 			'isEditor' => $is_editor,
 			'strings'  => Strings::for_browser(),

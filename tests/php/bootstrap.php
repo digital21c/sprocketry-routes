@@ -17,4 +17,5 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 require_once __DIR__ . '/Stubs/WP_Term.php';
+require_once __DIR__ . '/Stubs/WP_Post.php';
 require_once __DIR__ . '/Stubs/WP_REST.php';

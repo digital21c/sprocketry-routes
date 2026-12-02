@@ -22,6 +22,12 @@ use Sprocketry\Routes\Plugin;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Admin\SettingsEditor;
+use Sprocketry\Routes\Admin\SettingsForms;
+use Sprocketry\Routes\Admin\SettingsHandler;
+use Sprocketry\Routes\Admin\SettingsPage;
+use Sprocketry\Routes\Admin\UsageScanner;
+use Sprocketry\Routes\Settings\Store;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Rest\UploadController;
 
@@ -38,6 +44,12 @@ use Sprocketry\Routes\Rest\UploadController;
 #[UsesClass( UploadController::class )]
 #[UsesClass( GpxFilesPage::class )]
 #[UsesClass( ClashNotice::class )]
+#[UsesClass( SettingsEditor::class )]
+#[UsesClass( SettingsForms::class )]
+#[UsesClass( SettingsHandler::class )]
+#[UsesClass( SettingsPage::class )]
+#[UsesClass( UsageScanner::class )]
+#[UsesClass( Store::class )]
 #[UsesClass( HtaccessProtection::class )]
 final class PluginTest extends TestCase {
 
@@ -67,7 +79,7 @@ final class PluginTest extends TestCase {
 		Functions\when( 'is_admin' )->justReturn( false );
 		Functions\expect( 'wp_register_style' )->times( 3 );
 		Functions\expect( 'wp_register_script' )->once();
-		Functions\expect( 'wp_register_script_module' )->twice();
+		Functions\expect( 'wp_register_script_module' )->times( 3 );
 		Functions\expect( 'add_shortcode' )
 			->once()
 			->with( 'gpx-view', \Mockery::on( static fn ( mixed $callback ): bool => is_array( $callback ) && ( $callback[0] ?? null ) instanceof GpxViewShortcode ) );
@@ -80,7 +92,7 @@ final class PluginTest extends TestCase {
 	}
 
 	/**
-	 * In the admin, booting also adds the GPX Files page and the clash notice.
+	 * In the admin, booting also adds the GPX Files page, the settings page and its handler, and the notices.
 	 */
 	#[Test]
 	public function booting_in_the_admin_adds_the_page_and_notice(): void {
@@ -96,6 +108,8 @@ final class PluginTest extends TestCase {
 		self::assertTrue( has_action( 'admin_menu' ) );
 		self::assertTrue( has_action( 'admin_enqueue_scripts' ) );
 		self::assertTrue( has_action( 'admin_notices' ) );
+		self::assertTrue( has_action( 'admin_post_sprocketry_routes_settings' ), 'The settings forms are handled.' );
+		self::assertFalse( has_action( 'admin_post_nopriv_sprocketry_routes_settings' ), 'Logged-out visitors have no handler.' );
 	}
 
 	/**

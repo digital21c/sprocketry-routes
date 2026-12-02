@@ -23,11 +23,12 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  */
 final class Assets {
 
-	public const LEAFLET_HANDLE = 'sprocketry-routes-leaflet';
-	public const STYLE_HANDLE   = 'sprocketry-routes';
-	public const MODULE_ID      = 'sprocketry-routes-viewer';
-	public const ADMIN_STYLE    = 'sprocketry-routes-admin';
-	public const ADMIN_MODULE   = 'sprocketry-routes-admin';
+	public const LEAFLET_HANDLE  = 'sprocketry-routes-leaflet';
+	public const STYLE_HANDLE    = 'sprocketry-routes';
+	public const MODULE_ID       = 'sprocketry-routes-viewer';
+	public const ADMIN_STYLE     = 'sprocketry-routes-admin';
+	public const ADMIN_MODULE    = 'sprocketry-routes-admin';
+	public const SETTINGS_MODULE = 'sprocketry-routes-settings';
 
 	/**
 	 * Version of the vendored Leaflet files (see vendor.json).
@@ -86,6 +87,12 @@ final class Assets {
 			array(),
 			Plugin::VERSION
 		);
+		wp_register_script_module(
+			self::SETTINGS_MODULE,
+			$url . 'assets/js/admin/settings-index.js',
+			array(),
+			Plugin::VERSION
+		);
 	}
 
 	/**
@@ -104,5 +111,13 @@ final class Assets {
 		wp_enqueue_style( self::ADMIN_STYLE );
 		wp_enqueue_script( self::LEAFLET_HANDLE );
 		wp_enqueue_script_module( self::ADMIN_MODULE );
+	}
+
+	/**
+	 * Enqueues what the settings page needs: the admin styles and the colour picker helper.
+	 */
+	public function enqueue_settings(): void {
+		wp_enqueue_style( self::ADMIN_STYLE );
+		wp_enqueue_script_module( self::SETTINGS_MODULE );
 	}
 }

@@ -46,6 +46,8 @@ final class SchemaTest extends TestCase {
 				'chart'              => true,
 				'stats'              => true,
 				'download'           => true,
+				'markers'            => 'dots',
+				'scroll'             => 'modifier',
 			),
 			$defaults
 		);

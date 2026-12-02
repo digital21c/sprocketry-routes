@@ -52,6 +52,8 @@ export function config( overrides = {}, settings = {} ) {
 			chart: true,
 			stats: true,
 			download: true,
+			markers: 'dots',
+			scroll: 'modifier',
 			...settings,
 		},
 		tiles: {

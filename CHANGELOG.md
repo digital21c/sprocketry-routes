@@ -4,6 +4,28 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+### Added
+
+- **Settings → Sprocketry Routes**, for administrators (`docs/features/settings-release.md`).
+  - Site-wide map display defaults for every option, with Restore built-in defaults.
+  - Point reduction defaults used by the upload page.
+  - Map providers: disable built-in ones, choose the default, and add your own with an optional API key (shown masked, kept when left blank).
+  - Presets: named sets of options, used with `preset="name"`.
+  - One-off import of GPX Viewer's settings, with a preview first.
+  - Each section saves separately; invalid fields are rejected one by one; a reminder to clear any page cache after saving.
+  - Disabling or deleting a provider or preset that posts use lists those posts and asks for confirmation first.
+- New shortcode attributes: `preset`, `markers` (`dots`, `pins`) and `scroll` (`modifier`, `direct`).
+- Pin markers, and a scrolling mode where the wheel zooms and one finger moves the map.
+- An administrator notice when saved settings are damaged; maps keep working with the built-in defaults.
+
+### Changed
+
+- `tiles="…"` accepts any enabled provider, including added ones. Each map's layer switcher lists the enabled providers.
+- Editor notices on posts now also cover unknown presets and disabled or deleted providers.
+- The settings option has a schema version (1). Sites upgrading from 0.3.x need no action.
+
 ## [0.3.1] - 2026-12-02
 
 ### Changed

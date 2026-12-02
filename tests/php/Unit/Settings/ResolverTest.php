@@ -17,7 +17,12 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Settings\Problem;
 use Sprocketry\Routes\Settings\Resolved;
 use Sprocketry\Routes\Settings\Resolver;
+use Sprocketry\Routes\Settings\Preset;
 use Sprocketry\Routes\Settings\Schema;
+use Sprocketry\Routes\Settings\SiteSettings;
+use Sprocketry\Routes\Settings\Store;
+use Sprocketry\Routes\Settings\FieldRules;
+use Sprocketry\Routes\Tiles\Provider;
 use Sprocketry\Routes\Settings\Setting;
 use Sprocketry\Routes\Tests\Unit\TestCase;
 
@@ -30,15 +35,22 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
 #[CoversClass( Setting::class )]
 #[CoversClass( Schema::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( Provider::class )]
+#[UsesClass( Preset::class )]
+#[UsesClass( SiteSettings::class )]
+#[UsesClass( Store::class )]
+#[UsesClass( FieldRules::class )]
 final class ResolverTest extends TestCase {
 
 	/**
-	 * Resolver using the real schema.
+	 * Resolves settings from a stored option value, read as the plugin reads it.
 	 *
-	 * @return Resolver
+	 * @param mixed                 $stored     Option value.
+	 * @param array<string, string> $attributes Shortcode attributes.
+	 * @return Resolved
 	 */
-	private static function resolver(): Resolver {
-		return new Resolver( Schema::settings() );
+	private static function resolve( mixed $stored, array $attributes ): Resolved {
+		return ( new Resolver() )->resolve( Store::from_stored( $stored ), $attributes );
 	}
 
 	/**
@@ -59,7 +71,7 @@ final class ResolverTest extends TestCase {
 	#[Test]
 	#[DataProvider( 'nothing_stored' )]
 	public function it_uses_built_in_defaults_when_nothing_is_set( mixed $stored ): void {
-		$resolved = self::resolver()->resolve( $stored, array() );
+		$resolved = self::resolve( $stored, array() );
 
 		self::assertSame( '#00ff00', $resolved->string( 'color' ) );
 		self::assertSame( 5, $resolved->integer( 'width' ) );
@@ -86,7 +98,7 @@ final class ResolverTest extends TestCase {
 	 */
 	#[Test]
 	public function site_wide_values_override_defaults(): void {
-		$resolved = self::resolver()->resolve(
+		$resolved = self::resolve(
 			array(
 				'color' => '#ff0000',
 				'chart' => false,
@@ -104,20 +116,19 @@ final class ResolverTest extends TestCase {
 	 */
 	#[Test]
 	public function shortcode_attributes_override_site_wide_values(): void {
-		$resolver = self::resolver();
-		$stored   = array(
+		$stored = array(
 			'color' => '#ff0000',
 			'width' => 3,
 		);
 
-		$overridden = $resolver->resolve(
+		$overridden = self::resolve(
 			$stored,
 			array(
 				'color' => '#0000FF',
 				'width' => '8',
 			)
 		);
-		$plain      = $resolver->resolve( $stored, array() );
+		$plain      = self::resolve( $stored, array() );
 
 		self::assertSame( '#0000ff', $overridden->string( 'color' ) );
 		self::assertSame( 8, $overridden->integer( 'width' ) );
@@ -130,7 +141,7 @@ final class ResolverTest extends TestCase {
 	 */
 	#[Test]
 	public function an_invalid_attribute_falls_back_and_is_reported(): void {
-		$resolved = self::resolver()->resolve( array( 'width' => 3 ), array( 'width' => '99' ) );
+		$resolved = self::resolve( array( 'width' => 3 ), array( 'width' => '99' ) );
 
 		self::assertSame( 3, $resolved->integer( 'width' ) );
 		self::assertSame(
@@ -140,37 +151,11 @@ final class ResolverTest extends TestCase {
 	}
 
 	/**
-	 * An invalid stored value falls back to the built-in default and is reported.
-	 */
-	#[Test]
-	public function an_invalid_stored_value_falls_back_and_is_reported(): void {
-		$resolved = self::resolver()->resolve( array( 'tiles' => 'google' ), array() );
-
-		self::assertSame( 'osm', $resolved->string( 'tiles' ) );
-		self::assertSame(
-			array( 'The saved site-wide value for "tiles" is invalid, so the built-in default is being used.' ),
-			self::messages( $resolved )
-		);
-	}
-
-	/**
-	 * Damaged stored settings (not an array) are ignored and reported.
-	 */
-	#[Test]
-	public function damaged_stored_settings_are_ignored_and_reported(): void {
-		$resolved = self::resolver()->resolve( 'corrupted', array() );
-
-		self::assertSame( '#00ff00', $resolved->string( 'color' ) );
-		self::assertCount( 1, $resolved->problems );
-		self::assertStringContainsString( 'damaged', self::at( self::messages( $resolved ), 0 ) );
-	}
-
-	/**
 	 * Unknown attributes (e.g. misspellings) are reported; file attributes are not.
 	 */
 	#[Test]
 	public function unknown_attributes_are_reported(): void {
-		$resolved = self::resolver()->resolve(
+		$resolved = self::resolve(
 			array(),
 			array(
 				'category' => 'Taiwan',
@@ -187,11 +172,91 @@ final class ResolverTest extends TestCase {
 	}
 
 	/**
+	 * A preset sits between the site-wide settings and the shortcode
+	 * (settings release criterion 14).
+	 */
+	#[Test]
+	public function a_preset_overrides_site_wide_values_and_attributes_override_the_preset(): void {
+		$site     = SiteSettings::defaults()
+			->with_display(
+				array(
+					'color' => '#ff0000',
+					'width' => 3,
+				)
+			)
+			->with_presets(
+				array(
+					'trip' => new Preset(
+						'trip',
+						'Touring',
+						array(
+							'color'   => '#0000ff',
+							'markers' => 'pins',
+						)
+					),
+				)
+			);
+		$resolver = new Resolver();
+
+		$with_preset = $resolver->resolve( $site, array( 'preset' => ' Trip ' ) );
+		$overridden  = $resolver->resolve(
+			$site,
+			array(
+				'preset' => 'trip',
+				'color'  => '#00ff00',
+			)
+		);
+
+		self::assertSame( '#0000ff', $with_preset->string( 'color' ) );
+		self::assertSame( 'pins', $with_preset->string( 'markers' ) );
+		self::assertSame( 3, $with_preset->integer( 'width' ), 'Unset preset options use the site-wide setting.' );
+		self::assertSame( array(), $with_preset->problems );
+		self::assertSame( '#00ff00', $overridden->string( 'color' ) );
+		self::assertSame( 'pins', $overridden->string( 'markers' ) );
+	}
+
+	/**
+	 * An unknown preset falls back to the site-wide settings with an editor
+	 * notice (settings release criteria 16 and 17).
+	 */
+	#[Test]
+	public function an_unknown_preset_falls_back_and_is_reported(): void {
+		$site     = SiteSettings::defaults()->with_display( array( 'width' => 3 ) );
+		$resolved = ( new Resolver() )->resolve( $site, array( 'preset' => 'missing' ) );
+
+		self::assertSame( 3, $resolved->integer( 'width' ) );
+		self::assertSame(
+			array( 'The preset "missing" does not exist, so the site-wide settings are being used. Check its spelling, or add it under Settings → Sprocketry Routes.' ),
+			self::messages( $resolved )
+		);
+	}
+
+	/**
+	 * The tiles attribute accepts an added provider, and a disabled provider falls back
+	 * to the default with an editor notice (settings release criteria 9 and 13).
+	 */
+	#[Test]
+	public function tiles_follows_the_enabled_providers(): void {
+		$added = new Provider( 'thunderforest', 'OpenCycleMap', 'https://tile.thunderforest.com/cycle/{z}/{x}/{y}.png?apikey={apikey}', 'Thunderforest', 22, 'abc', true, false );
+		$site  = SiteSettings::defaults()->with_providers( array_merge( Providers::builtins( array( 'cyclosm' => false ) ), array( $added ) ) );
+
+		$added_map    = ( new Resolver() )->resolve( $site, array( 'tiles' => 'thunderforest' ) );
+		$disabled_map = ( new Resolver() )->resolve( $site, array( 'tiles' => 'cyclosm' ) );
+
+		self::assertSame( 'thunderforest', $added_map->string( 'tiles' ) );
+		self::assertSame( 'osm', $disabled_map->string( 'tiles' ) );
+		self::assertSame(
+			array( 'The shortcode attribute tiles="cyclosm" is not valid (expected one of: osm, opentopomap, thunderforest), so the site-wide value is being used.' ),
+			self::messages( $disabled_map )
+		);
+	}
+
+	/**
 	 * Long hostile values are shortened in messages.
 	 */
 	#[Test]
 	public function long_values_are_shortened_in_messages(): void {
-		$resolved = self::resolver()->resolve( array(), array( 'color' => str_repeat( 'x', 500 ) ) );
+		$resolved = self::resolve( array(), array( 'color' => str_repeat( 'x', 500 ) ) );
 
 		$message = self::at( self::messages( $resolved ), 0 );
 
@@ -208,7 +273,7 @@ final class ResolverTest extends TestCase {
 	#[Test]
 	#[DataProvider( 'mismatched_accessors' )]
 	public function typed_accessors_reject_mismatches( string $accessor, string $key ): void {
-		$resolved = self::resolver()->resolve( array(), array() );
+		$resolved = self::resolve( array(), array() );
 
 		$this->expectException( \LogicException::class );
 

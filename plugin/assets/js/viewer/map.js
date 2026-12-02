@@ -73,12 +73,15 @@ function buttonControl( position, name, icon, onClick ) {
 export function createLeafletMap( host, root, { track, config } ) {
 	const { settings, strings } = config;
 	const touch = L.Browser.mobile;
+	// "modifier" (the default): page scrolling must not zoom or pan the map,
+	// so the wheel zooms only with Ctrl/⌘ and on phones one finger scrolls the
+	// page. "direct": the wheel zooms and one finger moves the map, as GPX
+	// Viewer did (settings release, decision Q4).
+	const direct = settings.scroll === 'direct';
 
-	// Page scrolling must not zoom or pan the map (decision Q2): the wheel
-	// zooms only with Ctrl/⌘, and on phones one finger scrolls the page.
 	const map = L.map( host, {
-		scrollWheelZoom: false,
-		dragging: ! touch,
+		scrollWheelZoom: direct,
+		dragging: direct || ! touch,
 		zoomSnap: 0.5,
 	} );
 
@@ -147,10 +150,18 @@ export function createLeafletMap( host, root, { track, config } ) {
 	 */
 	const addMarker = ( at, kind, name ) =>
 		L.marker( at, {
-			icon: L.divIcon( {
-				className: `spr-routes-marker spr-routes-marker--${ kind }`,
-				iconSize: [ 18, 18 ],
-			} ),
+			icon:
+				settings.markers === 'pins'
+					? L.divIcon( {
+							className: `spr-routes-pin spr-routes-pin--${ kind }`,
+							iconSize: [ 24, 32 ],
+							iconAnchor: [ 12, 32 ],
+							popupAnchor: [ 0, -30 ],
+						} )
+					: L.divIcon( {
+							className: `spr-routes-marker spr-routes-marker--${ kind }`,
+							iconSize: [ 18, 18 ],
+						} ),
 			title: name,
 			alt: name,
 			keyboard: kind === 'waypoint',
@@ -257,6 +268,10 @@ export function createLeafletMap( host, root, { track, config } ) {
 	host.addEventListener(
 		'wheel',
 		( event ) => {
+			if ( direct ) {
+				return;
+			}
+
 			if ( ! event.ctrlKey && ! event.metaKey ) {
 				showHint(
 					isMac
@@ -279,7 +294,7 @@ export function createLeafletMap( host, root, { track, config } ) {
 		{ passive: false }
 	);
 
-	if ( touch ) {
+	if ( touch && ! direct ) {
 		host.addEventListener(
 			'touchmove',
 			( event ) => {

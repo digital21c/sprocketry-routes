@@ -68,6 +68,7 @@ export const ADMIN_STRINGS = {
 export function adminConfig( overrides = {} ) {
 	return /** @type {import('../../../plugin/assets/js/admin/upload-page.js').AdminConfig} */ ( {
 		restUrl: 'https://example.test/wp-json/sprocketry-routes/v1/tracks',
+		tolerances: { lateral: 8, elevation: 4 },
 		nonce: 'nonce123',
 		categories: [
 			{

@@ -14,11 +14,12 @@ namespace Sprocketry\Routes\Tiles;
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 
 /**
- * The free, keyless tile providers approved as defaults (CLAUDE.md, "Map tiles").
+ * The free, keyless tile providers built into the plugin (CLAUDE.md, "Map tiles").
  *
- * The settings page (a later feature) will make this list editable. Until
- * then it is fixed here. Attribution is HTML because Leaflet displays it as
- * HTML; it is a constant written by us, never user input.
+ * The settings page can disable them but not change or delete them, so a
+ * good default always exists (settings release, decision Q5). Attribution is
+ * HTML because Leaflet displays it as HTML; these are constants written by
+ * us, never user input.
  */
 final class Providers {
 
@@ -64,5 +65,30 @@ final class Providers {
 	 */
 	public static function keys(): array {
 		return array_keys( self::all() );
+	}
+
+	/**
+	 * The built-in providers as Provider objects.
+	 *
+	 * @param array<string, bool> $enabled Enabled state by key; missing keys are enabled.
+	 * @return list<Provider>
+	 */
+	public static function builtins( array $enabled = array() ): array {
+		$providers = array();
+
+		foreach ( self::all() as $key => $definition ) {
+			$providers[] = new Provider(
+				$key,
+				$definition['label'],
+				$definition['url'],
+				$definition['attribution'],
+				$definition['maxZoom'],
+				'',
+				$enabled[ $key ] ?? true,
+				true
+			);
+		}
+
+		return $providers;
 	}
 }

@@ -23,6 +23,7 @@ export default defineConfig( {
 				'plugin/assets/js/viewer/index.js',
 				'plugin/assets/js/admin/preview-map.js',
 				'plugin/assets/js/admin/index.js',
+				'plugin/assets/js/admin/settings-index.js',
 			],
 			reporter: [ 'text', 'html', 'lcov' ],
 			reportsDirectory: 'coverage/js',

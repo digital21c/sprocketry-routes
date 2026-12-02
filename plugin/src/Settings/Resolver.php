@@ -14,73 +14,38 @@ namespace Sprocketry\Routes\Settings;
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 
 /**
- * Applies the three settings layers: built-in default, then the stored
- * site-wide value, then the shortcode attribute (CLAUDE.md, "Settings").
+ * Applies the settings layers: built-in default, then the site-wide value,
+ * then the preset the shortcode names, then the shortcode's own attribute
+ * (CLAUDE.md, "Settings"; settings release design note, section 1).
  *
  * Settings are resolved on every render and never written back, so a change
- * to the site-wide settings reaches every post at once. An invalid value in
- * any layer is ignored in favour of the layer below and reported as a Problem.
+ * on the settings page reaches every post at once. An invalid shortcode value
+ * is ignored in favour of the layer below and reported as a Problem for
+ * editors. Site-wide values and presets are validated when they are read
+ * (see Store), so they are already valid here.
  */
 final class Resolver {
 
 	/**
-	 * Name of the WordPress option holding the site-wide settings.
+	 * Shortcode attributes that are not display options.
 	 */
-	public const OPTION = 'sprocketry_routes_settings';
+	private const OTHER_ATTRIBUTES = array( 'category', 'gpx-file', 'preset' );
 
 	/**
-	 * Shortcode attributes that identify the file rather than set a display option.
-	 */
-	private const FILE_ATTRIBUTES = array( 'category', 'gpx-file' );
-
-	/**
-	 * Creates a resolver.
+	 * Resolves settings from the site-wide settings and a shortcode's attributes.
 	 *
-	 * @param array<string, Setting> $schema Settings definitions, keyed by key.
-	 */
-	public function __construct(
-		private readonly array $schema
-	) {}
-
-	/**
-	 * Resolves settings from the stored option and a shortcode's attributes.
-	 *
-	 * @param mixed                 $stored     Value of the site-wide option (anything, since stored data is re-validated on read).
+	 * @param SiteSettings          $site       Site-wide settings, providers and presets.
 	 * @param array<string, string> $attributes Shortcode attributes, keys already lowercased by WordPress.
 	 * @return Resolved
 	 */
-	public function resolve( mixed $stored, array $attributes ): Resolved {
+	public function resolve( SiteSettings $site, array $attributes ): Resolved {
 		$problems = array();
+		$preset   = $this->preset( $site, $attributes, $problems );
+		$values   = array();
 
-		if ( ! is_array( $stored ) ) {
-			if ( false !== $stored && null !== $stored && '' !== $stored ) {
-				$problems[] = new Problem(
-					__( 'The saved Sprocketry Routes settings are damaged, so the built-in defaults are being used.', 'sprocketry-routes' )
-				);
-			}
-			$stored = array();
-		}
-
-		$values = array();
-
-		foreach ( $this->schema as $key => $setting ) {
-			$value = $setting->default_value;
-
-			if ( array_key_exists( $key, $stored ) ) {
-				$from_site = $setting->normalise( $stored[ $key ] );
-
-				if ( null === $from_site ) {
-					$problems[] = new Problem(
-						sprintf(
-							/* translators: %s: setting name. */
-							__( 'The saved site-wide value for "%s" is invalid, so the built-in default is being used.', 'sprocketry-routes' ),
-							$key
-						)
-					);
-				} else {
-					$value = $from_site;
-				}
-			}
+		foreach ( $site->schema() as $key => $setting ) {
+			$value = $site->display[ $key ] ?? $setting->default_value;
+			$value = $preset?->values[ $key ] ?? $value;
 
 			if ( array_key_exists( $key, $attributes ) ) {
 				$from_shortcode = $setting->normalise( $attributes[ $key ] );
@@ -104,7 +69,7 @@ final class Resolver {
 		}
 
 		foreach ( array_keys( $attributes ) as $name ) {
-			if ( ! isset( $this->schema[ $name ] ) && ! in_array( $name, self::FILE_ATTRIBUTES, true ) ) {
+			if ( ! array_key_exists( $name, $values ) && ! in_array( $name, self::OTHER_ATTRIBUTES, true ) ) {
 				$problems[] = new Problem(
 					sprintf(
 						/* translators: %s: attribute name. */
@@ -116,6 +81,35 @@ final class Resolver {
 		}
 
 		return new Resolved( $values, $problems );
+	}
+
+	/**
+	 * Finds the preset a shortcode names, reporting an unknown one.
+	 *
+	 * @param SiteSettings          $site       Site-wide settings.
+	 * @param array<string, string> $attributes Shortcode attributes.
+	 * @param list<Problem>         $problems   Problems found, appended to.
+	 * @return Preset|null The preset, or null if none is named or it does not exist.
+	 */
+	private function preset( SiteSettings $site, array $attributes, array &$problems ): ?Preset {
+		if ( ! array_key_exists( 'preset', $attributes ) ) {
+			return null;
+		}
+
+		$name   = strtolower( trim( $attributes['preset'] ) );
+		$preset = $site->presets[ $name ] ?? null;
+
+		if ( null === $preset ) {
+			$problems[] = new Problem(
+				sprintf(
+					/* translators: %s: preset name given in the shortcode. */
+					__( 'The preset "%s" does not exist, so the site-wide settings are being used. Check its spelling, or add it under Settings → Sprocketry Routes.', 'sprocketry-routes' ),
+					self::shorten( $attributes['preset'] )
+				)
+			);
+		}
+
+		return $preset;
 	}
 
 	/**

@@ -87,3 +87,54 @@
 	stroke: #a7aaad;
 	stroke-width: 1;
 }
+
+/* Settings page. */
+.spr-routes-settings__error {
+	margin: 0.4em 0 0;
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.spr-routes-settings [aria-invalid="true"] {
+	border-color: #b32d2e;
+	box-shadow: 0 0 0 1px #b32d2e;
+}
+
+.spr-routes-settings__item {
+	margin: 1em 0;
+	padding: 0.5em 1em;
+	border: 1px solid var(--spr-routes-border);
+	background: #fff;
+}
+
+.spr-routes-settings__item > summary {
+	padding: 0.25em 0;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.spr-routes-settings__item form + form {
+	margin-top: 1em;
+}
+
+.spr-routes-settings__swatch {
+	width: 3em;
+	height: 2em;
+	padding: 0;
+	vertical-align: middle;
+}
+
+.spr-routes-settings__providers {
+	max-width: 50em;
+	margin-bottom: 1em;
+}
+
+.spr-routes-settings__import {
+	max-width: 50em;
+	margin-bottom: 1em;
+}
+
+.spr-routes-settings__confirm ul {
+	list-style: disc;
+	padding-left: 1.5em;
+}

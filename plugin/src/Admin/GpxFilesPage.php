@@ -15,7 +15,7 @@ use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Rendering\Strings;
 use Sprocketry\Routes\Rest\UploadController;
-use Sprocketry\Routes\Tiles\Providers;
+use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Upload\NameRules;
 use Sprocketry\Routes\Upload\TrackPayloadReader;
 
@@ -54,11 +54,13 @@ final class GpxFilesPage {
 	 *
 	 * @param \Closure(): Library            $library    Creates the GPX library.
 	 * @param \Closure(): HtaccessProtection $protection Creates the folder protection.
+	 * @param \Closure(): SiteSettings       $site       Loads the site-wide settings.
 	 * @param Assets                         $assets     Script and style registry.
 	 */
 	public function __construct(
 		private readonly \Closure $library,
 		private readonly \Closure $protection,
+		private readonly \Closure $site,
 		private readonly Assets $assets
 	) {}
 
@@ -154,6 +156,13 @@ final class GpxFilesPage {
 			);
 		}
 
+		$site  = ( $this->site )();
+		$tiles = array();
+
+		foreach ( $site->enabled_providers() as $provider ) {
+			$tiles[ $provider->key ] = $provider->for_browser();
+		}
+
 		return array(
 			'restUrl'    => rest_url( UploadController::NAMESPACE . UploadController::ROUTE ),
 			'nonce'      => wp_create_nonce( 'wp_rest' ),
@@ -162,8 +171,12 @@ final class GpxFilesPage {
 				'maxBytes'  => Library::MAX_BYTES,
 				'maxPoints' => TrackPayloadReader::MAX_POINTS,
 			),
-			'tiles'      => Providers::all(),
-			'tile'       => Providers::DEFAULT,
+			'tiles'      => $tiles,
+			'tile'       => $site->value( 'tiles' ),
+			'tolerances' => array(
+				'lateral'   => $site->lateral,
+				'elevation' => $site->elevation,
+			),
 			'probe'      => array(
 				'fileUrl'   => $first_file?->url,
 				'folderUrl' => $library->folder_url(),

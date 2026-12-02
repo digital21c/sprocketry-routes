@@ -14,13 +14,14 @@ Status (2026-12-02):
 - **0.1.0:** tooling and skeleton. Done.
 - **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
-- **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`, approved on 2026-12-02). Built; awaiting the product manager's acceptance after the demo.
+- **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
+- **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);
-    2. the site-wide settings page (all display defaults, an editable tile-provider list with API keys, default map position and tolerances, a one-off import of GPX Viewer's settings, a cache reminder, plus the marker-style and scroll/zoom settings);
+    2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
     3. the shortcode check page;
-    4. named style presets;
+    4. ~~named style presets~~ (built in 0.4.0);
     5. timestamp removal on upload;
     6. gradient colouring on the chart, optionally on the track;
     7. rename, move and delete files on the GPX Files page;
@@ -90,7 +91,7 @@ Bug fixes start with a failing test that reproduces the bug.
 - Any number of independent map instances per page.
 - Backward compatibility with existing posts (see below).
 - Admin upload page with **point reduction only**.
-- Settings page holding the **site-wide defaults** for every display option, with each shortcode able to override any of them. See "Settings: central defaults, per-shortcode overrides". It also holds the map provider list, reduction tolerances and default map position.
+- Settings page holding the **site-wide defaults** for every display option, with each shortcode able to override any of them. See "Settings: central defaults, per-shortcode overrides". It also holds the map provider list and the reduction tolerance defaults. ("Default map position" was dropped on 2026-12-02: every map fits its own track.)
 
 ### Out of scope (user decisions; do not add)
 

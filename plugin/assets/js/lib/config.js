@@ -14,7 +14,7 @@
  * @typedef {Object} TileProvider
  * @property {string} label       Name shown in the layer switcher.
  * @property {string} url         Tile URL template.
- * @property {string} attribution Credit (HTML written by the plugin, never user input).
+ * @property {string} attribution Credit: plain text and links, checked by the server when saved.
  * @property {number} maxZoom     Highest zoom level.
  */
 
@@ -22,16 +22,18 @@
  * Display settings for one viewer.
  *
  * @typedef {Object} ViewerSettings
- * @property {string}    color            Track colour, #rgb or #rrggbb.
- * @property {number}    width            Track line width in pixels.
- * @property {number}    mapHeight        Map height in pixels.
- * @property {string}    tiles            Key of the initial tile provider.
- * @property {'km'|'mi'} distanceUnit     Distance unit.
- * @property {'m'|'ft'}  elevationUnit    Elevation unit.
- * @property {number}    minElevationSpan Smallest elevation range shown on the chart.
- * @property {boolean}   chart            Show the chart.
- * @property {boolean}   stats            Show the statistics.
- * @property {boolean}   download         Show the download link.
+ * @property {string}              color            Track colour, #rgb or #rrggbb.
+ * @property {number}              width            Track line width in pixels.
+ * @property {number}              mapHeight        Map height in pixels.
+ * @property {string}              tiles            Key of the initial tile provider.
+ * @property {'km'|'mi'}           distanceUnit     Distance unit.
+ * @property {'m'|'ft'}            elevationUnit    Elevation unit.
+ * @property {number}              minElevationSpan Smallest elevation range shown on the chart.
+ * @property {boolean}             chart            Show the chart.
+ * @property {boolean}             stats            Show the statistics.
+ * @property {boolean}             download         Show the download link.
+ * @property {'dots'|'pins'}       markers          Marker style.
+ * @property {'modifier'|'direct'} scroll           Wheel and touch behaviour over the map.
  */
 
 /**
@@ -239,6 +241,16 @@ export function readConfig( json ) {
 			chart: flag( settings, 'chart' ),
 			stats: flag( settings, 'stats' ),
 			download: flag( settings, 'download' ),
+			markers: oneOf(
+				settings,
+				'markers',
+				/** @type {const} */ ( [ 'dots', 'pins' ] )
+			),
+			scroll: oneOf(
+				settings,
+				'scroll',
+				/** @type {const} */ ( [ 'modifier', 'direct' ] )
+			),
 		},
 		tiles,
 		locale: string( raw, 'locale' ),

@@ -23,7 +23,7 @@ import {
 	trackNameProblem,
 } from '../lib/names.js';
 import { evaluateProtection } from '../lib/protection.js';
-import { DEFAULT_TOLERANCES } from '../lib/reduce.js';
+import { DEFAULT_TOLERANCES, isValidTolerance } from '../lib/reduce.js';
 import {
 	analyse,
 	change,
@@ -56,6 +56,7 @@ import { createChart } from '../viewer/chart.js';
  * @property {{maxBytes: number, maxPoints: number}}     limits     Upload limits.
  * @property {Record<string, TileProvider>}              tiles      Tile providers.
  * @property {string}                                    tile       Key of the provider for the preview.
+ * @property {{lateral: number, elevation: number}}      tolerances Saved reduction defaults.
  * @property {{fileUrl: string|null, folderUrl: string}} probe      URLs for the protection check.
  * @property {string}                                    locale     BCP 47 language tag.
  * @property {Record<string, string>}                    strings    Translated text.
@@ -145,6 +146,12 @@ function textElement( tag, text, className ) {
  */
 export function initUploadPage( root, dependencies ) {
 	const config = readAdminConfig( root );
+	// The saved defaults were checked by the server; a damaged page falls back to the built-in ones.
+	const startTolerances =
+		isValidTolerance( config.tolerances?.lateral ) &&
+		isValidTolerance( config.tolerances?.elevation )
+			? config.tolerances
+			: DEFAULT_TOLERANCES;
 	const { strings, locale } = config;
 	const text = ( /** @type {string} */ key ) => strings[ key ] ?? key;
 	const formatter = createFormatter( {
@@ -490,6 +497,8 @@ export function initUploadPage( root, dependencies ) {
 					distanceUnit: 'km',
 					elevationUnit: 'm',
 					minElevationSpan: 10,
+					markers: 'dots',
+					scroll: 'modifier',
 					chart: true,
 					stats: false,
 					download: false,
@@ -592,8 +601,8 @@ export function initUploadPage( root, dependencies ) {
 		acknowledged = new Set();
 		fileName.value = suggestFileName( file.name );
 		trackName.value = track.name;
-		lateral.value = String( DEFAULT_TOLERANCES.lateral );
-		elevation.value = String( DEFAULT_TOLERANCES.elevation );
+		lateral.value = String( startTolerances.lateral );
+		elevation.value = String( startTolerances.elevation );
 		options.hidden = false;
 		recalculate();
 	} );

@@ -32,26 +32,40 @@ Upload `dist/sprocketry-routes-<version>.zip` through **Plugins → Add New → 
 - `category` is a category name or slug.
 - `gpx-file` is a file in `wp-content/uploads/gpx/<category-slug>/`.
 
-Optional attributes override the defaults for that map only:
+Optional attributes override the site-wide settings for that map only. A shortcode should state only what it changes.
 
-| Attribute | Default | Allowed values |
+| Attribute | Built-in default | Allowed values |
 |---|---|---|
 | `color` | `#00ff00` | `#rgb` or `#rrggbb` |
 | `width` | `5` | 1–20 (px) |
 | `map-height` | `400` | 150–1200 (px) |
-| `tiles` | `osm` | `osm`, `opentopomap`, `cyclosm` |
+| `tiles` | `osm` | any enabled provider's short name: `osm`, `opentopomap`, `cyclosm`, or one you added |
 | `distance-unit` | `km` | `km`, `mi` |
 | `elevation-unit` | `m` | `m`, `ft` |
 | `min-elevation-span` | `10` | 1–1000, in the elevation unit |
 | `chart` / `stats` / `download` | `yes` | `yes`, `no` |
+| `markers` | `dots` | `dots`, `pins` |
+| `scroll` | `modifier` | `modifier` (Ctrl/⌘ + scroll zooms, two fingers move), `direct` (the wheel zooms, one finger moves) |
+| `preset` | none | the name of a preset from the settings page |
 
-An invalid value falls back to the default, and editors see a notice explaining why. Readers never see technical messages.
+Settings are worked out each time a page is shown, in this order (later wins): built-in default, site-wide setting, preset, shortcode attribute. An invalid value falls back to the layer below, and editors see a notice explaining why. Readers never see technical messages.
 
 `[gpx-view category="…"]` without `gpx-file` shows a list of download links for that category's files.
+
+## Settings page
+
+**Settings → Sprocketry Routes** (administrators only):
+- **Map display defaults:** every option above, for every map on the site. **Restore built-in defaults** resets this section only.
+- **Point reduction defaults:** the tolerances the upload page starts with (0.5–50 m; built-in 8 m and 4 m).
+- **Map providers:** enable or disable the built-in providers, choose the default, and add your own (`https://` tile address with `{z}`, `{x}`, `{y}`, and `{apikey}` if it needs a key). API keys are shown masked; they appear in the source of every page with a map while the provider is enabled, so restrict them to the blog's address in the provider's account.
+- **Presets:** named sets of options used with `preset="name"`.
+- **Import from GPX Viewer:** shown while GPX Viewer's settings are still in the database; previews the change first.
+
+Each section saves separately. Invalid fields are rejected one by one and keep their previous value. Disabling or deleting a provider or preset that posts use lists those posts and asks for confirmation. If the blog uses a page-caching plugin, clear its cache after saving.
 
 ## GPX Files page
 
 **GPX Files** in the admin menu (editors and administrators):
-- upload a GPX file, reduce its points, and check the before/after preview;
+- upload a GPX file, reduce its points (starting from the saved tolerances), and check the before/after preview;
 - save it into `uploads/gpx/<category>/`, then copy the shortcode it gives you;
 - see the library and whether the GPX folder protection is working (it should say "Protected" on the live site).

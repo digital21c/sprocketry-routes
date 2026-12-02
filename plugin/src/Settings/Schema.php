@@ -22,23 +22,39 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 final class Schema {
 
 	/**
+	 * Values of the marker style setting (settings release, decision Q3).
+	 */
+	public const MARKER_STYLES = array( 'dots', 'pins' );
+
+	/**
+	 * Values of the scrolling setting (settings release, decision Q4).
+	 */
+	public const SCROLL_MODES = array( 'modifier', 'direct' );
+
+	/**
 	 * All display settings, keyed by setting key.
 	 *
+	 * @param list<string> $provider_keys Keys of the enabled tile providers, which the `tiles` setting may name.
 	 * @return array<string, Setting>
 	 */
-	public static function settings(): array {
+	public static function settings( array $provider_keys = array() ): array {
+		$provider_keys = array() === $provider_keys ? Providers::keys() : $provider_keys;
+		$default_tiles = in_array( Providers::DEFAULT, $provider_keys, true ) ? Providers::DEFAULT : (string) reset( $provider_keys );
+
 		$settings = array(
 			// Default colour and width keep existing posts looking the same (decision Q1).
 			Setting::colour( 'color', '#00ff00' ),
 			Setting::integer( 'width', 5, 1, 20 ),
 			Setting::integer( 'map-height', 400, 150, 1200 ),
-			Setting::choice( 'tiles', Providers::DEFAULT, Providers::keys() ),
+			Setting::choice( 'tiles', $default_tiles, $provider_keys ),
 			Setting::choice( 'distance-unit', 'km', array( 'km', 'mi' ) ),
 			Setting::choice( 'elevation-unit', 'm', array( 'm', 'ft' ) ),
 			Setting::integer( 'min-elevation-span', 10, 1, 1000 ),
 			Setting::switch( 'chart', true ),
 			Setting::switch( 'stats', true ),
 			Setting::switch( 'download', true ),
+			Setting::choice( 'markers', 'dots', self::MARKER_STYLES ),
+			Setting::choice( 'scroll', 'modifier', self::SCROLL_MODES ),
 		);
 
 		$by_key = array();

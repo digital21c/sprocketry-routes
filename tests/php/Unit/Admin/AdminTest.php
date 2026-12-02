@@ -21,7 +21,11 @@ use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Rendering\Strings;
 use Sprocketry\Routes\Tests\Unit\TestCase;
+use Sprocketry\Routes\Tiles\Provider;
 use Sprocketry\Routes\Tiles\Providers;
+use Sprocketry\Routes\Settings\Schema;
+use Sprocketry\Routes\Settings\Setting;
+use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Upload\NameRules;
 
 /**
@@ -36,6 +40,10 @@ use Sprocketry\Routes\Upload\NameRules;
 #[UsesClass( HtaccessProtection::class )]
 #[UsesClass( Strings::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( Provider::class )]
+#[UsesClass( Schema::class )]
+#[UsesClass( Setting::class )]
+#[UsesClass( SiteSettings::class )]
 #[UsesClass( NameRules::class )]
 final class AdminTest extends TestCase {
 
@@ -52,6 +60,13 @@ final class AdminTest extends TestCase {
 	 * @var bool
 	 */
 	private bool $ensured = false;
+
+	/**
+	 * Site-wide settings the page sees.
+	 *
+	 * @var SiteSettings|null
+	 */
+	private ?SiteSettings $site = null;
 
 	/**
 	 * Creates a library with one file and stubs WordPress functions.
@@ -115,6 +130,7 @@ final class AdminTest extends TestCase {
 
 				return new HtaccessProtection( $this->base );
 			},
+			fn (): SiteSettings => $this->site ?? SiteSettings::defaults(),
 			new Assets( '/p/sprocketry-routes.php' )
 		);
 	}
@@ -244,6 +260,44 @@ final class AdminTest extends TestCase {
 		);
 		self::assertSame( array(), self::at( self::array_at( $categories, 1 ), 'files' ) );
 		self::assertSame( Strings::for_admin(), self::at( $config, 'strings' ) );
+		self::assertSame( array( 'osm', 'opentopomap', 'cyclosm' ), array_keys( self::array_at( $config, 'tiles' ) ) );
+		self::assertSame( 'osm', self::at( $config, 'tile' ) );
+		self::assertSame(
+			array(
+				'lateral'   => 8,
+				'elevation' => 4,
+			),
+			self::at( $config, 'tolerances' )
+		);
+	}
+
+	/**
+	 * The upload page starts from the saved tolerances and offers only enabled
+	 * providers, starting with the default (settings release criterion 8).
+	 */
+	#[Test]
+	public function the_configuration_follows_the_site_settings(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+
+		$providers  = Providers::builtins( array( 'osm' => false ) );
+		$this->site = SiteSettings::defaults()
+			->with_providers( $providers )
+			->with_display( array( 'tiles' => 'cyclosm' ) )
+			->with_tolerances( 12.5, 2.0 );
+
+		self::assertSame( 1, preg_match( '#<script type="application/json" class="spr-routes-admin__config">(.*?)</script>#s', self::render( $this->page() ), $match ) );
+		$config = json_decode( $match[1], true );
+		self::assertIsArray( $config );
+
+		self::assertSame( array( 'opentopomap', 'cyclosm' ), array_keys( self::array_at( $config, 'tiles' ) ) );
+		self::assertSame( 'cyclosm', self::at( $config, 'tile' ) );
+		self::assertSame(
+			array(
+				'lateral'   => 12.5,
+				'elevation' => 2,
+			),
+			self::at( $config, 'tolerances' )
+		);
 	}
 
 	/**
