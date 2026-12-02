@@ -16,8 +16,11 @@ Status (2026-12-03):
 - **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
 - **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
+- **0.6.0, being designed:** timestamp removal on upload (`docs/features/timestamp-removal.md`). Draft awaiting the product manager's approval.
+- **Code review phase (0.6.1):** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Starts after 0.6.0 is ready**, and covers everything up to 0.6.0; no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
+  - **Separate phase:** the full code review (`docs/features/code-review.md`) runs once 0.6.0 is ready, before the feature after it.
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);
     2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
@@ -74,6 +77,8 @@ Record significant decisions in `docs/decisions.md`.
 4. **Checks:** all checks pass (see "Definition of done").
 5. **Demo:** show the feature in the local WordPress, using a test page or screenshots.
 6. **Acceptance:** the product manager accepts, and the feature is recorded in `CHANGELOG.md`.
+
+**Code review phases** are separate from feature work: no new features are built while one runs. They follow the same steps, with a review plan in place of the design note, a findings report in `docs/reviews/` as the deliverable, and fixes released as a patch version.
 
 Bug fixes start with a failing test that reproduces the bug.
 

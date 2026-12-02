@@ -4,6 +4,8 @@ One entry per decision, newest first. PM = product manager (the user), Eng = eng
 
 | Date | Decision | Reason | By |
 |---|---|---|---|
+| 2026-12-03 | The code review plan (`docs/features/code-review.md`) is approved with the recommendations for Q2–Q4: a full review, then a review of each release's changes; an independent second pass; the report in `docs/reviews/`. For Q1, the review starts after 0.6.0 is ready and covers everything up to 0.6.0; its fixes go into 0.6.1. | Review once 0.6.0 is done rather than straight away. | PM |
+| 2026-12-03 | A full code review is added as a separate development phase: comments and documentation; compliance with strict contemporary coding standards; security, access and integrity vulnerabilities. Plan in `docs/features/code-review.md`. | A whole-code-base review, separate from feature work, before the plugin goes live. | PM |
 | 2026-12-03 | Version 0.5.0 (shortcode check page) accepted. | Demo reviewed; all checks pass. | PM |
 | 2026-12-02 | One `MapInspector` decides what each shortcode shows and what is wrong with it; the shortcode renders from it and the check page reports from it. | The page and the editor notice on the post can never disagree (design note, "What is checked"). | Eng |
 | 2026-12-02 | Shortcodes are found with WordPress's `get_shortcode_regex()` and `shortcode_parse_atts()`, also for the settings page's "used in posts" lists. Unit tests use copies of those two core functions (GPL, attributed in `tests/php/Support/WordPressShortcodes.php`); end-to-end tests use the real ones. | Attributes are read exactly as WordPress passes them to the shortcode. | Eng |
