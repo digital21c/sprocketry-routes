@@ -6,7 +6,7 @@ Guidance for working in this repository.
 
 **Sprocketry Routes** is a new WordPress plugin that replaces axelkeller's **GPX Viewer** plugin (v2.3.2) on a personal cycling blog, <https://sprocketry.wilsonconnect.com/> (WordPress 7.1.x, custom theme `sprocketry_202508`).
 
-The plugin is **for the user's own blog only and will not be published** on WordPress.org or anywhere else. It displays bicycle routes from GPX files on a map with an elevation profile, statistics and a download button, and simplifies GPX files on upload.
+The plugin is **for the user's own blog only and will not be published** on WordPress.org or anywhere else. Its source is public on GitHub (<https://github.com/digital21c/sprocketry-routes>, since 2026-12-04), but it is not offered as a plugin for others. It displays bicycle routes from GPX files on a map with an elevation profile, statistics and a download button, and simplifies GPX files on upload.
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
@@ -628,7 +628,7 @@ The first run of the end-to-end tests needs Playwright's Chromium (`npx playwrig
   - Playground ignores `.htaccess`, so the GPX folder's protections (403 for anything not ending in `.gpx`) can only be checked on the live Apache host.
   - **After a GPX Files page load, wait for its script** before clicking: `ready( page )` in `tests/e2e/files.spec.js` waits until the protection status leaves "Checking…".
 - **Test users:** `test-editor`, `test-author`, `test-contributor` and `test-subscriber`, created by the blueprint with the same throwaway password as the Playground administrator. Use `logIn( page, TEST_USERS.editor )`.
-- **The repository has no Git remote**, so the `/security-review` skill can't run; review each release's diff by hand against the security checklist and record it.
+- **Git remote:** `origin` is the public GitHub repository <https://github.com/digital21c/sprocketry-routes> (since 2026-12-04). Everything committed is public, so never commit secrets, real API keys or private GPX tracks (a ride that starts or ends at home). Push only when the user asks. Earlier releases had no remote and were reviewed by hand instead of with the `/security-review` skill.
 - **Avoid `pkill -f` patterns that appear in your own command line.** They kill the shell running the command. Stop servers by port (`fuser -k <port>/tcp`) instead.
 - **Licence:** **GPL v2 or later**. Leaflet and the Leaflet GPX add-on are BSD.
 - **Old plugin source for reference:** `https://downloads.wordpress.org/plugin/gpx-viewer.2.3.2.zip`. Extract it outside the repo, and treat it as reference only.
