@@ -4,6 +4,23 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
+### Added
+
+File management on the GPX Files page (`docs/features/file-management.md`).
+
+- **Used by:** each file in the library shows how many posts use it, with links to edit them. List-mode posts count for every file in their category.
+- **Rename:** gives a file a new name, following the upload name rules. The posts that show it are updated to match. Only their `gpx-file` attribute changes, all together or not at all, and WordPress keeps a revision of each.
+- **Move:** moves a file to another category, updating the posts' `category` attribute the same way. Each shortcode keeps the form it used for the category, name or slug.
+- **Delete:** a file no map shows can be deleted. It is kept, not downloadable, under "Deleted files", where it can be restored or deleted permanently after a second confirmation. A file that maps show can't be deleted; the form lists those posts instead.
+- Each action opens a form in the file's row. A file that changed since the page opened is refused with a reload message, and nothing is ever overwritten.
+- The shortcode check page's "Unused GPX files" section links to the GPX Files page.
+
+### Security
+
+- One new editor-only route, `POST /wp-json/sprocketry-routes/v1/files`, with the REST nonce and a 16 KB body limit. Post updates check `edit_post` and are verified after saving.
+
 ## [0.7.1] - 2026-12-03
 
 Fixes from the full code review (`docs/reviews/2026-12-code-review.md`). No new features.

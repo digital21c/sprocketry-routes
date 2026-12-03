@@ -18,13 +18,13 @@ Status (2026-12-03):
 - **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.6.0:** timestamp removal on upload (`docs/features/timestamp-removal.md`; ticked by default). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.7.0:** the viewer polish set: gradient colouring (#6), distance markers and arrows (#8), two-way hover (#9), the km/miles switch (#10) and the chart text summary (#11), chosen by the product manager on 2026-12-03 (`docs/features/viewer-polish.md`, approved on 2026-12-03, revised after the demo). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **0.7.1:** the fixes from the full code review (`docs/reviews/2026-12-code-review.md`): 1 High, 15 Medium and 23 Low findings fixed, CR-21 accepted. Built; awaiting the product manager's acceptance of the review phase.
-- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). Deferred until after the viewer polish set (0.7.0); **started on 2026-12-03** (report: `docs/reviews/2026-12-code-review.md`); it covers everything up to then, its fixes go into a patch release, and no new features are built while it runs.
+- **0.7.1:** the fixes from the full code review (`docs/reviews/2026-12-code-review.md`): 1 High, 15 Medium and 23 Low findings fixed, CR-21 accepted. **Accepted** by the product manager on 2026-12-03, with the code review phase. Not yet installed on the live site.
+- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). Deferred until after the viewer polish set (0.7.0); ran and was **accepted** on 2026-12-03 (report: `docs/reviews/2026-12-code-review.md`; fixes in 0.7.1); it covered everything up to then, its fixes go into a patch release, and no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Roadmap** (scheduled by the product manager on 2026-12-03; each set still gets its own design note and approval):
   1. ~~**0.7.0, viewer polish** (#6, #8, #9, #10, #11)~~: accepted on 2026-12-03.
-  2. **The full code review** (`docs/features/code-review.md`): a separate phase; fixes in a patch release. **In progress** (started 2026-12-03).
-  3. **File management** (#7): rename, move and delete files on the GPX Files page.
+  2. ~~**The full code review**~~ (`docs/features/code-review.md`): a separate phase; fixes in a patch release. ~~Done~~: accepted on 2026-12-03 with 0.7.1.
+  3. **File management** (#7): rename, move and delete files on the GPX Files page. Design note approved on 2026-12-03 with all recommendations (`docs/features/file-management.md`). **Built as 0.8.0**; awaiting the product manager's acceptance after the demo.
   4. **Drag to zoom on the chart** (moved up from the short-term deferred list).
   5. **The Trip overview map** (moved up from the long-term deferred list). It replaces list mode's download links.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the roadmap above sets the order of the next releases):
@@ -35,7 +35,7 @@ Status (2026-12-03):
     4. ~~named style presets~~ (built in 0.4.0);
     5. ~~timestamp removal on upload~~ (built in 0.6.0);
     6. ~~gradient colouring on the chart, optionally on the track~~ (built in 0.7.0);
-    7. rename, move and delete files on the GPX Files page;
+    7. ~~rename, move and delete files on the GPX Files page~~ (built in 0.8.0);
     8. ~~kilometre markers and direction arrows on the track~~ (built in 0.7.0);
     9. ~~two-way hover (hovering the track moves the chart marker)~~ (built in 0.7.0);
     10. ~~a km/miles switch for readers~~ (built in 0.7.0);

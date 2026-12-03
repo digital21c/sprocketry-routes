@@ -10,12 +10,15 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Admin;
 
 use Sprocketry\Routes\Assets;
+use Sprocketry\Routes\Files\FileManager;
+use Sprocketry\Routes\Files\FileUsage;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Rendering\Strings;
 use Sprocketry\Routes\Rendering\ViewerRenderer;
+use Sprocketry\Routes\Rest\FilesController;
 use Sprocketry\Routes\Rest\UploadController;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\SiteSettings;
@@ -27,7 +30,8 @@ use Sprocketry\Routes\Upload\TrackPayloadReader;
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 
 /**
- * Upload page and library list (upload release design note, part A).
+ * Upload page, library and file management (upload release design note,
+ * part A; file management design note).
  *
  * The server renders the page's structure, labels and the library table;
  * the browser module (assets/js/admin/upload-page.js) reads the chosen file,
@@ -59,12 +63,16 @@ final class GpxFilesPage {
 	 * @param \Closure(): HtaccessProtection $protection Creates the folder protection.
 	 * @param \Closure(): SiteSettings       $site       Loads the site-wide settings.
 	 * @param Assets                         $assets     Script and style registry.
+	 * @param \Closure(): FileUsage          $usage      Creates the finder of posts that use each file.
+	 * @param \Closure(): FileManager        $files      Creates the file manager (for the deleted files).
 	 */
 	public function __construct(
 		private readonly \Closure $library,
 		private readonly \Closure $protection,
 		private readonly \Closure $site,
-		private readonly Assets $assets
+		private readonly Assets $assets,
+		private readonly \Closure $usage,
+		private readonly \Closure $files
 	) {}
 
 	/**
@@ -121,9 +129,10 @@ final class GpxFilesPage {
 
 		echo '<div class="wrap spr-routes-admin">';
 		printf( '<h1>%s</h1>', esc_html__( 'GPX Files', 'sprocketry-routes' ) );
+		self::render_result( FilesController::take_result( get_current_user_id() ) );
 		$this->render_upload();
 		$this->render_protection();
-		$this->render_library( $library, $categories );
+		( new LibraryTable( $library ) )->render( $categories, ( $this->usage )()->by_file(), ( $this->files )()->deleted() );
 		printf(
 			'<script type="application/json" class="spr-routes-admin__config">%s</script>',
 			wp_json_encode( $this->config( $categories, $library, $first_file ), ViewerRenderer::JSON_FLAGS )
@@ -165,6 +174,7 @@ final class GpxFilesPage {
 
 		return array(
 			'restUrl'    => rest_url( UploadController::NAMESPACE . UploadController::ROUTE ),
+			'filesUrl'   => rest_url( UploadController::NAMESPACE . FilesController::ROUTE ),
 			'nonce'      => wp_create_nonce( 'wp_rest' ),
 			'categories' => $list,
 			'limits'     => array(
@@ -278,62 +288,19 @@ final class GpxFilesPage {
 	}
 
 	/**
-	 * Prints the read-only library list.
+	 * Prints what the last file action did, after the page reloads.
 	 *
-	 * @param Library                                           $library    The library.
-	 * @param list<array{term: \WP_Term, files: list<GpxFile>}> $categories Categories and their files.
+	 * @param string $message Success message, or an empty string.
 	 */
-	private function render_library( Library $library, array $categories ): void {
-		echo '<section class="spr-routes-admin__section" aria-labelledby="spr-routes-library-heading">';
-		printf( '<h2 id="spr-routes-library-heading">%s</h2>', esc_html__( 'Library', 'sprocketry-routes' ) );
-
-		$shown = false;
-		$row   = 0;
-
-		foreach ( $categories as $category ) {
-			if ( array() === $category['files'] ) {
-				continue;
-			}
-
-			$shown = true;
-			$term  = $category['term'];
-
-			printf( '<h3>%s</h3>', esc_html( $term->name ) );
-			echo '<table class="widefat striped spr-routes-admin__library"><thead><tr>';
-
-			foreach ( array( __( 'File', 'sprocketry-routes' ), __( 'Size', 'sprocketry-routes' ), __( 'Modified', 'sprocketry-routes' ), __( 'Points', 'sprocketry-routes' ), __( 'Shortcode', 'sprocketry-routes' ) ) as $heading ) {
-				printf( '<th scope="col">%s</th>', esc_html( $heading ) );
-			}
-
-			echo '</tr></thead><tbody>';
-
-			foreach ( $category['files'] as $file ) {
-				// Each button is described by its file's name, so the buttons can
-				// be told apart while the name stays the visible text, which
-				// changes to "Copied" (code review CR-35; WCAG 2.5.3).
-				++$row;
-				$file_id = 'spr-routes-file-' . $row;
-				printf(
-					'<tr><td><a href="%1$s" download="%2$s" id="%9$s">%3$s</a></td><td>%4$s</td><td>%5$s</td><td>%6$s</td><td><button type="button" class="button spr-routes-admin__copy" data-shortcode="%7$s" aria-describedby="%9$s">%8$s</button></td></tr>',
-					esc_url( $file->url ),
-					esc_attr( $file->file_name ),
-					esc_html( $file->file_name ),
-					esc_html( Format::size( $file->bytes ) ),
-					esc_html( Format::date_time( $file->modified ) ),
-					esc_html( number_format_i18n( $library->point_count( $term->slug, $file->file_name ) ) ),
-					esc_attr( NameRules::minimal_shortcode( $term->name, $term->slug, $file->file_name ) ),
-					esc_html__( 'Copy shortcode', 'sprocketry-routes' ),
-					esc_attr( $file_id )
-				);
-			}
-
-			echo '</tbody></table>';
+	private static function render_result( string $message ): void {
+		if ( '' === $message ) {
+			return;
 		}
 
-		if ( ! $shown ) {
-			printf( '<p>%s</p>', esc_html__( 'There are no GPX files yet.', 'sprocketry-routes' ) );
-		}
-
-		echo '</section>';
+		printf(
+			'<div class="notice notice-success" role="status"><p>%1$s</p><p>%2$s</p></div>',
+			esc_html( $message ),
+			esc_html__( 'If your site uses a page-caching plugin, clear its cache so posts link to the file\'s new address.', 'sprocketry-routes' )
+		);
 	}
 }

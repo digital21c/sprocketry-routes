@@ -1,7 +1,7 @@
 # Phase: full code review
 
 **Status:** Phase added by the product manager on 2026-12-03. Plan approved on 2026-12-03, with the decisions in section 8.
-**Starts:** after the next set of features, the viewer polish set, 0.7.0 (deferred by the product manager on 2026-12-03; it was due after 0.6.0). **Started on 2026-12-03**, after 0.7.0 was accepted (commit eca84f8).
+**Starts:** after the next set of features, the viewer polish set, 0.7.0 (deferred by the product manager on 2026-12-03; it was due after 0.6.0). **Started on 2026-12-03**, after 0.7.0 was accepted (commit eca84f8); **accepted** on 2026-12-03 with 0.7.1 (commit 026114f).
 **Version target:** 0.7.1, a patch release after that set (fixes only; no new features)
 **Covers:** everything up to and including that set
 

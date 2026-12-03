@@ -21,6 +21,7 @@
 	--spr-routes-notice-background: #fcf9e8;
 	--spr-routes-notice-border: #dba617;
 	--spr-routes-surface: #fff;
+	--spr-routes-form-background: #f6f7f7;
 }
 
 .spr-routes-admin__section {
@@ -188,4 +189,29 @@
 
 .spr-routes-check__unused {
 	max-width: 60em;
+}
+
+/* File management (file management design note): the actions, the form
+   row under a file, and the lists of posts that use it. */
+.spr-routes-admin__actions > button {
+	margin: 0 0.25em 0.25em 0;
+}
+
+.spr-routes-admin__form-row > td {
+	border-left: 4px solid var(--spr-routes-info);
+	background: var(--spr-routes-form-background);
+}
+
+.spr-routes-admin__used-by summary {
+	cursor: pointer;
+}
+
+.spr-routes-admin__posts {
+	margin: 0.25em 0 0.5em 1.5em;
+	list-style: disc;
+}
+
+.spr-routes-admin__panel-message p {
+	color: var(--spr-routes-bad);
+	font-weight: 600;
 }

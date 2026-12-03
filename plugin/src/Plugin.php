@@ -19,9 +19,12 @@ use Sprocketry\Routes\Admin\SettingsForms;
 use Sprocketry\Routes\Admin\SettingsHandler;
 use Sprocketry\Routes\Admin\SettingsPage;
 use Sprocketry\Routes\Admin\UsageScanner;
+use Sprocketry\Routes\Files\FileManager;
+use Sprocketry\Routes\Files\FileUsage;
 use Sprocketry\Routes\Gpx\GpxWriter;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Protection\HtaccessProtection;
+use Sprocketry\Routes\Rest\FilesController;
 use Sprocketry\Routes\Rest\UploadController;
 use Sprocketry\Routes\Rendering\ViewerRenderer;
 use Sprocketry\Routes\Settings\Resolver;
@@ -52,7 +55,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.7.1';
+	public const VERSION = '0.8.0';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -116,12 +119,17 @@ final class Plugin {
 		);
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
 
+		$files = new FilesController( static fn (): FileManager => FileManager::for_site( $inspector ) );
+		add_action( 'rest_api_init', array( $files, 'register_routes' ) );
+
 		if ( is_admin() ) {
 			$page     = new GpxFilesPage(
 				static fn (): Library => Library::for_site(),
 				static fn (): HtaccessProtection => HtaccessProtection::for_site(),
 				$site,
-				$assets
+				$assets,
+				static fn (): FileUsage => FileUsage::for_site( $inspector ),
+				static fn (): FileManager => FileManager::for_site( $inspector )
 			);
 			$check    = new ShortcodeCheckPage(
 				static fn (): ShortcodeCheck => new ShortcodeCheck(

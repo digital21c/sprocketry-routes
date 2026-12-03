@@ -301,6 +301,10 @@ final class ShortcodeCheckTest extends TestCase {
 
 		self::assertSame( array( 'spare.gpx' ), array_map( static fn ( array $item ): string => $item['file']->file_name, $unused ) );
 		self::assertSame( 'Taiwan', self::at( $unused, 0 )['category'] );
+
+		// The section links to the page where files can be deleted (file management, section 3).
+		Functions\when( 'current_user_can' )->justReturn( true );
+		self::assertStringContainsString( 'Nothing is deleted here. <a href="https://example.test/wp-admin/admin.php?page=sprocketry-routes-files">Manage files on the GPX Files page.</a>', $this->render() );
 	}
 
 	/**

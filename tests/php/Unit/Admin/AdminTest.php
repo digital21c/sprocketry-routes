@@ -16,6 +16,18 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Admin\LibraryTable;
+use Sprocketry\Routes\Admin\ShortcodeCheckPage;
+use Sprocketry\Routes\Files\FileManager;
+use Sprocketry\Routes\Files\FileUsage;
+use Sprocketry\Routes\Files\PostUpdater;
+use Sprocketry\Routes\Gpx\LookupFailure;
+use Sprocketry\Routes\Rest\FilesController;
+use Sprocketry\Routes\Settings\Resolved;
+use Sprocketry\Routes\Settings\Resolver;
+use Sprocketry\Routes\Shortcode\Inspection;
+use Sprocketry\Routes\Shortcode\MapInspector;
+use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Assets;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
@@ -36,7 +48,19 @@ use Sprocketry\Routes\Settings\FieldRules;
  */
 #[CoversClass( GpxFilesPage::class )]
 #[CoversClass( ClashNotice::class )]
+#[CoversClass( LibraryTable::class )]
 #[UsesClass( Format::class )]
+#[UsesClass( ShortcodeCheckPage::class )]
+#[UsesClass( FileManager::class )]
+#[UsesClass( FileUsage::class )]
+#[UsesClass( PostUpdater::class )]
+#[UsesClass( LookupFailure::class )]
+#[UsesClass( FilesController::class )]
+#[UsesClass( Resolved::class )]
+#[UsesClass( Resolver::class )]
+#[UsesClass( Inspection::class )]
+#[UsesClass( MapInspector::class )]
+#[UsesClass( ShortcodeParser::class )]
 #[UsesClass( Assets::class )]
 #[UsesClass( Library::class )]
 #[UsesClass( GpxFile::class )]
@@ -73,6 +97,13 @@ final class AdminTest extends TestCase {
 	private ?SiteSettings $site = null;
 
 	/**
+	 * Posts the site has.
+	 *
+	 * @var list<array{id: int, title: string, status: string, content: string}>
+	 */
+	private array $posts = array();
+
+	/**
 	 * Creates a library with one file and stubs WordPress functions.
 	 */
 	protected function setUp(): void {
@@ -105,16 +136,37 @@ final class AdminTest extends TestCase {
 		Functions\when( 'rest_url' )->alias( static fn ( string $path ): string => 'https://example.test/wp-json/' . $path );
 		Functions\when( 'wp_create_nonce' )->justReturn( 'nonce123' );
 		Functions\when( 'get_user_locale' )->justReturn( 'en_AU' );
+		Functions\when( 'get_transient' )->justReturn( false );
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'get_edit_post_link' )->alias( static fn ( int $id ): string => 'https://example.test/wp-admin/post.php?post=' . $id . '&action=edit' );
+		Functions\when( 'wp_get_list_item_separator' )->justReturn( ', ' );
+		Functions\when( 'get_term_by' )->alias(
+			static fn ( string $field, string $value ): \WP_Term|false => in_array( $value, array( 'taiwan', 'Taiwan "2026"' ), true )
+				? new \WP_Term(
+					(object) array(
+						'slug' => 'taiwan',
+						'name' => 'Taiwan "2026"',
+					)
+				)
+				: false
+		);
+		self::stub_shortcode_parser();
 	}
 
 	/**
 	 * Removes the temporary folder.
 	 */
 	protected function tearDown(): void {
-		foreach ( (array) glob( $this->base . '/taiwan/*' ) as $file ) {
-			unlink( (string) $file );
+		$items = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $this->base, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::CHILD_FIRST
+		);
+
+		foreach ( $items as $item ) {
+			self::assertInstanceOf( \SplFileInfo::class, $item );
+			$item->isDir() ? rmdir( $item->getPathname() ) : unlink( $item->getPathname() );
 		}
-		rmdir( $this->base . '/taiwan' );
+
 		rmdir( $this->base );
 		parent::tearDown();
 	}
@@ -135,7 +187,30 @@ final class AdminTest extends TestCase {
 				return new HtaccessProtection( $this->base );
 			},
 			fn (): SiteSettings => $this->site ?? SiteSettings::defaults(),
-			new Assets( '/p/sprocketry-routes.php' )
+			new Assets( '/p/sprocketry-routes.php' ),
+			fn (): FileUsage => new FileUsage( fn (): array => $this->posts, $this->inspector() ),
+			fn (): FileManager => new FileManager(
+				$this->base,
+				new Library( $this->base, 'https://example.test/gpx' ),
+				$this->inspector(),
+				new FileUsage( fn (): array => $this->posts, $this->inspector() ),
+				new PostUpdater( static fn (): bool => false, static fn (): ?string => null ),
+				fn (): array => $this->posts,
+				static fn (): bool => true
+			)
+		);
+	}
+
+	/**
+	 * An inspector over the test library.
+	 *
+	 * @return MapInspector
+	 */
+	private function inspector(): MapInspector {
+		return new MapInspector(
+			fn (): Library => new Library( $this->base, 'https://example.test/gpx' ),
+			static fn (): SiteSettings => SiteSettings::defaults(),
+			new Resolver()
 		);
 	}
 
@@ -155,6 +230,70 @@ final class AdminTest extends TestCase {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * The library shows who uses each file, the three forms, and the deleted
+	 * files (file management criteria 1, 2, 10, 11).
+	 */
+	#[Test]
+	public function the_library_offers_file_management(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$this->posts = array(
+			array(
+				'id'      => 1,
+				'title'   => 'Day <1>',
+				'status'  => 'draft',
+				'content' => '[gpx-view category="taiwan" gpx-file="ok.gpx"]',
+			),
+			array(
+				'id'      => 2,
+				'title'   => '',
+				'status'  => 'publish',
+				'content' => '[gpx-view category="taiwan"]',
+			),
+		);
+		mkdir( $this->base . '/taiwan/.deleted' );
+		file_put_contents( $this->base . '/taiwan/.deleted/0123456789abcdef.json', '{"name":"old ride.gpx","deleted":1764750000}' );
+		file_put_contents( $this->base . '/taiwan/.deleted/0123456789abcdef.gpx-deleted', 'old' );
+
+		$html = self::render( $this->page() );
+
+		// Used by: the map counts, the list-mode post is marked.
+		self::assertMatchesRegularExpression( '/data-file="ok\.gpx".*?<summary>2 posts<\/summary>.*?post=1&(?:amp;)?action=edit">Day &lt;1&gt;<\/a> \(Draft\).*?\(no title\)<\/a> \(Published, list of the category&#039;s files\)/s', $html );
+		self::assertStringContainsString( 'data-stamp="', $html );
+
+		// Each file has three buttons opening its own form row, described by the file's name.
+		self::assertMatchesRegularExpression( '/<button type="button" class="button spr-routes-admin__open" data-panel="rename" aria-expanded="false" aria-controls="(spr-routes-form-\d+)" aria-describedby="spr-routes-file-\d+">Rename<\/button>.*?<tr class="spr-routes-admin__form-row" id="\1"/s', $html );
+
+		// ok.gpx is shown by a map: no delete button, and the post is named; the rename will update it.
+		self::assertMatchesRegularExpression( '/data-file="ok\.gpx"[^>]*hidden>.*?These posts show this file and will be updated.*?data-panel="delete" hidden><p>Posts show this file, so it can&#039;t be deleted.*?<button type="button" class="button spr-routes-admin__cancel">Cancel<\/button><\/p><div class="spr-routes-admin__panel-message" role="alert"><\/div><\/div><\/td><\/tr>/s', $html );
+
+		// Kenting (Loop).gpx is only listed: it can be deleted, naming the list-mode post.
+		self::assertMatchesRegularExpression( '/data-file="Kenting \(Loop\)\.gpx"[^>]*hidden>.*?No post shows this file in a map\..*?Delete Kenting \(Loop\)\.gpx\?.*?will stop listing it.*?data-action="delete">Delete<\/button>/s', $html );
+
+		// The move form offers the other category.
+		self::assertStringContainsString( '<option value="empty">Empty</option>', $html );
+
+		// Deleted files: restore, and a confirmation before deleting permanently.
+		self::assertMatchesRegularExpression( '/data-category="taiwan" data-id="0123456789abcdef"><td id="spr-routes-deleted-0">old ride\.gpx<\/td><td>Taiwan &quot;2026&quot;<\/td>.*?data-action="restore"/s', $html );
+		self::assertStringContainsString( 'Delete old ride.gpx permanently? This can&#039;t be undone.', $html );
+	}
+
+	/**
+	 * After an action the page says what was done, once, with the cache reminder.
+	 */
+	#[Test]
+	public function the_last_action_is_reported(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'get_transient' )->justReturn( 'Renamed "a.gpx" to "b.gpx"; 1 post was updated.' );
+		Functions\expect( 'delete_transient' )->once()->with( 'sprocketry_routes_files_result_1' );
+
+		$html = self::render( $this->page() );
+
+		self::assertStringContainsString( '<div class="notice notice-success" role="status"><p>Renamed &quot;a.gpx&quot; to &quot;b.gpx&quot;; 1 post was updated.</p>', $html );
+		self::assertStringContainsString( 'clear its cache', $html );
+		self::assertStringContainsString( 'No deleted files.', $html );
 	}
 
 	/**

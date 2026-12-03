@@ -53,6 +53,28 @@
 			"step": "wp-cli",
 			"command": [
 				"wp",
+				"term",
+				"create",
+				"category",
+				"E2E Files",
+				"--slug=e2e-files"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"term",
+				"create",
+				"category",
+				"E2E Files B",
+				"--slug=e2e-files-b"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
 				"user",
 				"create",
 				"test-editor",
@@ -431,6 +453,45 @@
 				"--post_title=Invalid polish attribute",
 				"--post_name=polish-invalid",
 				"--post_content=[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\" gradient=\"maybe\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=File management: map",
+				"--post_name=files-map",
+				"--post_content=<p>Rename test.</p>\n\n[gpx-view category=\"E2E Files\" gpx-file=\"files-ride.gpx\" width=\"6\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=File management: move",
+				"--post_name=files-move",
+				"--post_content=[gpx-view category=\"e2e-files\" gpx-file=\"files-move.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=File management: list",
+				"--post_name=files-list",
+				"--post_content=[gpx-view category=\"E2E Files\"]"
 			]
 		},
 		{

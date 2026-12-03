@@ -2,7 +2,7 @@
 
 A private WordPress plugin for <https://sprocketry.wilsonconnect.com/>. It displays GPX cycling routes on maps with an elevation profile, statistics and a download link, and simplifies GPX files on upload. It replaces the GPX Viewer plugin and keeps its `[gpx-view]` shortcodes working.
 
-**Status:** version 0.7.1. The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, list mode, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
+**Status:** version 0.8.0 (file management on the GPX Files page). The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, list mode, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
 
 ## For development
 
@@ -78,4 +78,7 @@ Each section saves separately. Invalid fields are rejected one by one and keep t
 - upload a GPX file, reduce its points (starting from the saved tolerances), and check the before/after preview;
 - remove the date and time of every point before saving (ticked by default; untick it to keep times and show the ride's duration);
 - save it into `uploads/gpx/<category>/`, then copy the shortcode it gives you;
-- see the library and whether the GPX folder protection is working (it should say "Protected" on the live site).
+- see the library and whether the GPX folder protection is working (it should say "Protected" on the live site);
+- see which posts use each file ("Used by");
+- **rename** a file or **move** it to another category: the posts that show it are updated to match, all together or not at all (WordPress keeps a revision of each);
+- **delete** a file no post shows. Deleted files are kept, not downloadable, under "Deleted files", where they can be restored or deleted permanently.

@@ -231,6 +231,7 @@ final class Strings {
 			'copy'                => __( 'Copy shortcode', 'sprocketry-routes' ),
 			'copied'              => __( 'Copied', 'sprocketry-routes' ),
 			'copyFailed'          => __( 'Could not copy; select the shortcode and copy it yourself', 'sprocketry-routes' ),
+			'actionFailed'        => __( 'The action could not be completed. Reload the page and try again.', 'sprocketry-routes' ),
 			'saveFailed'          => __( 'The file could not be saved. Nothing was changed.', 'sprocketry-routes' ),
 			'protected'           => __( 'Protected: GPX files are always downloaded, and nothing else in the folder can be fetched.', 'sprocketry-routes' ),
 			'unchecked'           => __( 'Not checked yet: upload a file first.', 'sprocketry-routes' ),

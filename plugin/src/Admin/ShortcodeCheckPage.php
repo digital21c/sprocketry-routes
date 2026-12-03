@@ -295,12 +295,15 @@ final class ShortcodeCheckPage {
 		}
 
 		printf(
-			'<p>%1$s</p><table class="widefat striped spr-routes-check__unused"><thead><tr><th scope="col">%2$s</th><th scope="col">%3$s</th><th scope="col">%4$s</th><th scope="col">%5$s</th></tr></thead><tbody>',
-			esc_html__( 'For information only: these files are not used by any checked post. Nothing is deleted.', 'sprocketry-routes' ),
+			'<p>%1$s <a href="%6$s">%7$s</a></p><table class="widefat striped spr-routes-check__unused"><thead><tr><th scope="col">%2$s</th><th scope="col">%3$s</th><th scope="col">%4$s</th><th scope="col">%5$s</th></tr></thead><tbody>',
+			esc_html__( 'For information only: these files are not used by any checked post. Nothing is deleted here.', 'sprocketry-routes' ),
 			esc_html__( 'File', 'sprocketry-routes' ),
 			esc_html__( 'Category', 'sprocketry-routes' ),
 			esc_html__( 'Size', 'sprocketry-routes' ),
-			esc_html__( 'Modified', 'sprocketry-routes' )
+			esc_html__( 'Modified', 'sprocketry-routes' ),
+			// The GPX Files page is where files can be deleted (file management design note, section 3).
+			esc_url( admin_url( 'admin.php?page=' . GpxFilesPage::SLUG ) ),
+			esc_html__( 'Manage files on the GPX Files page.', 'sprocketry-routes' )
 		);
 
 		foreach ( $unused as $item ) {
@@ -324,7 +327,7 @@ final class ShortcodeCheckPage {
 	 * @param string $status Status key.
 	 * @return string
 	 */
-	private static function status_label( string $status ): string {
+	public static function status_label( string $status ): string {
 		return match ( $status ) {
 			'publish' => __( 'Published', 'sprocketry-routes' ),
 			'future'  => __( 'Scheduled', 'sprocketry-routes' ),

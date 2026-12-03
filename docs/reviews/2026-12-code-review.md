@@ -4,7 +4,7 @@
 **Code reviewed:** 0.7.0, commit `eca84f8`
 **Started:** 2026-12-03
 **Fixes go into:** 0.7.1
-**Status:** complete. Every finding is fixed in 0.7.1, or accepted by the product manager (CR-21); fixes passed the full check (see section 5). Product-manager decisions are pending on the items marked **PM** in the "Decides" column.
+**Status:** complete and **accepted** by the product manager on 2026-12-03, with 0.7.1. Every finding is fixed in 0.7.1, or accepted by the product manager (CR-21); fixes passed the full check (see section 5). Product-manager decisions are pending on the items marked **PM** in the "Decides" column.
 
 ## 1. Summary
 

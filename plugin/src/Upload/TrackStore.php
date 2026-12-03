@@ -136,6 +136,9 @@ final class TrackStore {
 	 * @return string SaveOutcome::SAVED, SaveOutcome::EXISTS or SaveOutcome::FAILED; the temporary file is gone only when saved.
 	 */
 	public static function publish( string $temporary, string $target, bool $replace ): string {
+		// Another request may have changed the folder since this one began.
+		clearstatcache();
+
 		if ( ! $replace ) {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- link() warns when the name exists, which is an expected outcome here, not an error.
 			if ( @link( $temporary, $target ) ) {

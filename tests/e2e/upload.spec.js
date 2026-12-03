@@ -463,7 +463,7 @@ test.describe( 'upload (criteria 3–7, 12–14, 17, 18)', () => {
 			.getByLabel( 'GPX file' )
 			.setInputFiles( path.join( FIXTURES, 'e2e-tests', 'broken.gpx' ) );
 
-		await expect( page.getByRole( 'alert' ) ).toHaveText(
+		await expect( page.locator( '.spr-routes-admin__problem' ) ).toHaveText(
 			"This file can't be used: the file is not well-formed XML."
 		);
 		await expect(

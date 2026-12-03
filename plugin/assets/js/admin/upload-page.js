@@ -56,6 +56,7 @@ import { createChart } from '../viewer/chart.js';
  *
  * @typedef {Object} AdminConfig
  * @property {string}                                    restUrl    Save endpoint.
+ * @property {string}                                    filesUrl   File management endpoint.
  * @property {string}                                    nonce      REST nonce.
  * @property {AdminCategory[]}                           categories Categories.
  * @property {{maxBytes: number, maxPoints: number}}     limits     Upload limits.
@@ -130,6 +131,13 @@ export function readAdminConfig( root ) {
 		! /^(https?:\/\/|\/)/.test( raw.restUrl )
 	) {
 		invalid( 'restUrl' );
+	}
+
+	if (
+		typeof raw.filesUrl !== 'string' ||
+		! /^(https?:\/\/|\/)/.test( raw.filesUrl )
+	) {
+		invalid( 'filesUrl' );
 	}
 
 	if ( typeof raw.nonce !== 'string' ) {

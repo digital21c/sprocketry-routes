@@ -18,6 +18,7 @@ use Sprocketry\Routes\Settings\Resolver;
 use Sprocketry\Routes\Assets;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Rest\FilesController;
 use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Plugin;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
@@ -59,6 +60,7 @@ use Sprocketry\Routes\Gpx\Library;
 #[UsesClass( Store::class )]
 #[UsesClass( HtaccessProtection::class )]
 #[UsesClass( Library::class )]
+#[UsesClass( FilesController::class )]
 final class PluginTest extends TestCase {
 
 	/**

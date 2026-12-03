@@ -38,6 +38,8 @@ export const ADMIN_STRINGS = {
 		'The elevation gain changes by {change}. Acknowledge to save anyway.',
 	acknowledge: 'I have checked this',
 	copyFailed: 'Could not copy; select the shortcode and copy it yourself',
+	actionFailed:
+		'The action could not be completed. Reload the page and try again.',
 	acknowledgeLine: '{warning} {acknowledge}',
 	checkResult: '{check}: {result}',
 	warningsHeading: 'Warnings to acknowledge',
@@ -78,6 +80,7 @@ export const ADMIN_STRINGS = {
 export function adminConfig( overrides = {} ) {
 	return /** @type {import('../../../plugin/assets/js/admin/upload-page.js').AdminConfig} */ ( {
 		restUrl: 'https://example.test/wp-json/sprocketry-routes/v1/tracks',
+		filesUrl: 'https://example.test/wp-json/sprocketry-routes/v1/files',
 		tolerances: { lateral: 8, elevation: 4 },
 		nonce: 'nonce123',
 		categories: [
