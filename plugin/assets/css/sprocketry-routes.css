@@ -31,6 +31,8 @@
 	--spr-routes-hint-background: rgba(0, 0, 0, 0.55);
 	--spr-routes-hint-text: #fff;
 	--spr-routes-track-width: 5px;
+	--spr-routes-selection: rgba(34, 113, 177, 0.15);
+	--spr-routes-faded-track: 0.35;
 
 	/* Gradient bands, from deep blue for the steepest descents to bright red
 	   for the steepest climbs (product manager, 2026-12-03). Each keeps at
@@ -169,6 +171,24 @@
 
 .spr-routes-chart__readout {
 	fill: var(--spr-routes-text);
+}
+
+/* The stretch being dragged over, and its ends above it (drag to zoom). */
+.spr-routes-chart__selection-band {
+	fill: var(--spr-routes-selection);
+	stroke: var(--spr-routes-focus);
+}
+
+.spr-routes-chart__selection-label {
+	fill: var(--spr-routes-text);
+	text-anchor: middle;
+}
+
+/* The section's own distance, climbing and descent, under the chart. */
+.spr-routes-chart__section {
+	margin: 0.25em 0 0;
+	color: var(--spr-routes-text);
+	font-size: 0.85em;
 }
 
 /* Statistics. */
@@ -466,8 +486,10 @@
 	border-radius: 2px;
 }
 
-/* The chart's text summary is for screen readers only (decision Q7). */
-.spr-routes-viewer__summary {
+/* The chart's text summary (decision Q7) and the zoom announcements are for
+   screen readers only. */
+.spr-routes-viewer__summary,
+.spr-routes-viewer__announce {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -522,12 +544,22 @@
 	color: var(--spr-routes-surface);
 }
 
-/* Gradient toggle above the chart (product manager, 2026-12-03). */
-.spr-routes-chart__toggle {
-	display: inline-flex;
+/* The buttons above the chart: the gradient toggle and the zoom buttons. */
+.spr-routes-chart__tools {
+	display: flex;
+	flex-wrap: wrap;
 	gap: 0.4em;
 	align-items: center;
 	margin: 0 0 0.25em;
+}
+
+/* Buttons above the chart: the gradient toggle (product manager, 2026-12-03) and the zoom buttons. */
+.spr-routes-chart__toggle,
+.spr-routes-chart__button {
+	display: inline-flex;
+	gap: 0.4em;
+	align-items: center;
+	margin: 0;
 	padding: 0.2em 0.6em;
 	border: 1px solid var(--spr-routes-border);
 	border-radius: 4px;
@@ -544,7 +576,27 @@
 	font-weight: 600;
 }
 
-.spr-routes-chart__toggle:focus-visible {
+.spr-routes-chart__button {
+	min-height: 1.9em;
+}
+
+.spr-routes-chart__button[aria-disabled="true"] {
+	color: var(--spr-routes-muted);
+	cursor: default;
+	opacity: 0.6;
+}
+
+.spr-routes-chart__button-icon {
+	width: 1em;
+	height: 1em;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+}
+
+.spr-routes-chart__toggle:focus-visible,
+.spr-routes-chart__button:focus-visible {
 	outline: 2px solid var(--spr-routes-focus);
 	outline-offset: 2px;
 }
@@ -564,4 +616,9 @@
 	margin: 0.25em 0 0;
 	color: var(--spr-routes-muted);
 	font-size: 0.8em;
+}
+
+/* While zoomed, the track outside the section is fainter (drag to zoom, decision Q2). */
+.spr-routes-viewer__map--section .spr-routes-track-base {
+	opacity: var(--spr-routes-faded-track);
 }

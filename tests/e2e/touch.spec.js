@@ -70,6 +70,25 @@ test( 'dragging a finger along the chart moves the dot without scrolling sideway
 		Number( await chart.getAttribute( 'aria-valuenow' ) )
 	).toBeGreaterThan( 30 );
 	expect( await page.evaluate( () => window.scrollX ) ).toBe( 0 );
+	// A finger drag moves the marker; it never zooms (drag to zoom, decision Q1).
+	await expect( chart ).toHaveAttribute( 'aria-valuemin', '0' );
+} );
+
+test( 'tapping the zoom buttons zooms the chart and map (drag to zoom criterion 5)', async ( {
+	page,
+} ) => {
+	await openPost( page, 'compat' );
+	const root = page.locator( KENTING );
+	const chart = root.getByRole( 'slider' );
+
+	await root.getByRole( 'button', { name: 'Zoom in on the chart' } ).tap();
+	await expect( chart ).not.toHaveAttribute( 'aria-valuemin', '0' );
+	await expect( root.locator( '.spr-routes-viewer__map' ) ).toHaveClass(
+		/spr-routes-viewer__map--section/
+	);
+
+	await root.getByRole( 'button', { name: 'Whole route' } ).tap();
+	await expect( chart ).toHaveAttribute( 'aria-valuemin', '0' );
 } );
 
 test( 'one finger on the map scrolls the page and shows the two-finger hint (criterion 33)', async ( {

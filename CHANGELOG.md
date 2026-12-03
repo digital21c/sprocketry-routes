@@ -4,6 +4,22 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-04
+
+### Added
+
+Drag to zoom on the elevation chart (`docs/features/drag-to-zoom.md`). Each map zooms on its own.
+
+- **Drag with a mouse** across the chart to zoom the chart and the map to that stretch of the route. A shaded band shows the stretch and its distances while you drag; a drag under 10 pixels is still a click, and Escape cancels.
+- **Zoom in** and **Zoom out** buttons above the chart, and the `+` and `−` keys, for phones, keyboards and anyone who can't drag. Zoom in halves the stretch around the marker; the smallest stretch is 500 m. Routes under 1 km have no zoom.
+- **While zoomed:** the distance axis shows whole-route distances, the elevation axis fits the stretch's own heights (keeping the minimum span), and the line is redrawn from the file's own points. The map fits the stretch and draws the rest of the track fainter; Reset map view fits the stretch. A line under the chart gives the stretch's distance, climbing and descent.
+- **Whole route** button returns both to the whole route. Units, gradient, full screen and the chart toggle keep the stretch; reloading the page shows the whole route.
+- Each zoom is announced to screen readers, and the chart slider's range follows the stretch.
+
+### Security
+
+- No new server input, requests or endpoints: zoom happens in the reader's browser, and the page address never changes.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added

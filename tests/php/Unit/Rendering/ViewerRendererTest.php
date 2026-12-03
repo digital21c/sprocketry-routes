@@ -295,4 +295,21 @@ final class ViewerRendererTest extends TestCase {
 
 		self::assertSame( '{distance} · {elevation}', self::at( Strings::for_browser(), 'readout' ) );
 	}
+
+	/**
+	 * The chart's zoom controls and messages are translatable (drag to zoom, criterion 16).
+	 */
+	#[Test]
+	public function the_zoom_strings_are_translatable(): void {
+		$strings = Strings::for_browser();
+
+		self::assertSame( 'Zoom in on the chart', self::at( $strings, 'chartZoomIn' ) );
+		self::assertSame( 'Zoom out on the chart', self::at( $strings, 'chartZoomOut' ) );
+		self::assertSame( 'Whole route', self::at( $strings, 'wholeRoute' ) );
+		self::assertSame( 'Show the whole route on the chart and map', self::at( $strings, 'wholeRouteHint' ) );
+		self::assertSame( 'Section: {distance} · +{gain} · −{loss}', self::at( $strings, 'sectionFigures' ) );
+		self::assertSame( '{from} – {to}', self::at( $strings, 'dragRange' ) );
+		self::assertSame( 'Showing {from} to {to} of {total}.', self::at( $strings, 'zoomShowing' ) );
+		self::assertSame( 'Showing the whole route.', self::at( $strings, 'zoomWhole' ) );
+	}
 }

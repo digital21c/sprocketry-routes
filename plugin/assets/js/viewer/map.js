@@ -13,10 +13,12 @@
 /** @typedef {import('../lib/config.js').ViewerConfig} ViewerConfig */
 /** @typedef {import('../lib/gradient.js').Gradients} Gradients */
 /** @typedef {import('../lib/gradient.js').BandScale} BandScale */
+/** @typedef {import('../lib/zoom.js').Section} Section */
 
 import { bandRuns } from '../lib/gradient.js';
 import { METRES_PER_MILE, fill } from '../lib/format.js';
 import { escapeHtml } from '../lib/html.js';
+import { sectionPieces } from '../lib/zoom.js';
 import {
 	directionArrows,
 	distanceMarkers,
@@ -60,9 +62,10 @@ const WHEEL_ZOOM_INTERVAL_MS = 200;
  * The map as seen by the viewer.
  *
  * @typedef {Object} ViewerMap
- * @property {(point: {lat: number, lon: number}) => void} showPosition Moves the position dot.
- * @property {(unit: 'km'|'mi') => void}                   setUnits     Shows distances in another unit (scale bar, markers, units button).
- * @property {(on: boolean) => void}                       setGradient  Switches the track's gradient colours on or off (when the track is coloured).
+ * @property {(point: {lat: number, lon: number}) => void}              showPosition Moves the position dot.
+ * @property {(unit: 'km'|'mi') => void}                                setUnits     Shows distances in another unit (scale bar, markers, units button).
+ * @property {(on: boolean) => void}                                    setGradient  Switches the track's gradient colours on or off (when the track is coloured).
+ * @property {(section: import('../lib/zoom.js').Section|null) => void} showSection  Fits a stretch of the route and draws the rest fainter; null shows the whole route.
  */
 
 /** @typedef {import('../lib/profile.js').Profile} Profile */
@@ -240,6 +243,7 @@ export function createLeafletMap(
 			color: settings.color,
 			weight: settings.width,
 			interactive: false,
+			className: 'spr-routes-track-base',
 		} ).addTo( plainTrack );
 
 		if ( colourTrack ) {
@@ -261,7 +265,7 @@ export function createLeafletMap(
 					{
 						weight: settings.width,
 						interactive: false,
-						className: `spr-routes-track spr-routes-track--${ run.band }`,
+						className: `spr-routes-track spr-routes-track--${ run.band } spr-routes-track-base`,
 					}
 				).addTo( colouredTrack );
 			}
@@ -269,6 +273,112 @@ export function createLeafletMap(
 
 		offset += segment.length;
 	}
+
+	// While zoomed, the section is drawn again on top of the track, which CSS
+	// makes fainter (drag to zoom, decision Q2).
+	const sectionTrack = L.layerGroup();
+	/** @type {Section|null} */
+	let shownSection = null;
+	/** @type {L.LatLngBounds|null} */
+	let sectionBounds = null;
+	let gradientOn = showGradient;
+	/** @type {L.CircleMarker | undefined} */
+	let dot;
+
+	/** Draws the section shown, if any, over the track. */
+	const drawSection = () => {
+		sectionTrack.clearLayers();
+		sectionTrack.remove();
+		sectionBounds = null;
+		host.classList.toggle(
+			'spr-routes-viewer__map--section',
+			Boolean( shownSection )
+		);
+
+		if ( ! shownSection || ! profile ) {
+			return;
+		}
+
+		/** @type {L.LatLng[]} */
+		const covered = [];
+
+		for ( const piece of sectionPieces( profile.points, shownSection ) ) {
+			/**
+			 * The piece's positions for some of its points, with its exact
+			 * start and end added where they belong.
+			 *
+			 * @param {number[]} indices Points of the piece.
+			 * @param {boolean}  first   Whether to start at the piece's start.
+			 * @param {boolean}  last    Whether to end at the piece's end.
+			 * @return {L.LatLng[]} Positions.
+			 */
+			const line = ( indices, first, last ) => {
+				const positions = indices.map( ( index ) => {
+					const point = /** @type {{lat: number, lon: number}} */ (
+						profile.points[ index ]
+					);
+
+					return L.latLng( point.lat, point.lon );
+				} );
+
+				if ( first ) {
+					positions.unshift(
+						L.latLng( piece.start.lat, piece.start.lon )
+					);
+				}
+
+				if ( last ) {
+					positions.push( L.latLng( piece.end.lat, piece.end.lon ) );
+				}
+
+				return positions;
+			};
+
+			const runs =
+				colourTrack && gradientOn && piece.indices.length > 0
+					? [
+							...bandRuns(
+								gradients.perPoint,
+								piece.indices,
+								bands.bandOf
+							),
+						]
+					: [];
+
+			if ( runs.length > 0 ) {
+				runs.forEach( ( run, position ) =>
+					L.polyline(
+						line(
+							run.indices,
+							position === 0,
+							position === runs.length - 1
+						),
+						{
+							weight: settings.width,
+							interactive: false,
+							className: `spr-routes-track spr-routes-track--${ run.band } spr-routes-track-section`,
+						}
+					).addTo( sectionTrack )
+				);
+			} else {
+				L.polyline( line( piece.indices, true, true ), {
+					color: settings.color,
+					weight: settings.width,
+					interactive: false,
+					className: 'spr-routes-track-section',
+				} ).addTo( sectionTrack );
+			}
+
+			for ( const position of line( piece.indices, true, true ) ) {
+				covered.push( position );
+			}
+		}
+
+		sectionBounds = covered.length > 0 ? L.latLngBounds( covered ) : null;
+		sectionTrack.addTo( map );
+		// The position dot stays on top of the redrawn section.
+		dot?.bringToFront();
+	};
 
 	/**
 	 * Shows the coloured track when gradient display is on and the track is coloured.
@@ -278,16 +388,19 @@ export function createLeafletMap(
 	const showTrack = ( on ) => {
 		const coloured = Boolean( colourTrack ) && on;
 
+		gradientOn = on;
 		( coloured ? plainTrack : colouredTrack ).remove();
 		( coloured ? colouredTrack : plainTrack ).addTo( map );
+		drawSection();
 	};
 
 	showTrack( showGradient );
 
 	const bounds = L.latLngBounds( allPoints );
 
-	/** Fits the whole track in view. */
-	const fit = () => map.fitBounds( bounds, { padding: [ 16, 16 ] } );
+	/** Fits the section shown, or the whole track, in view. */
+	const fit = () =>
+		map.fitBounds( sectionBounds ?? bounds, { padding: [ 16, 16 ] } );
 
 	fit();
 
@@ -642,11 +755,13 @@ export function createLeafletMap(
 		new Control( { position: 'topleft' } ).addTo( map );
 	}
 
-	/** @type {L.CircleMarker | undefined} */
-	let dot;
-
 	return {
 		setGradient: showTrack,
+		showSection: ( section ) => {
+			shownSection = section;
+			drawSection();
+			fit();
+		},
 		setUnits: ( next ) => {
 			unit = next;
 			unitsButton?.setAttribute(

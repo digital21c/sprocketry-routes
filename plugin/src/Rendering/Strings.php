@@ -60,6 +60,21 @@ final class Strings {
 			'gradientToggleHint'  => __( 'Show or hide gradient colours', 'sprocketry-routes' ),
 			/* translators: Note under the gradient legend. {span} is a length with unit, e.g. "200 m". */
 			'gradientNote'        => __( 'Gradients are worked out over {span} sections.', 'sprocketry-routes' ),
+			/* translators: Accessible name and tooltip of the chart's zoom-in button. */
+			'chartZoomIn'         => __( 'Zoom in on the chart', 'sprocketry-routes' ),
+			/* translators: Accessible name and tooltip of the chart's zoom-out button. */
+			'chartZoomOut'        => __( 'Zoom out on the chart', 'sprocketry-routes' ),
+			/* translators: Text of the button that returns a zoomed chart and map to the whole route. */
+			'wholeRoute'          => __( 'Whole route', 'sprocketry-routes' ),
+			'wholeRouteHint'      => __( 'Show the whole route on the chart and map', 'sprocketry-routes' ),
+			/* translators: Figures for the stretch of the route shown when zoomed. {distance} is a length; {gain} and {loss} are heights with unit, e.g. "Section: 13.5 km · +340 m · −120 m". */
+			'sectionFigures'      => __( 'Section: {distance} · +{gain} · −{loss}', 'sprocketry-routes' ),
+			/* translators: Shown above the stretch being dragged over on the chart. {from} and {to} are distances with unit, e.g. "12.0 km – 25.5 km". */
+			'dragRange'           => __( '{from} – {to}', 'sprocketry-routes' ),
+			/* translators: Announced to screen readers after zooming. {from}, {to} and {total} are distances with unit. */
+			'zoomShowing'         => __( 'Showing {from} to {to} of {total}.', 'sprocketry-routes' ),
+			/* translators: Announced to screen readers after zooming out to the whole route. */
+			'zoomWhole'           => __( 'Showing the whole route.', 'sprocketry-routes' ),
 			/* translators: Screen-reader name of a distance marker on the map, e.g. "10 km". */
 			'markerLabel'         => __( '{distance} along the route', 'sprocketry-routes' ),
 			/* translators: Accessible name of the units button; it must start with the button's visible text ("km / mi" below) so speech input can reach it (WCAG 2.5.3). */

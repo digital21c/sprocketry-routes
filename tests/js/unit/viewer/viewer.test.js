@@ -18,13 +18,25 @@ const RIDE = gpxTrack( [
 	],
 ] );
 
+/**
+ * A 10 km ride north, climbing 10 m every kilometre: long enough to zoom.
+ * One degree of latitude is about 111.2 km.
+ */
+const LONG_RIDE = gpxTrack( [
+	Array.from( { length: 11 }, ( _, i ) => ( {
+		lat: 21.95 + ( i * 1000 ) / 111195,
+		lon: 120.79,
+		ele: 10 + i * 10,
+	} ) ),
+] );
+
 /** @typedef {import('../../../../plugin/assets/js/viewer/map.js').ViewerMap} ViewerMap */
 /** @typedef {import('../../../../plugin/assets/js/viewer/map.js').MapOptions} MapOptions */
 
 /**
  * A map stand-in that records positions and unit changes.
  *
- * @return {{createMap: import('vitest').Mock<(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap>, showPosition: import('vitest').Mock<ViewerMap['showPosition']>, setUnits: import('vitest').Mock<ViewerMap['setUnits']>, setGradient: import('vitest').Mock<ViewerMap['setGradient']>, options: () => MapOptions}} Spies, and the options the viewer passed.
+ * @return {{createMap: import('vitest').Mock<(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap>, showPosition: import('vitest').Mock<ViewerMap['showPosition']>, setUnits: import('vitest').Mock<ViewerMap['setUnits']>, setGradient: import('vitest').Mock<ViewerMap['setGradient']>, showSection: import('vitest').Mock<ViewerMap['showSection']>, options: () => MapOptions}} Spies, and the options the viewer passed.
  */
 function fakeMap() {
 	/** @type {import('vitest').Mock<ViewerMap['showPosition']>} */
@@ -33,16 +45,26 @@ function fakeMap() {
 	const setUnits = vi.fn();
 	/** @type {import('vitest').Mock<ViewerMap['setGradient']>} */
 	const setGradient = vi.fn();
+	/** @type {import('vitest').Mock<ViewerMap['showSection']>} */
+	const showSection = vi.fn();
 	/** @type {import('vitest').Mock<(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap>} */
 	const createMap = vi.fn( () => ( {
 		showPosition,
 		setUnits,
 		setGradient,
+		showSection,
 	} ) );
 	const options = () =>
 		/** @type {MapOptions} */ ( createMap.mock.calls[ 0 ]?.[ 2 ] );
 
-	return { createMap, showPosition, setUnits, setGradient, options };
+	return {
+		createMap,
+		showPosition,
+		setUnits,
+		setGradient,
+		showSection,
+		options,
+	};
 }
 
 /**
@@ -622,6 +644,192 @@ describe( 'initViewer', () => {
 			expect(
 				root.querySelector( '.spr-routes-chart__legend' )
 			).not.toBeNull();
+		} );
+	} );
+
+	describe( 'zoom (drag to zoom design note)', () => {
+		/**
+		 * A ready viewer of the 10 km ride.
+		 *
+		 * @return {Promise<{root: HTMLElement, map: ReturnType<typeof fakeMap>}>} The viewer and its map.
+		 */
+		const zoomViewer = async () => {
+			const root = viewerRoot( config() );
+			const map = fakeMap();
+
+			document.body.append( root );
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => LONG_RIDE,
+			} );
+
+			return { root, map };
+		};
+
+		/**
+		 * A chart button by its accessible name.
+		 *
+		 * @param {HTMLElement} root Viewer root.
+		 * @param {string}      name Accessible name.
+		 * @return {HTMLButtonElement} The button.
+		 */
+		const button = ( root, name ) =>
+			/** @type {HTMLButtonElement} */ (
+				root.querySelector( `button[aria-label="${ name }"]` )
+			);
+
+		/**
+		 * The chart's slider.
+		 *
+		 * @param {HTMLElement} root Viewer root.
+		 * @return {HTMLElement} The slider.
+		 */
+		const slider = ( root ) =>
+			/** @type {HTMLElement} */ (
+				root.querySelector( '[role="slider"]' )
+			);
+
+		it( 'zooms the chart and the map together, and announces it (criteria 1, 8, 10, 12)', async () => {
+			const { root, map } = await zoomViewer();
+			const announce = root.querySelector(
+				'.spr-routes-viewer__announce'
+			);
+
+			expect( announce?.getAttribute( 'role' ) ).toBe( 'status' );
+			expect( announce?.textContent ).toBe( '' );
+
+			button( root, 'Zoom in on the chart' ).click();
+
+			expect( slider( root ).getAttribute( 'aria-valuemin' ) ).toBe(
+				'2.5'
+			);
+			expect( slider( root ).getAttribute( 'aria-valuemax' ) ).toBe(
+				'7.5'
+			);
+			expect( map.showSection.mock.lastCall?.[ 0 ]?.from ).toBeCloseTo(
+				2500,
+				1
+			);
+			expect( announce?.textContent ).toBe(
+				'Showing 2.5 km to 7.5 km of 10.0 km.'
+			);
+			expect(
+				root.querySelector( '.spr-routes-chart__section' )?.textContent
+			).toBe( 'Section: 5.0 km · +50 m · −0 m' );
+			expect( root.querySelector( 'clipPath' )?.id ).toBe(
+				'spr-routes-viewer-1-chart-clip'
+			);
+
+			button( root, 'Whole route' ).click();
+
+			expect( map.showSection ).toHaveBeenLastCalledWith( null );
+			expect( slider( root ).getAttribute( 'aria-valuemin' ) ).toBe(
+				'0'
+			);
+			expect( announce?.textContent ).toBe( 'Showing the whole route.' );
+		} );
+
+		it( 'keeps the keyboard focus on the pressed control, or on the chart if it goes (criterion 5)', async () => {
+			const { root } = await zoomViewer();
+
+			button( root, 'Zoom in on the chart' ).focus();
+			button( root, 'Zoom in on the chart' ).click();
+			expect( document.activeElement ).toBe(
+				button( root, 'Zoom in on the chart' )
+			);
+
+			slider( root ).focus();
+			slider( root ).dispatchEvent(
+				new KeyboardEvent( 'keydown', { key: '+' } )
+			);
+			expect( document.activeElement ).toBe( slider( root ) );
+			expect( slider( root ).getAttribute( 'aria-valuemin' ) ).not.toBe(
+				'2.5'
+			);
+
+			button( root, 'Whole route' ).focus();
+			button( root, 'Whole route' ).click();
+			expect( button( root, 'Whole route' ) ).toBeNull();
+			expect( document.activeElement ).toBe( slider( root ) );
+
+			// Without focus in the chart, nothing takes it.
+			slider( root ).blur();
+			button( root, 'Zoom in on the chart' ).click();
+			expect( document.activeElement ).toBe( document.body );
+		} );
+
+		it( 'keeps the section when the units or gradient display change (criterion 11)', async () => {
+			const { root, map } = await zoomViewer();
+
+			button( root, 'Zoom in on the chart' ).click();
+			map.options().onUnitsToggle?.();
+
+			expect( slider( root ).getAttribute( 'aria-valuemin' ) ).toBe(
+				'1.55'
+			);
+			expect(
+				root.querySelector( '.spr-routes-chart__section' )?.textContent
+			).toMatch( /^Section: 3\.1 mi/ );
+
+			/** @type {HTMLButtonElement} */ (
+				root.querySelector( '.spr-routes-chart__toggle' )
+			).click();
+
+			expect( slider( root ).getAttribute( 'aria-valuemin' ) ).toBe(
+				'1.55'
+			);
+		} );
+
+		it( "ignores pointing at the map's track outside the section (criterion 7)", async () => {
+			const { root, map } = await zoomViewer();
+
+			button( root, 'Zoom in on the chart' ).click();
+			map.showPosition.mockClear();
+
+			map.options().onTrackPosition?.( 1 );
+			expect( map.showPosition ).not.toHaveBeenCalled();
+
+			map.options().onTrackPosition?.( 5 );
+			expect( map.showPosition ).toHaveBeenCalledTimes( 1 );
+			expect( slider( root ).getAttribute( 'aria-valuenow' ) ).toBe(
+				'5'
+			);
+		} );
+
+		it( 'zooms one map only (criterion 13)', async () => {
+			const one = await zoomViewer();
+			const other = viewerRoot( config() );
+
+			other.id = 'spr-routes-viewer-2';
+			document.body.append( other );
+			await initViewer( other, {
+				createMap: fakeMap().createMap,
+				fetchText: async () => LONG_RIDE,
+			} );
+
+			button( one.root, 'Zoom in on the chart' ).click();
+
+			expect( slider( other ).getAttribute( 'aria-valuemin' ) ).toBe(
+				'0'
+			);
+			expect(
+				other.querySelector( '.spr-routes-viewer__announce' )
+					?.textContent
+			).toBe( '' );
+		} );
+
+		it( 'offers no zoom on a ride under 1 km (criterion 4)', async () => {
+			const root = viewerRoot( config() );
+
+			await initViewer( root, {
+				createMap: fakeMap().createMap,
+				fetchText: async () => RIDE,
+			} );
+
+			expect(
+				root.querySelector( '.spr-routes-chart__tools' )
+			).not.toBeNull();
+			expect( button( root, 'Zoom in on the chart' ) ).toBeNull();
 		} );
 	} );
 } );

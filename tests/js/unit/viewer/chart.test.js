@@ -41,14 +41,17 @@ function profile( count = 11, ele = ( i ) => i * 10, metres = 10000 ) {
  * Options for drawing a test chart.
  *
  * @typedef {Object} DrawOptions
- * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [profile]          Profile.
- * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [background]       Profile drawn behind (the upload preview's original).
- * @property {Record<string, string>}                                        [settings]         Settings overrides.
- * @property {Record<string, string>}                                        [strings]          Strings.
- * @property {boolean}                                                       [gradients]        Pass the profile's gradients and bands.
- * @property {boolean}                                                       [showGradient]     Start with gradient display on.
- * @property {() => void}                                                    [onGradientToggle] Toggle handler.
- * @property {string}                                                        [summaryId]        Id of the text summary.
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile}                      [profile]          Profile.
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile}                      [background]       Profile drawn behind (the upload preview's original).
+ * @property {Record<string, string>}                                                             [settings]         Settings overrides.
+ * @property {Record<string, string>}                                                             [strings]          Strings.
+ * @property {boolean}                                                                            [gradients]        Pass the profile's gradients and bands.
+ * @property {boolean}                                                                            [showGradient]     Start with gradient display on.
+ * @property {() => void}                                                                         [onGradientToggle] Toggle handler.
+ * @property {string}                                                                             [summaryId]        Id of the text summary.
+ * @property {import('../../../../plugin/assets/js/lib/zoom.js').Section|null}                    [section]          Section shown.
+ * @property {(section: import('../../../../plugin/assets/js/lib/zoom.js').Section|null) => void} [onZoom]           Zoom handler.
+ * @property {string}                                                                             [clipId]           Id for the clip path.
  */
 
 /**
@@ -97,6 +100,9 @@ function draw( options = {} ) {
 			? { onGradientToggle: options.onGradientToggle }
 			: {} ),
 		...( options.summaryId ? { summaryId: options.summaryId } : {} ),
+		...( options.section ? { section: options.section } : {} ),
+		...( options.onZoom ? { onZoom: options.onZoom } : {} ),
+		...( options.clipId ? { clipId: options.clipId } : {} ),
 	} );
 
 	return { host, chart, onPosition };
@@ -110,7 +116,9 @@ function draw( options = {} ) {
  * @param {number}      [height] Rendered height in pixels; by default the drawing's own shape.
  */
 function layout( host, width, height = width * 0.375 ) {
-	const svg = /** @type {SVGElement} */ ( host.querySelector( 'svg' ) );
+	const svg = /** @type {SVGElement} */ (
+		host.querySelector( 'svg.spr-routes-chart' )
+	);
 
 	vi.spyOn( svg, 'getBoundingClientRect' ).mockReturnValue(
 		/** @type {DOMRect} */ ( {
@@ -450,7 +458,11 @@ describe( 'createChart', () => {
 				host.querySelector( '.spr-routes-chart__toggle' )
 			);
 
-			expect( host.firstElementChild ).toBe( toggle );
+			// The toggle sits in the toolbar above the chart.
+			expect( host.firstElementChild?.className ).toBe(
+				'spr-routes-chart__tools'
+			);
+			expect( host.firstElementChild?.contains( toggle ) ).toBe( true );
 			expect( toggle.textContent ).toBe( 'Gradient' );
 			expect( toggle.title ).toBe( 'Show or hide gradient colours' );
 			expect( toggle.getAttribute( 'aria-pressed' ) ).toBe( 'false' );
@@ -577,6 +589,437 @@ describe( 'createChart', () => {
 					.host.querySelector( '[role="slider"]' )
 					?.hasAttribute( 'aria-describedby' )
 			).toBe( false );
+		} );
+	} );
+
+	describe( 'zoom (drag to zoom design note)', () => {
+		/**
+		 * A chart that can zoom, with a spy for zoom requests.
+		 *
+		 * @param {DrawOptions} [options] Further options.
+		 * @return {ReturnType<typeof draw> & {onZoom: ReturnType<typeof vi.fn>}} Chart and spies.
+		 */
+		const zoomable = ( options = {} ) => {
+			const onZoom = vi.fn();
+
+			return {
+				...draw( { onZoom, clipId: 'map-1-clip', ...options } ),
+				onZoom,
+			};
+		};
+
+		/**
+		 * A button by its accessible name.
+		 *
+		 * @param {HTMLElement} host Chart host.
+		 * @param {string}      name Accessible name.
+		 * @return {HTMLButtonElement|null} The button.
+		 */
+		const button = ( host, name ) =>
+			/** @type {HTMLButtonElement|null} */ (
+				[ ...host.querySelectorAll( 'button' ) ].find(
+					( candidate ) =>
+						( candidate.getAttribute( 'aria-label' ) ??
+							candidate.textContent ) === name
+				) ?? null
+			);
+
+		/**
+		 * Sends a pointer event to the chart surface.
+		 *
+		 * @param {HTMLElement} surface Chart surface.
+		 * @param {string}      type    Event type.
+		 * @param {number}      clientX Pointer x.
+		 * @param {string}      [kind]  Pointer type.
+		 */
+		const pointer = ( surface, type, clientX, kind = 'mouse' ) =>
+			surface.dispatchEvent(
+				new PointerEvent( type, {
+					clientX,
+					pointerType: kind,
+					button: 0,
+					pointerId: 1,
+					bubbles: true,
+				} )
+			);
+
+		/**
+		 * Screen x of a distance on a 640 px wide whole-route chart at left 100.
+		 *
+		 * @param {number} km Distance in km (of 10).
+		 * @return {number} Client x.
+		 */
+		const screenX = ( km ) => 100 + 58 + ( km / 10 ) * 568;
+
+		it( 'offers Zoom in and Zoom out beside the gradient toggle (criteria 3, 5)', () => {
+			const { host } = zoomable( {
+				gradients: true,
+				onGradientToggle: () => {},
+			} );
+			const tools = host.querySelector( '.spr-routes-chart__tools' );
+			const zoomIn = button( host, 'Zoom in on the chart' );
+			const zoomOut = button( host, 'Zoom out on the chart' );
+
+			expect( tools?.contains( zoomIn ) ).toBe( true );
+			expect( tools?.contains( zoomOut ) ).toBe( true );
+			expect(
+				tools?.contains(
+					host.querySelector( '.spr-routes-chart__toggle' )
+				)
+			).toBe( true );
+			expect( zoomIn?.type ).toBe( 'button' );
+			expect( zoomIn?.title ).toBe( 'Zoom in on the chart' );
+			expect( zoomIn?.getAttribute( 'aria-disabled' ) ).toBe( 'false' );
+			// The whole route is shown, so Zoom out can't act and says so.
+			expect( zoomOut?.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+			expect( button( host, 'Whole route' ) ).toBeNull();
+			expect(
+				host.querySelector( '.spr-routes-chart__section' )
+			).toBeNull();
+		} );
+
+		it( 'shows no zoom controls without a zoom handler or on a route under 1 km (criterion 4)', () => {
+			expect(
+				draw().host.querySelector( '.spr-routes-chart__tools' )
+			).toBeNull();
+			expect(
+				button(
+					zoomable( { profile: profile( 11, ( i ) => i, 900 ) } )
+						.host,
+					'Zoom in on the chart'
+				)
+			).toBeNull();
+		} );
+
+		it( 'zooms in around the middle, or around the marker (criterion 3)', () => {
+			const { host, chart, onZoom } = zoomable();
+
+			button( host, 'Zoom in on the chart' )?.click();
+			expect( onZoom ).toHaveBeenLastCalledWith( {
+				from: 2500,
+				to: 7500,
+			} );
+
+			// The marker at 4 km stays 40 % of the way across.
+			chart.setIndex( 4 );
+			button( host, 'Zoom in on the chart' )?.click();
+			expect( onZoom.mock.lastCall?.[ 0 ].from ).toBeCloseTo( 2000, 6 );
+			expect( onZoom.mock.lastCall?.[ 0 ].to ).toBeCloseTo( 7000, 6 );
+		} );
+
+		it( 'zooms with + and − on the focused chart (criterion 3)', () => {
+			const { chart, onZoom } = zoomable( {
+				section: { from: 2000, to: 4000 },
+			} );
+
+			for ( const key of [ '+', '=' ] ) {
+				onZoom.mockClear();
+				expect( press( chart.surface, key ).defaultPrevented ).toBe(
+					true
+				);
+				expect( onZoom ).toHaveBeenCalledWith( {
+					from: 2500,
+					to: 3500,
+				} );
+			}
+
+			expect( press( chart.surface, '-' ).defaultPrevented ).toBe( true );
+			expect( onZoom ).toHaveBeenLastCalledWith( {
+				from: 1000,
+				to: 5000,
+			} );
+		} );
+
+		it( 'zooms out step by step, or straight back to the whole route (criteria 3, 12)', () => {
+			const { host, onZoom } = zoomable( {
+				section: { from: 4000, to: 5000 },
+			} );
+			const whole = button( host, 'Whole route' );
+
+			expect( whole?.title ).toBe(
+				'Show the whole route on the chart and map'
+			);
+			expect(
+				button( host, 'Zoom out on the chart' )?.getAttribute(
+					'aria-disabled'
+				)
+			).toBe( 'false' );
+
+			button( host, 'Zoom out on the chart' )?.click();
+			expect( onZoom ).toHaveBeenLastCalledWith( {
+				from: 3500,
+				to: 5500,
+			} );
+
+			whole?.click();
+			expect( onZoom ).toHaveBeenLastCalledWith( null );
+		} );
+
+		it( "does nothing when a control that can't act is pressed (criterion 5)", () => {
+			const { host, chart, onZoom } = zoomable( {
+				section: { from: 4000, to: 4500 },
+			} );
+			const zoomIn = button( host, 'Zoom in on the chart' );
+
+			expect( zoomIn?.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+			zoomIn?.click();
+			press( chart.surface, '+' );
+			expect( onZoom ).not.toHaveBeenCalled();
+
+			const whole = zoomable();
+
+			button( whole.host, 'Zoom out on the chart' )?.click();
+			press( whole.chart.surface, '-' );
+			expect( whole.onZoom ).not.toHaveBeenCalled();
+		} );
+
+		it( 'draws only the section, with its own axes (criterion 6)', () => {
+			const { host, chart } = zoomable( {
+				section: { from: 2000, to: 7000 },
+			} );
+			const ticks = ( /** @type {string} */ axis ) =>
+				[
+					...host.querySelectorAll(
+						`.spr-routes-chart__tick--${ axis }`
+					),
+				].map( ( tick ) => tick.textContent );
+
+			expect( chart.surface.getAttribute( 'aria-valuemin' ) ).toBe( '2' );
+			expect( chart.surface.getAttribute( 'aria-valuemax' ) ).toBe( '7' );
+			// Distances along the whole route, not from the section start.
+			expect( ticks( 'x' ) ).toEqual( [ '2', '4', '6' ] );
+			// The section climbs from 20 m to 70 m, so the axis fits that.
+			expect( ticks( 'y' ) ).toEqual( [ '20', '40', '60', '80' ] );
+
+			const clip = host.querySelector( 'clipPath' );
+
+			expect( clip?.id ).toBe( 'map-1-clip' );
+			expect(
+				host
+					.querySelector( '.spr-routes-chart__line' )
+					?.parentElement?.getAttribute( 'clip-path' )
+			).toBe( 'url(#map-1-clip)' );
+		} );
+
+		it( 'keeps the minimum elevation span when zoomed (criterion 6)', () => {
+			const { host } = zoomable( {
+				section: { from: 2000, to: 3000 },
+				settings: { minElevationSpan: '100' },
+			} );
+
+			expect(
+				[
+					...host.querySelectorAll( '.spr-routes-chart__tick--y' ),
+				].map( ( tick ) => tick.textContent )
+			).toEqual( [ '-50', '0', '50', '100' ] );
+		} );
+
+		it( "redraws a section from the file's own points (criterion 6)", () => {
+			const dense = profile( 4001, ( i ) => i / 40 );
+			const count = ( /** @type {HTMLElement} */ host ) =>
+				(
+					host
+						.querySelector( '.spr-routes-chart__line' )
+						?.getAttribute( 'd' ) ?? ''
+				).split( 'L' ).length;
+
+			// 2.5 m between points: 4001–4999 m holds 399 points, plus one each side.
+			expect(
+				count(
+					zoomable( {
+						profile: dense,
+						section: { from: 4001, to: 4999 },
+					} ).host
+				)
+			).toBe( 401 );
+			expect(
+				count( zoomable( { profile: dense } ).host )
+			).toBeLessThanOrEqual( 1000 );
+		} );
+
+		it( 'moves the marker within the section with the pointer and keyboard (criterion 7)', () => {
+			// Points lie every kilometre; the section runs just beyond 2 and 8 km.
+			const { host, chart, onPosition } = zoomable( {
+				section: { from: 1999, to: 8001 },
+			} );
+
+			layout( host, 640 );
+			chart.surface.dispatchEvent(
+				new MouseEvent( 'pointermove', { clientX: 100 + 342 } )
+			);
+			expect( onPosition ).toHaveBeenLastCalledWith( 5 );
+
+			press( chart.surface, 'Home' );
+			expect( onPosition ).toHaveBeenLastCalledWith( 2 );
+			press( chart.surface, 'End' );
+			expect( onPosition ).toHaveBeenLastCalledWith( 8 );
+			press( chart.surface, 'ArrowRight' );
+			expect( onPosition ).toHaveBeenLastCalledWith( 8 );
+			press( chart.surface, 'ArrowLeft' );
+			expect( onPosition ).toHaveBeenLastCalledWith( 7 );
+		} );
+
+		it( "shows the section's distance, climbing and descent (criterion 9)", () => {
+			const { host } = zoomable( { section: { from: 2000, to: 7000 } } );
+
+			expect(
+				host.querySelector( '.spr-routes-chart__section' )?.textContent
+			).toBe( 'Section: 5.0 km · +50 m · −0 m' );
+		} );
+
+		it( 'zooms to a stretch dragged with the mouse, showing it while dragging (criterion 1)', () => {
+			const { host, chart, onZoom } = zoomable();
+
+			layout( host, 640 );
+			pointer( chart.surface, 'pointerdown', screenX( 2 ) );
+			pointer( chart.surface, 'pointermove', screenX( 7 ) );
+
+			const band = host.querySelector( '.spr-routes-chart__selection' );
+
+			expect( band?.getAttribute( 'visibility' ) ).toBe( 'visible' );
+			expect(
+				host.querySelector( '.spr-routes-chart__selection-label' )
+					?.textContent
+			).toBe( '2.0 km – 7.0 km' );
+			expect( onZoom ).not.toHaveBeenCalled();
+
+			pointer( chart.surface, 'pointerup', screenX( 7 ) );
+
+			const section = onZoom.mock.lastCall?.[ 0 ];
+
+			expect( section.from ).toBeCloseTo( 2000, 6 );
+			expect( section.to ).toBeCloseTo( 7000, 6 );
+			expect( band?.getAttribute( 'visibility' ) ).toBe( 'hidden' );
+		} );
+
+		it( "stops a drag past the chart's edges at the route's end (criterion 2)", () => {
+			const { host, chart, onZoom } = zoomable();
+
+			layout( host, 640 );
+			pointer( chart.surface, 'pointerdown', screenX( 6 ) );
+			pointer( chart.surface, 'pointermove', 5000 );
+			pointer( chart.surface, 'pointerup', 5000 );
+
+			expect( onZoom.mock.lastCall?.[ 0 ].from ).toBeCloseTo( 6000, 6 );
+			expect( onZoom.mock.lastCall?.[ 0 ].to ).toBeCloseTo( 10000, 6 );
+		} );
+
+		it( 'treats a drag under 10 pixels as a click (criterion 2)', () => {
+			const { host, chart, onZoom, onPosition } = zoomable();
+
+			layout( host, 640 );
+			pointer( chart.surface, 'pointerdown', screenX( 5 ) );
+			pointer( chart.surface, 'pointermove', screenX( 5 ) + 9 );
+			pointer( chart.surface, 'pointerup', screenX( 5 ) + 9 );
+
+			expect( onZoom ).not.toHaveBeenCalled();
+			expect( onPosition ).toHaveBeenCalledWith( 5 );
+			expect(
+				host
+					.querySelector( '.spr-routes-chart__selection' )
+					?.getAttribute( 'visibility' )
+			).toBe( 'hidden' );
+		} );
+
+		it( 'cancels a drag on Escape or when the pointer is lost (criterion 2)', () => {
+			const { host, chart, onZoom } = zoomable();
+
+			layout( host, 640 );
+			pointer( chart.surface, 'pointerdown', screenX( 2 ) );
+			pointer( chart.surface, 'pointermove', screenX( 7 ) );
+			expect( press( chart.surface, 'Escape' ).defaultPrevented ).toBe(
+				true
+			);
+			expect(
+				host
+					.querySelector( '.spr-routes-chart__selection' )
+					?.getAttribute( 'visibility' )
+			).toBe( 'hidden' );
+			pointer( chart.surface, 'pointerup', screenX( 7 ) );
+
+			pointer( chart.surface, 'pointerdown', screenX( 2 ) );
+			pointer( chart.surface, 'pointermove', screenX( 7 ) );
+			pointer( chart.surface, 'pointercancel', screenX( 7 ) );
+			pointer( chart.surface, 'pointerup', screenX( 7 ) );
+
+			expect( onZoom ).not.toHaveBeenCalled();
+			// Escape without a drag is left to the page (it leaves full screen).
+			expect( press( chart.surface, 'Escape' ).defaultPrevented ).toBe(
+				false
+			);
+		} );
+
+		it( 'leaves finger drags to move the marker, as before (criterion 5)', () => {
+			const { host, chart, onZoom, onPosition } = zoomable();
+
+			layout( host, 640 );
+			pointer( chart.surface, 'pointerdown', screenX( 2 ), 'touch' );
+			pointer( chart.surface, 'pointermove', screenX( 7 ), 'touch' );
+			pointer( chart.surface, 'pointerup', screenX( 7 ), 'touch' );
+
+			expect( onZoom ).not.toHaveBeenCalled();
+			expect( onPosition ).toHaveBeenLastCalledWith( 7 );
+		} );
+
+		it( 'redraws a zoomed 200,000-point route within 100 ms (criterion 15)', () => {
+			// 200,000 points (the upload limit) about 2.2 m apart, rolling hills.
+			const big = buildProfile( {
+				name: '',
+				segments: [
+					Array.from( { length: 200000 }, ( _, i ) => ( {
+						lat: 21 + i * 2e-5,
+						lon: 120,
+						ele: 100 + 50 * Math.sin( i / 500 ),
+						time: null,
+					} ) ),
+				],
+				waypoints: [],
+				emptySegments: 0,
+			} );
+			// Gradients are worked out once per page, not on each zoom.
+			const { gradients, bands } = gradientsFor( big );
+			const settings = config().settings;
+			const formatter = createFormatter( {
+				locale: 'en-AU',
+				distanceUnit: 'km',
+				elevationUnit: 'm',
+				durationText: STRINGS.duration,
+				notAvailable: '—',
+			} );
+			const host = document.createElement( 'div' );
+			const times = [ 1, 2, 3 ].map( () => {
+				const started = performance.now();
+
+				createChart( host, {
+					profile: big,
+					settings,
+					formatter,
+					strings: STRINGS,
+					onPosition: () => {},
+					gradients,
+					bands,
+					showGradient: true,
+					section: { from: 100000, to: 250000 },
+					onZoom: () => {},
+					clipId: 'big-clip',
+				} );
+
+				return performance.now() - started;
+			} );
+
+			// The fastest of three, so a pause elsewhere on the machine can't fail it.
+			expect( Math.min( ...times ) ).toBeLessThan( 100 );
+		} );
+
+		it( 'keeps the pointer while dragging, so a drag can leave the chart', () => {
+			const { host, chart } = zoomable();
+			const capture = vi.fn();
+
+			chart.surface.setPointerCapture = capture;
+			layout( host, 640 );
+			pointer( chart.surface, 'pointerdown', screenX( 2 ) );
+
+			expect( capture ).toHaveBeenCalledWith( 1 );
 		} );
 	} );
 } );

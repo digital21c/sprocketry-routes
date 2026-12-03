@@ -143,7 +143,9 @@ test.describe( 'distance markers and arrows (criteria 7, 8, 9)', () => {
 		expect( labels[ 0 ] ).toMatch( /^\d+ km along the route$/ );
 
 		const before = await markers.count();
-		await viewer.getByRole( 'button', { name: 'Zoom in' } ).click();
+		await viewer
+			.getByRole( 'button', { name: 'Zoom in', exact: true } )
+			.click();
 		await expect
 			.poll( async () => {
 				const values = await markers.allTextContents();

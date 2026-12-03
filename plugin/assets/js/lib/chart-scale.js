@@ -72,19 +72,28 @@ export function elevationAxis( low, high, minSpan ) {
 }
 
 /**
- * Distance axis from zero to the route length.
+ * Distance axis from the start of the route (or of a section) to its end.
  *
- * The last tick may fall short of the end; the axis still ends at the route
- * length so the profile fills the chart.
+ * The ticks fall at round distances, so the first and last may fall short of
+ * the ends; the axis still spans exactly start to end, so the profile fills
+ * the chart.
  *
- * @param {number} total Route length, in the display unit (greater than zero).
+ * @param {number} total   End, in the display unit (greater than start).
+ * @param {number} [start] Start, in the display unit; 0 for the whole route.
  * @return {Axis} The axis, with about four ticks.
  */
-export function distanceAxis( total ) {
-	const step = niceStep( total / 4 );
-	const last = Math.floor( total / step ) * step;
+export function distanceAxis( total, start = 0 ) {
+	const step = niceStep( ( total - start ) / 4 );
+	// The allowance keeps a tick exactly at the start despite rounding (0.6 / 0.2).
+	const first = Math.ceil( start / step - 1e-9 ) * step;
+	const last = Math.floor( total / step + 1e-9 ) * step;
 
-	return { min: 0, max: total, step, ticks: ticksBetween( 0, last, step ) };
+	return {
+		min: start,
+		max: total,
+		step,
+		ticks: ticksBetween( first, last, step ),
+	};
 }
 
 /**

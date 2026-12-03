@@ -86,6 +86,20 @@ describe( 'distanceAxis', () => {
 			0, 0.2, 0.4, 0.6, 0.8,
 		] );
 	} );
+
+	it( 'covers a section of the route, with ticks at round distances inside it', () => {
+		const axis = distanceAxis( 25.5, 12 );
+
+		expect( axis ).toMatchObject( { min: 12, max: 25.5, step: 5 } );
+		expect( axis.ticks ).toEqual( [ 15, 20, 25 ] );
+	} );
+
+	it( 'keeps a tick that falls exactly on the section start despite rounding', () => {
+		// 0.6 / 0.2 is 2.9999999999999996 in floating point.
+		expect( distanceAxis( 1.4, 0.6 ).ticks ).toEqual( [
+			0.6, 0.8, 1, 1.2, 1.4,
+		] );
+	} );
 } );
 
 describe( 'indexAtDistance', () => {

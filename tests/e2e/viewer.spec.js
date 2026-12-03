@@ -277,7 +277,9 @@ test.describe( 'map controls (criteria 14–18, 33)', () => {
 		const viewer = parts( page, KENTING );
 		const initial = await viewer.scale.textContent();
 
-		await viewer.root.getByRole( 'button', { name: 'Zoom in' } ).click();
+		await viewer.root
+			.getByRole( 'button', { name: 'Zoom in', exact: true } )
+			.click();
 		await expect( viewer.scale ).not.toHaveText( initial ?? '' );
 
 		await viewer.root
@@ -397,21 +399,30 @@ test.describe( 'map controls (criteria 14–18, 33)', () => {
 			'Reset map view',
 			'Show map full screen',
 			'Gradient',
+			'Zoom in on the chart',
+			'Zoom out on the chart',
 		] ) {
-			await expect( root.getByRole( 'button', { name } ) ).toHaveCount(
-				1
-			);
+			await expect(
+				root.getByRole( 'button', { name, exact: true } )
+			).toHaveCount( 1 );
 		}
 
 		await expect(
 			root.getByRole( 'slider', { name: /Elevation chart/ } )
 		).toHaveCount( 1 );
-		// Tab order below the map: Download, the Gradient toggle (since 0.7.0), then the chart.
+		// Tab order below the map: Download, the Gradient toggle (since 0.7.0),
+		// the chart's zoom buttons (since 0.9.0), then the chart.
 		await root.getByRole( 'link', { name: 'Download GPX' } ).focus();
-		await page.keyboard.press( 'Tab' );
-		await expect(
-			root.getByRole( 'button', { name: 'Gradient' } )
-		).toBeFocused();
+
+		for ( const name of [
+			'Gradient',
+			'Zoom in on the chart',
+			'Zoom out on the chart',
+		] ) {
+			await page.keyboard.press( 'Tab' );
+			await expect( root.getByRole( 'button', { name } ) ).toBeFocused();
+		}
+
 		await page.keyboard.press( 'Tab' );
 		await expect( root.getByRole( 'slider' ) ).toBeFocused();
 	} );

@@ -37,6 +37,7 @@ A keyed provider's API key is in the source of every page with a map while that 
 - No public (logged-out) AJAX or REST endpoints.
 - No outbound HTTP requests from the server.
 - No custom users, roles, sessions, cookies or database tables.
+- No state in the page address: chart zoom (0.9.0) works entirely in the browser from the already-loaded file, with no request, stored data or request parameter.
 
 ## Browser-side parsing
 

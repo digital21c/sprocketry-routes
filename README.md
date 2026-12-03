@@ -57,6 +57,8 @@ Settings are worked out each time a page is shown, in this order (later wins): b
 
 `[gpx-view category="…"]` without `gpx-file` shows a list of download links for that category's files.
 
+**Zooming the chart:** readers can drag across the elevation chart with a mouse, use the "Zoom in" and "Zoom out" buttons above it, or press `+` and `−` with the chart focused. The chart and the map then show that stretch of the route (at least 500 m), with its distance, climbing and descent under the chart; "Whole route" goes back. Routes under 1 km have no zoom. Zoom is never saved and needs no setting.
+
 ## Shortcode check
 
 **GPX Files → Shortcode check** (editors and administrators) lists every map on the site that has a problem, with the same message the post shows to editors: missing files or categories, invalid attributes, unknown presets or providers, and problems inside the GPX files themselves. Tick "Show maps without problems too" for a full list of which posts use which files. GPX files that no post uses are listed at the bottom. The page changes nothing; fix problems in the post editor.

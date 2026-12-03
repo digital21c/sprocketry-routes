@@ -6,6 +6,10 @@
  * is the distance along the route, and its value text is the readout
  * ("23.4 km · 85 m"), so screen readers announce moves made with the keyboard.
  *
+ * It can show one stretch of the route (the section) instead of the whole
+ * route. The chart only asks to zoom (onZoom); the viewer decides and redraws
+ * it (drag to zoom design note).
+ *
  * @module viewer/chart
  */
 
@@ -25,6 +29,18 @@ import {
 	toElevationUnit,
 } from '../lib/format.js';
 import { SECTION_METRES, bandRuns } from '../lib/gradient.js';
+import {
+	CLICK_PIXELS,
+	canZoom,
+	canZoomIn,
+	drawRange,
+	fitSection,
+	innerRange,
+	sectionElevations,
+	sectionFigures,
+	zoomIn,
+	zoomOut,
+} from '../lib/zoom.js';
 
 /** @typedef {import('../lib/profile.js').Profile} Profile */
 /** @typedef {import('../lib/profile.js').ProfilePoint} ProfilePoint */
@@ -34,6 +50,7 @@ import { SECTION_METRES, bandRuns } from '../lib/gradient.js';
 /** @typedef {import('../lib/gradient.js').Band} Band */
 /** @typedef {import('../lib/gradient.js').BandScale} BandScale */
 /** @typedef {import('../lib/gradient.js').BandRange} BandRange */
+/** @typedef {import('../lib/zoom.js').Section} Section */
 
 /**
  * Translation key of each band's legend entry.
@@ -65,24 +82,27 @@ const PLOT = Object.freeze( {
 /** Most points drawn; the linked dot still uses every point. */
 const MAX_DRAWN_POINTS = 1000;
 
-/** Fraction of the route moved by one arrow-key press. */
+/** Fraction of the stretch shown moved by one arrow-key press. */
 const KEY_STEP = 0.01;
 
 /**
  * Options for a chart.
  *
  * @typedef {Object} ChartOptions
- * @property {Profile}                 profile            Route profile (must have elevation data).
- * @property {ViewerSettings}          settings           Display settings.
- * @property {Formatter}               formatter          Number formatting.
- * @property {Record<string, string>}  strings            Translated text.
- * @property {(index: number) => void} onPosition         Called with the point index whenever the position changes.
- * @property {Profile}                 [background]       Another profile drawn as a thin grey line behind the main one (the upload preview's original track).
- * @property {Gradients|null}          [gradients]        Gradients along the route, shown in the readout.
- * @property {BandScale|null}          [bands]            The ride's bands, for colouring.
- * @property {boolean}                 [showGradient]     Whether gradient colours, legend and note are shown.
- * @property {() => void}              [onGradientToggle] Called when the reader presses the gradient toggle; without it there is no toggle.
- * @property {string}                  [summaryId]        Id of the element describing the chart in words, for screen readers.
+ * @property {Profile}                         profile            Route profile (must have elevation data).
+ * @property {ViewerSettings}                  settings           Display settings.
+ * @property {Formatter}                       formatter          Number formatting.
+ * @property {Record<string, string>}          strings            Translated text.
+ * @property {(index: number) => void}         onPosition         Called with the point index whenever the position changes.
+ * @property {Profile}                         [background]       Another profile drawn as a thin grey line behind the main one (the upload preview's original track).
+ * @property {Gradients|null}                  [gradients]        Gradients along the route, shown in the readout.
+ * @property {BandScale|null}                  [bands]            The ride's bands, for colouring.
+ * @property {boolean}                         [showGradient]     Whether gradient colours, legend and note are shown.
+ * @property {() => void}                      [onGradientToggle] Called when the reader presses the gradient toggle; without it there is no toggle.
+ * @property {string}                          [summaryId]        Id of the element describing the chart in words, for screen readers.
+ * @property {Section|null}                    [section]          Stretch of the route to show; the whole route without it.
+ * @property {(section: Section|null) => void} [onZoom]           Called with the stretch the reader asks to see (null for the whole route); without it the chart can't zoom.
+ * @property {string}                          [clipId]           Id, unique on the page, for the clip path that keeps a section's line inside the chart.
  */
 
 /**
@@ -237,6 +257,58 @@ function toggleButton( on, onToggle, strings ) {
 }
 
 /**
+ * A magnifier icon with a plus or minus sign, for the zoom buttons.
+ *
+ * @param {boolean} plus Whether the sign is a plus.
+ * @return {SVGElement} The icon.
+ */
+function magnifier( plus ) {
+	const icon = svg( 'svg', {
+		class: 'spr-routes-chart__button-icon',
+		viewBox: '0 0 16 16',
+		'aria-hidden': 'true',
+	} );
+
+	svg( 'circle', { cx: 6.5, cy: 6.5, r: 5 }, icon );
+	svg(
+		'path',
+		{ d: `M10 10L15 15M4 6.5H9${ plus ? 'M6.5 4V9' : '' }` },
+		icon
+	);
+
+	return icon;
+}
+
+/**
+ * A button above the chart. A button that can't act stays focusable but is
+ * marked aria-disabled, so keyboard users keep their place and hear why.
+ *
+ * @param {string}     name     Accessible name and tooltip.
+ * @param {string}     modifier CSS modifier.
+ * @param {Node}       content  Icon or text.
+ * @param {boolean}    disabled Whether the button can't act now.
+ * @param {() => void} onPress  Called when pressed while enabled.
+ * @return {HTMLButtonElement} The button.
+ */
+function chartButton( name, modifier, content, disabled, onPress ) {
+	const button = document.createElement( 'button' );
+
+	button.type = 'button';
+	button.className = `spr-routes-chart__button spr-routes-chart__button--${ modifier }`;
+	button.title = name;
+	button.setAttribute( 'aria-label', name );
+	button.setAttribute( 'aria-disabled', String( disabled ) );
+	button.append( content );
+	button.addEventListener( 'click', () => {
+		if ( ! disabled ) {
+			onPress();
+		}
+	} );
+
+	return button;
+}
+
+/**
  * Draws the chart into a host element.
  *
  * @param {HTMLElement}  host    Empty element to draw into.
@@ -256,12 +328,19 @@ export function createChart( host, options ) {
 		showGradient = false,
 		onGradientToggle,
 		summaryId,
+		onZoom,
+		clipId,
 	} = options;
 	const coloured = showGradient && Boolean( gradients ) && Boolean( bands );
 	const { distanceUnit, elevationUnit } = settings;
 	const points = profile.points;
 	const distances = points.map( ( point ) => point.distance );
 	const totalMetres = profile.totals.distance;
+	const zoomable = Boolean( onZoom ) && canZoom( totalMetres );
+	/** The section shown, or null for the whole route. */
+	const view = zoomable ? ( options.section ?? null ) : null;
+	const inner = view ? innerRange( distances, view ) : null;
+	const heights = view ? sectionElevations( points, view ) : null;
 
 	// The axis spans the longer of the two profiles: in the upload preview the
 	// original track is a little longer than the reduced one, because reduction
@@ -270,22 +349,33 @@ export function createChart( host, options ) {
 		totalMetres,
 		background?.totals.distance ?? 0
 	);
-	const xAxis = distanceAxis(
-		Math.max( toDistanceUnit( axisMetres, distanceUnit ), Number.EPSILON )
-	);
+	const xAxis = view
+		? distanceAxis(
+				toDistanceUnit( view.to, distanceUnit ),
+				toDistanceUnit( view.from, distanceUnit )
+			)
+		: distanceAxis(
+				Math.max(
+					toDistanceUnit( axisMetres, distanceUnit ),
+					Number.EPSILON
+				)
+			);
+	// A section's elevation axis fits the section (decision Q3).
 	const yAxis = elevationAxis(
 		toElevationUnit(
-			Math.min(
-				profile.totals.minElevation ?? 0,
-				background?.totals.minElevation ?? Number.POSITIVE_INFINITY
-			),
+			heights?.min ??
+				Math.min(
+					profile.totals.minElevation ?? 0,
+					background?.totals.minElevation ?? Number.POSITIVE_INFINITY
+				),
 			elevationUnit
 		),
 		toElevationUnit(
-			Math.max(
-				profile.totals.maxElevation ?? 0,
-				background?.totals.maxElevation ?? Number.NEGATIVE_INFINITY
-			),
+			heights?.max ??
+				Math.max(
+					profile.totals.maxElevation ?? 0,
+					background?.totals.maxElevation ?? Number.NEGATIVE_INFINITY
+				),
 			elevationUnit
 		),
 		settings.minElevationSpan
@@ -324,7 +414,16 @@ export function createChart( host, options ) {
 	surface.tabIndex = 0;
 	surface.setAttribute( 'role', 'slider' );
 	surface.setAttribute( 'aria-label', translated( strings, 'chartLabel' ) );
-	surface.setAttribute( 'aria-valuemin', '0' );
+	surface.setAttribute(
+		'aria-valuemin',
+		String(
+			view
+				? Number(
+						toDistanceUnit( view.from, distanceUnit ).toFixed( 2 )
+					)
+				: 0
+		)
+	);
 	// A slider always has a value; it starts at the beginning (code review CR-35).
 	surface.setAttribute( 'aria-valuenow', '0' );
 
@@ -332,11 +431,16 @@ export function createChart( host, options ) {
 		surface.setAttribute( 'aria-describedby', summaryId );
 	}
 
-	// The slider moves along the main profile only, so its range is that profile's length.
+	// The slider moves along the main profile only, so its range is that
+	// profile's length, or the section shown.
 	surface.setAttribute(
 		'aria-valuemax',
 		String(
-			Number( toDistanceUnit( totalMetres, distanceUnit ).toFixed( 2 ) )
+			Number(
+				toDistanceUnit( view?.to ?? totalMetres, distanceUnit ).toFixed(
+					2
+				)
+			)
 		)
 	);
 
@@ -429,19 +533,17 @@ export function createChart( host, options ) {
 	);
 
 	/**
-	 * SVG path through a downsampled set of a profile's points with elevation.
+	 * SVG path through some of a profile's points, skipping those without elevation.
 	 *
-	 * @param {Profile} source Profile to draw.
+	 * @param {Profile}  source  Profile to draw.
+	 * @param {number[]} indices Points to draw, in order.
 	 * @return {{line: string, first: number|undefined, last: number|undefined}} The path, and the first and last distances drawn.
 	 */
-	const pathFor = ( source ) => {
+	const pathFor = ( source, indices ) => {
 		/** @type {{distance: number, ele: number}[]} */
 		const drawn = [];
 
-		for ( const index of downsample(
-			source.points.map( ( point ) => point.distance ),
-			MAX_DRAWN_POINTS
-		) ) {
+		for ( const index of indices ) {
 			const point = source.points[ index ];
 
 			if ( point && point.ele !== null ) {
@@ -463,24 +565,64 @@ export function createChart( host, options ) {
 		};
 	};
 
+	// A section is drawn from the file's own points within it, plus one each
+	// side so the line reaches the edges, where the clip path cuts it.
+	let drawnIndices;
+
+	if ( view ) {
+		const { start, end } = drawRange( distances, view );
+
+		drawnIndices = downsample(
+			distances.slice( start, end + 1 ),
+			MAX_DRAWN_POINTS
+		).map( ( index ) => index + start );
+	} else {
+		drawnIndices = downsample( distances, MAX_DRAWN_POINTS );
+	}
+
+	/** @type {Element} */
+	let layer = root;
+
+	if ( view && clipId ) {
+		const clip = svg( 'clipPath', { id: clipId }, svg( 'defs', {}, root ) );
+
+		svg(
+			'rect',
+			{
+				x: PLOT.left,
+				y: PLOT.top,
+				width: PLOT.right - PLOT.left,
+				height: PLOT.bottom - PLOT.top,
+			},
+			clip
+		);
+		layer = svg( 'g', { 'clip-path': `url(#${ clipId })` }, root );
+	}
+
 	if ( background ) {
 		svg(
 			'path',
 			{
-				d: pathFor( background ).line,
+				d: pathFor(
+					background,
+					downsample(
+						background.points.map( ( point ) => point.distance ),
+						MAX_DRAWN_POINTS
+					)
+				).line,
 				class: 'spr-routes-chart__background',
 			},
-			root
+			layer
 		);
 	}
 
 	// The profile line and the area beneath it.
-	const { line, first, last } = pathFor( profile );
+	const { line, first, last } = pathFor( profile, drawnIndices );
 
 	if ( first !== undefined && last !== undefined ) {
 		if ( coloured && gradients && bands ) {
 			// One filled shape per run of points in the same gradient band.
-			const drawn = downsample( distances, MAX_DRAWN_POINTS ).filter(
+			const drawn = drawnIndices.filter(
 				( index ) => points[ index ]?.ele !== null
 			);
 
@@ -514,7 +656,7 @@ export function createChart( host, options ) {
 						}L${ xOf( start ).toFixed( 1 ) },${ PLOT.bottom }Z`,
 						class: `spr-routes-chart__band spr-routes-chart__band--${ run.band }`,
 					},
-					root
+					layer
 				);
 			}
 		} else {
@@ -526,12 +668,33 @@ export function createChart( host, options ) {
 					}L${ xOf( first ).toFixed( 1 ) },${ PLOT.bottom }Z`,
 					class: 'spr-routes-chart__area',
 				},
-				root
+				layer
 			);
 		}
 
-		svg( 'path', { d: line, class: 'spr-routes-chart__line' }, root );
+		svg( 'path', { d: line, class: 'spr-routes-chart__line' }, layer );
 	}
+
+	// The stretch being dragged over, with its ends, hidden until a drag.
+	const selection = svg(
+		'g',
+		{ class: 'spr-routes-chart__selection', visibility: 'hidden' },
+		root
+	);
+	const selectionBand = svg(
+		'rect',
+		{
+			y: PLOT.top,
+			height: PLOT.bottom - PLOT.top,
+			class: 'spr-routes-chart__selection-band',
+		},
+		selection
+	);
+	const selectionLabel = label(
+		'',
+		{ y: PLOT.top - 3, class: 'spr-routes-chart__selection-label' },
+		selection
+	);
 
 	// Position marker and readout, hidden until the first move.
 	const marker = svg(
@@ -567,11 +730,82 @@ export function createChart( host, options ) {
 
 	/** @type {Element[]} */
 	const parts = [ surface ];
+	/** @type {Element[]} */
+	const tools = [];
 
 	if ( onGradientToggle && gradients && bands ) {
-		parts.unshift(
-			toggleButton( showGradient, onGradientToggle, strings )
+		tools.push( toggleButton( showGradient, onGradientToggle, strings ) );
+	}
+
+	let current = -1;
+
+	/**
+	 * The marker's distance along the route, if it is shown.
+	 *
+	 * @return {number|null} Metres, or null.
+	 */
+	const markerMetres = () =>
+		current < 0 ? null : ( points[ current ]?.distance ?? null );
+
+	if ( zoomable && onZoom ) {
+		tools.push(
+			chartButton(
+				translated( strings, 'chartZoomIn' ),
+				'zoom-in',
+				magnifier( true ),
+				! canZoomIn( view, totalMetres ),
+				() => onZoom( zoomIn( view, markerMetres(), totalMetres ) )
+			),
+			chartButton(
+				translated( strings, 'chartZoomOut' ),
+				'zoom-out',
+				magnifier( false ),
+				! view,
+				() => onZoom( zoomOut( view, totalMetres ) )
+			)
 		);
+
+		if ( view ) {
+			const whole = chartButton(
+				translated( strings, 'wholeRouteHint' ),
+				'whole',
+				document.createTextNode( translated( strings, 'wholeRoute' ) ),
+				false,
+				() => onZoom( null )
+			);
+
+			// Named by its visible text, so speech input reaches it (WCAG 2.5.3).
+			whole.setAttribute(
+				'aria-label',
+				translated( strings, 'wholeRoute' )
+			);
+			tools.push( whole );
+		}
+	}
+
+	if ( tools.length > 0 ) {
+		const bar = document.createElement( 'div' );
+
+		bar.className = 'spr-routes-chart__tools';
+		bar.append( ...tools );
+		parts.unshift( bar );
+	}
+
+	// The section's own figures (decision Q4).
+	if ( view ) {
+		const figures = sectionFigures( points, view );
+		const figuresLine = document.createElement( 'p' );
+
+		figuresLine.className = 'spr-routes-chart__section';
+		figuresLine.textContent = fill(
+			translated( strings, 'sectionFigures' ),
+			{
+				distance: formatter.distance( figures.distance ),
+				gain: formatter.elevation( figures.gain ),
+				loss: formatter.elevation( figures.loss ),
+			}
+		);
+		parts.push( figuresLine );
 	}
 
 	if ( coloured && bands ) {
@@ -586,7 +820,14 @@ export function createChart( host, options ) {
 
 	host.replaceChildren( ...parts );
 
-	let current = -1;
+	/**
+	 * Keeps a point index inside the section shown, when it has points.
+	 *
+	 * @param {number} index Point index.
+	 * @return {number} The index, moved inside the section if needed.
+	 */
+	const withinView = ( index ) =>
+		inner ? Math.min( inner.last, Math.max( inner.first, index ) ) : index;
 
 	/**
 	 * Moves the position to a point and reports it.
@@ -659,36 +900,125 @@ export function createChart( host, options ) {
 	 * @param {number} metres Distance along the route.
 	 */
 	const setDistance = ( metres ) =>
-		setIndex( indexAtDistance( distances, metres ) );
+		setIndex( withinView( indexAtDistance( distances, metres ) ) );
+
+	/**
+	 * The drawing's x coordinate under a pointer.
+	 *
+	 * @param {PointerEvent} event Pointer event.
+	 * @return {number} SVG x.
+	 */
+	const xAt = ( event ) =>
+		toDrawingX(
+			event.clientX,
+			root.getBoundingClientRect(),
+			WIDTH,
+			HEIGHT
+		) ?? PLOT.left;
+
+	/**
+	 * Distance along the route at a drawing x, kept to the stretch shown.
+	 *
+	 * @param {number} x SVG x.
+	 * @return {number} Metres.
+	 */
+	const metresAt = ( x ) =>
+		fromDistanceUnit(
+			fromPixel( x, xAxis, PLOT.left, PLOT.right ),
+			distanceUnit
+		);
 
 	/**
 	 * Handles a pointer (mouse, pen or finger) over the chart.
 	 *
 	 * @param {PointerEvent} event Pointer event.
 	 */
-	const onPointer = ( event ) => {
-		const x =
-			toDrawingX(
-				event.clientX,
-				root.getBoundingClientRect(),
-				WIDTH,
-				HEIGHT
-			) ?? PLOT.left;
+	const onPointer = ( event ) => setDistance( metresAt( xAt( event ) ) );
 
-		setDistance(
-			fromDistanceUnit(
-				fromPixel( x, xAxis, PLOT.left, PLOT.right ),
-				distanceUnit
-			)
-		);
+	/**
+	 * A mouse drag in progress: where it started, and whether it has moved far
+	 * enough to count as a drag rather than a click.
+	 *
+	 * @type {{x: number, clientX: number, moved: boolean}|null}
+	 */
+	let drag = null;
+
+	/** Ends a drag without zooming. */
+	const cancelDrag = () => {
+		drag = null;
+		selection.setAttribute( 'visibility', 'hidden' );
 	};
 
-	surface.addEventListener( 'pointermove', onPointer );
-	surface.addEventListener( 'pointerdown', onPointer );
+	surface.addEventListener( 'pointerdown', ( event ) => {
+		onPointer( event );
+
+		// Only mice drag to zoom; a finger dragging moves the marker, as before.
+		if ( zoomable && event.pointerType === 'mouse' && event.button === 0 ) {
+			drag = { x: xAt( event ), clientX: event.clientX, moved: false };
+			// Keep receiving the pointer, so a drag can end beyond the chart.
+			surface.setPointerCapture?.( event.pointerId );
+		}
+	} );
+
+	surface.addEventListener( 'pointermove', ( event ) => {
+		onPointer( event );
+
+		if ( ! drag ) {
+			return;
+		}
+
+		drag.moved ||= Math.abs( event.clientX - drag.clientX ) >= CLICK_PIXELS;
+
+		if ( drag.moved ) {
+			const ends = [ drag.x, xAt( event ) ].map( ( x ) =>
+				Math.min( PLOT.right, Math.max( PLOT.left, x ) )
+			);
+			const left = Math.min( ...ends );
+			const right = Math.max( ...ends );
+
+			selectionBand.setAttribute( 'x', left.toFixed( 1 ) );
+			selectionBand.setAttribute(
+				'width',
+				( right - left ).toFixed( 1 )
+			);
+			selectionLabel.setAttribute(
+				'x',
+				( ( left + right ) / 2 ).toFixed( 1 )
+			);
+			selectionLabel.textContent = fill(
+				translated( strings, 'dragRange' ),
+				{
+					from: formatter.distance( metresAt( left ) ),
+					to: formatter.distance( metresAt( right ) ),
+				}
+			);
+			selection.setAttribute( 'visibility', 'visible' );
+		}
+	} );
+
+	surface.addEventListener( 'pointerup', ( event ) => {
+		const finished = drag;
+
+		cancelDrag();
+
+		if ( finished?.moved && onZoom ) {
+			onZoom(
+				fitSection(
+					metresAt( finished.x ),
+					metresAt( xAt( event ) ),
+					totalMetres
+				)
+			);
+		}
+	} );
+
+	surface.addEventListener( 'pointercancel', cancelDrag );
 
 	surface.addEventListener( 'keydown', ( event ) => {
-		const here = current < 0 ? 0 : ( points[ current ]?.distance ?? 0 );
-		const step = totalMetres * KEY_STEP;
+		const from = view?.from ?? 0;
+		const to = view?.to ?? totalMetres;
+		const here = markerMetres() ?? from;
+		const step = ( to - from ) * KEY_STEP;
 
 		/** @type {Record<string, number>} */
 		const directions = {
@@ -699,22 +1029,40 @@ export function createChart( host, options ) {
 		};
 		const direction = directions[ event.key ];
 
-		if ( event.key === 'Home' || event.key === 'End' ) {
+		if ( event.key === 'Escape' && drag ) {
 			event.preventDefault();
-			setIndex( event.key === 'Home' ? 0 : points.length - 1 );
+			cancelDrag();
+		} else if ( event.key === 'Home' || event.key === 'End' ) {
+			event.preventDefault();
+			setIndex(
+				withinView( event.key === 'Home' ? 0 : points.length - 1 )
+			);
 		} else if ( direction !== undefined ) {
 			event.preventDefault();
 
 			const target = Math.min(
-				totalMetres,
-				Math.max( 0, here + direction * step )
+				to,
+				Math.max( from, here + direction * step )
 			);
 			const next = indexAtDistance( distances, target );
-
-			const from = Math.max( current, 0 );
+			const start = Math.max( current, 0 );
 
 			// On sparse routes 1 % may not reach the next point; always move at least one.
-			setIndex( next === from ? from + direction : next );
+			setIndex( withinView( next === start ? start + direction : next ) );
+		} else if (
+			zoomable &&
+			onZoom &&
+			[ '+', '=', '-' ].includes( event.key )
+		) {
+			event.preventDefault();
+
+			if ( event.key === '-' ) {
+				if ( view ) {
+					onZoom( zoomOut( view, totalMetres ) );
+				}
+			} else if ( canZoomIn( view, totalMetres ) ) {
+				onZoom( zoomIn( view, markerMetres(), totalMetres ) );
+			}
 		}
 	} );
 
