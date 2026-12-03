@@ -27,44 +27,84 @@ final class Strings {
 	 */
 	public static function for_browser(): array {
 		return array(
-			'unavailable'      => self::unavailable(),
-			'noElevation'      => __( 'No elevation data in this track.', 'sprocketry-routes' ),
-			'chartLabel'       => __( 'Elevation chart. Use the left and right arrow keys to move along the route.', 'sprocketry-routes' ),
-			'distanceAxis'     => __( 'Distance', 'sprocketry-routes' ),
-			'elevationAxis'    => __( 'Elevation', 'sprocketry-routes' ),
+			'unavailable'        => self::unavailable(),
+			'noElevation'        => __( 'No elevation data in this track.', 'sprocketry-routes' ),
+			'chartLabel'         => __( 'Elevation chart. Use the left and right arrow keys to move along the route.', 'sprocketry-routes' ),
+			'distanceAxis'       => __( 'Distance', 'sprocketry-routes' ),
+			'elevationAxis'      => __( 'Elevation', 'sprocketry-routes' ),
 			/* translators: Readout shown while hovering the chart. {distance} and {elevation} are filled in, e.g. "23.4 km · 85 m". */
-			'readout'          => __( '{distance} · {elevation}', 'sprocketry-routes' ),
+			'readout'            => __( '{distance} · {elevation}', 'sprocketry-routes' ),
+			/* translators: Readout with the gradient, e.g. "23.4 km · 85 m · 6%". */
+			'readoutGradient'    => __( '{distance} · {elevation} · {gradient}', 'sprocketry-routes' ),
+			'legendTitle'        => __( 'Gradient', 'sprocketry-routes' ),
+			/* translators: Name of the steepest descending gradient band, shown in the chart legend. */
+			'bandDescent3'       => __( 'Steep descent', 'sprocketry-routes' ),
+			'bandDescent2'       => __( 'Descent', 'sprocketry-routes' ),
+			'bandDescent1'       => __( 'Gentle descent', 'sprocketry-routes' ),
+			'bandFlat'           => __( 'Flat', 'sprocketry-routes' ),
+			'bandClimb1'         => __( 'Gentle climb', 'sprocketry-routes' ),
+			'bandClimb2'         => __( 'Climb', 'sprocketry-routes' ),
+			/* translators: Name of the steepest climbing gradient band, shown in the chart legend. */
+			'bandClimb3'         => __( 'Steep climb', 'sprocketry-routes' ),
+			/* translators: Legend entry. {name} is a band name; {from} and {to} are gradients, e.g. "Climb (5% to 8%)". */
+			'rangeBetween'       => __( '{name} ({from} to {to})', 'sprocketry-routes' ),
+			/* translators: Legend entry for the steepest climbing band used. {name} is a band name; {from} is a gradient, e.g. "Steep climb (8% and over)". */
+			'rangeClimbOpen'     => __( '{name} ({from} and over)', 'sprocketry-routes' ),
+			/* translators: Legend entry for the steepest descending band used. {name} is a band name; {from} is a gradient, e.g. "Steep descent (-7% or steeper)". */
+			'rangeDescentOpen'   => __( '{name} ({from} or steeper)', 'sprocketry-routes' ),
+			/* translators: Text of the button that shows or hides gradient colours on the chart. */
+			'gradientToggle'     => __( 'Gradient', 'sprocketry-routes' ),
+			'gradientToggleHint' => __( 'Show or hide gradient colours', 'sprocketry-routes' ),
+			/* translators: Note under the gradient legend. {span} is a length with unit, e.g. "200 m". */
+			'gradientNote'       => __( 'Gradients are worked out over {span} sections.', 'sprocketry-routes' ),
+			/* translators: Screen-reader name of a distance marker on the map, e.g. "10 km". */
+			'markerLabel'        => __( '{distance} along the route', 'sprocketry-routes' ),
+			'unitSwitch'         => __( 'Show distances in miles and feet', 'sprocketry-routes' ),
+			/* translators: Text of the units button: the two units it switches between. */
+			'unitSwitchText'     => __( 'km / mi', 'sprocketry-routes' ),
+			/* translators: Chart summary for screen readers. {distance} is a distance with unit. */
+			'summaryRoute'       => __( 'Elevation profile of {distance}.', 'sprocketry-routes' ),
+			/* translators: Chart summary. {start} and {finish} are elevations with unit. */
+			'summaryEnds'        => __( 'Starts at {start} and finishes at {finish}.', 'sprocketry-routes' ),
+			/* translators: Chart summary. {low} and {high} are elevations; {lowAt} and {highAt} are distances along the route. */
+			'summaryExtremes'    => __( 'Lowest point {low} at {lowAt}; highest point {high} at {highAt}.', 'sprocketry-routes' ),
+			/* translators: Chart summary. {gain} and {loss} are elevations with unit. */
+			'summaryClimb'       => __( 'Total climb {gain}, total descent {loss}.', 'sprocketry-routes' ),
+			/* translators: Chart summary. {gradient} is a percentage; {at} is a distance along the route. */
+			'summarySteepest'    => __( 'Steepest section {gradient} at {at}.', 'sprocketry-routes' ),
+			/* translators: Chart summary when the file has no elevations. {distance} is a distance with unit. */
+			'summaryNoElevation' => __( 'Route of {distance}. This track has no elevation data.', 'sprocketry-routes' ),
 			/* translators: Duration, e.g. "5 h 46 min". {hours} and {minutes} are numbers. */
-			'duration'         => __( '{hours} h {minutes} min', 'sprocketry-routes' ),
-			'notAvailable'     => '—',
-			'resetView'        => __( 'Reset map view', 'sprocketry-routes' ),
-			'enterFullscreen'  => __( 'Show map full screen', 'sprocketry-routes' ),
-			'exitFullscreen'   => __( 'Exit full screen', 'sprocketry-routes' ),
-			'toggleChart'      => __( 'Show or hide the elevation chart', 'sprocketry-routes' ),
-			'start'            => __( 'Start', 'sprocketry-routes' ),
-			'finish'           => __( 'Finish', 'sprocketry-routes' ),
-			'waypoint'         => __( 'Waypoint', 'sprocketry-routes' ),
-			'position'         => __( 'Position on route', 'sprocketry-routes' ),
-			'scrollHint'       => __( 'Use Ctrl + scroll to zoom the map', 'sprocketry-routes' ),
-			'scrollHintMac'    => __( 'Use ⌘ + scroll to zoom the map', 'sprocketry-routes' ),
-			'touchHint'        => __( 'Use two fingers to move the map', 'sprocketry-routes' ),
-			'editorsOnly'      => self::editors_only(),
+			'duration'           => __( '{hours} h {minutes} min', 'sprocketry-routes' ),
+			'notAvailable'       => '—',
+			'resetView'          => __( 'Reset map view', 'sprocketry-routes' ),
+			'enterFullscreen'    => __( 'Show map full screen', 'sprocketry-routes' ),
+			'exitFullscreen'     => __( 'Exit full screen', 'sprocketry-routes' ),
+			'toggleChart'        => __( 'Show or hide the elevation chart', 'sprocketry-routes' ),
+			'start'              => __( 'Start', 'sprocketry-routes' ),
+			'finish'             => __( 'Finish', 'sprocketry-routes' ),
+			'waypoint'           => __( 'Waypoint', 'sprocketry-routes' ),
+			'position'           => __( 'Position on route', 'sprocketry-routes' ),
+			'scrollHint'         => __( 'Use Ctrl + scroll to zoom the map', 'sprocketry-routes' ),
+			'scrollHintMac'      => __( 'Use ⌘ + scroll to zoom the map', 'sprocketry-routes' ),
+			'touchHint'          => __( 'Use two fingers to move the map', 'sprocketry-routes' ),
+			'editorsOnly'        => self::editors_only(),
 			/* translators: Shown to editors when the GPX file cannot be read. {reason} is a technical explanation. */
-			'invalidFile'      => __( 'The GPX file could not be read: {reason}', 'sprocketry-routes' ),
+			'invalidFile'        => __( 'The GPX file could not be read: {reason}', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {km} is the distance along the route where the problem is. */
-			'warnElevation'    => __( 'Implausible elevation at {km} km.', 'sprocketry-routes' ),
+			'warnElevation'      => __( 'Implausible elevation at {km} km.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {km} is the distance along the route. */
-			'warnTimeBackward' => __( 'Timestamps go backwards at {km} km.', 'sprocketry-routes' ),
+			'warnTimeBackward'   => __( 'Timestamps go backwards at {km} km.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {km} is the distance along the route. */
-			'warnTimeFuture'   => __( 'Timestamp in the future at {km} km.', 'sprocketry-routes' ),
+			'warnTimeFuture'     => __( 'Timestamp in the future at {km} km.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {km} is the distance along the route, {speed} a speed in km/h. */
-			'warnSpeed'        => __( 'Implausible speed of {speed} km/h at {km} km (possible GPS glitch).', 'sprocketry-routes' ),
+			'warnSpeed'          => __( 'Implausible speed of {speed} km/h at {km} km (possible GPS glitch).', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {km} is the distance along the route, {jump} a distance in metres. */
-			'warnJump'         => __( 'Jump of {jump} m between consecutive points at {km} km.', 'sprocketry-routes' ),
+			'warnJump'           => __( 'Jump of {jump} m between consecutive points at {km} km.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {count} is a number of segments. */
-			'warnEmptySegment' => __( '{count} empty track segment(s) were ignored.', 'sprocketry-routes' ),
+			'warnEmptySegment'   => __( '{count} empty track segment(s) were ignored.', 'sprocketry-routes' ),
 			/* translators: Data warning for editors. {count} is a number of points. */
-			'warnTimeMissing'  => __( '{count} point(s) have missing or unreadable timestamps.', 'sprocketry-routes' ),
+			'warnTimeMissing'    => __( '{count} point(s) have missing or unreadable timestamps.', 'sprocketry-routes' ),
 		);
 	}
 

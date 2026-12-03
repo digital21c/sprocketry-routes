@@ -96,3 +96,32 @@ test( 'one finger on the map scrolls the page and shows the two-finger hint (cri
 		.poll( () => page.evaluate( () => window.scrollY ) )
 		.toBeGreaterThan( before );
 } );
+
+test( 'tapping the track moves the chart marker (viewer polish criterion 11)', async ( {
+	page,
+} ) => {
+	await openPost( page, 'compat' );
+	const root = page.locator( KENTING );
+
+	await root.locator( '.spr-routes-viewer__map' ).scrollIntoViewIfNeeded();
+	const point = await root
+		.locator( '.leaflet-overlay-pane path:not(.spr-routes-position)' )
+		.first()
+		.evaluate( ( path ) => {
+			const line = /** @type {SVGPathElement} */ ( path );
+			const at = line.getPointAtLength( line.getTotalLength() * 0.5 );
+			const matrix = /** @type {DOMMatrix} */ ( line.getScreenCTM() );
+
+			return {
+				x: at.x * matrix.a + at.y * matrix.c + matrix.e,
+				y: at.x * matrix.b + at.y * matrix.d + matrix.f,
+			};
+		} );
+
+	await page.touchscreen.tap( point.x, point.y );
+
+	await expect( root.getByRole( 'slider' ) ).toHaveAttribute(
+		'aria-valuetext',
+		/^\d+\.\d km · /
+	);
+} );

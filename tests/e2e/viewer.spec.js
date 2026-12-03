@@ -191,13 +191,14 @@ test.describe( 'linked chart and map (criteria 9–13, 32)', () => {
 		await expect( viewer.dot ).toHaveCount( 1 );
 		const firstPosition = await viewer.dot.getAttribute( 'd' );
 
+		// Distance, elevation and, since 0.7.0, the gradient.
 		await expect( viewer.chart ).toHaveAttribute(
 			'aria-valuetext',
-			/^\d+\.\d km · \d+ m$/
+			/^\d+\.\d km · \d+ m · -?\d+%$/
 		);
 		await expect(
 			viewer.root.locator( '.spr-routes-chart__readout' )
-		).toHaveText( /^\d+\.\d km · \d+ m$/ );
+		).toHaveText( /^\d+\.\d km · \d+ m · -?\d+%$/ );
 
 		await hoverChart( page, viewer.chart, 0.7 );
 		await expect( viewer.dot ).not.toHaveAttribute(
@@ -219,7 +220,7 @@ test.describe( 'linked chart and map (criteria 9–13, 32)', () => {
 		).toBeCloseTo( 42.8, 1 );
 		await expect( chart ).toHaveAttribute(
 			'aria-valuetext',
-			/^42\.8 km · \d+ m$/
+			/^42\.8 km · \d+ m · -?\d+%$/
 		);
 
 		await page.keyboard.press( 'Home' );
@@ -349,6 +350,7 @@ test.describe( 'map controls (criteria 14–18, 33)', () => {
 			'Zoom out',
 			'Reset map view',
 			'Show map full screen',
+			'Gradient',
 		] ) {
 			await expect( root.getByRole( 'button', { name } ) ).toHaveCount(
 				1
@@ -358,7 +360,12 @@ test.describe( 'map controls (criteria 14–18, 33)', () => {
 		await expect(
 			root.getByRole( 'slider', { name: /Elevation chart/ } )
 		).toHaveCount( 1 );
+		// Tab order below the map: Download, the Gradient toggle (since 0.7.0), then the chart.
 		await root.getByRole( 'link', { name: 'Download GPX' } ).focus();
+		await page.keyboard.press( 'Tab' );
+		await expect(
+			root.getByRole( 'button', { name: 'Gradient' } )
+		).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( root.getByRole( 'slider' ) ).toBeFocused();
 	} );

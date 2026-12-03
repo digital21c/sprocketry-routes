@@ -13,7 +13,9 @@ import { checkRoute } from '../lib/checks.js';
 import { readConfig } from '../lib/config.js';
 import { createFormatter, fill } from '../lib/format.js';
 import { GpxError, parseGpx } from '../lib/gpx.js';
+import { adaptiveBands, computeGradients } from '../lib/gradient.js';
 import { buildProfile } from '../lib/profile.js';
+import { chartSummary } from '../lib/summary.js';
 import { warningMessages } from '../lib/warnings.js';
 import { createChart } from './chart.js';
 
@@ -170,71 +172,158 @@ export async function initViewer( root, dependencies ) {
 	const { totals } = profile;
 	const warnings = checkRoute( profile.points, track.emptySegments, now() );
 	const notAvailable = strings.notAvailable ?? '—';
-	const formatter = createFormatter( {
-		locale: config.locale,
+	const gradients = totals.hasElevation
+		? computeGradients( profile.points )
+		: null;
+	// The bands are fitted to this ride (product manager, 2026-12-03).
+	const bands = gradients ? adaptiveBands( gradients.sections ) : null;
+	/** Whether gradient colours are shown; readers switch it with the toggle. */
+	let showGradient = settings.gradient;
+	const chartHost = root.querySelector( '.spr-routes-viewer__chart' );
+	const mapHost = root.querySelector( '.spr-routes-viewer__map' );
+
+	// The chart's text summary, read by screen readers with the chart (decision Q7).
+	const summary = document.createElement( 'p' );
+
+	summary.className = 'spr-routes-viewer__summary';
+	summary.id = `${ root.id || 'spr-routes-viewer' }-summary`;
+	chartHost?.after( summary );
+
+	/** The units this map shows now; the units button switches them (decision Q5). */
+	let units = {
 		distanceUnit: settings.distanceUnit,
 		elevationUnit: settings.elevationUnit,
-		durationText: strings.duration ?? '{hours} h {minutes} min',
-		notAvailable,
-	} );
+	};
+	/** @type {import('./chart.js').Chart | null} */
+	let chart = null;
+	let position = -1;
+	/** @type {ViewerMap | null} */
+	let map = null;
 
-	// Statistics.
-	/** @type {Record<string, string>} */
-	const figures = {
-		name: track.name || notAvailable,
-		distance: formatter.distance( totals.distance ),
-		'min-elevation': formatter.elevation( totals.minElevation ),
-		'max-elevation': formatter.elevation( totals.maxElevation ),
-		gain: totals.hasElevation
-			? formatter.elevation( totals.gain )
-			: notAvailable,
-		loss: totals.hasElevation
-			? formatter.elevation( totals.loss )
-			: notAvailable,
-		duration: formatter.duration( totals.duration ),
+	/**
+	 * Moves the map's dot to a point and remembers it for redrawing.
+	 *
+	 * @param {number} index Point index.
+	 */
+	const onPosition = ( index ) => {
+		const point = profile.points[ index ];
+
+		position = index;
+
+		if ( point && map ) {
+			map.showPosition( point );
+		}
 	};
 
-	for ( const cell of root.querySelectorAll( '[data-stat]' ) ) {
-		const key = cell.getAttribute( 'data-stat' ) ?? '';
+	/** Fills in the statistics, chart and summary in the current units. */
+	const render = () => {
+		const formatter = createFormatter( {
+			locale: config.locale,
+			distanceUnit: units.distanceUnit,
+			elevationUnit: units.elevationUnit,
+			durationText: strings.duration ?? '{hours} h {minutes} min',
+			notAvailable,
+		} );
 
-		if ( Object.hasOwn( figures, key ) ) {
-			cell.textContent = figures[ key ] ?? notAvailable;
+		// Statistics.
+		/** @type {Record<string, string>} */
+		const figures = {
+			name: track.name || notAvailable,
+			distance: formatter.distance( totals.distance ),
+			'min-elevation': formatter.elevation( totals.minElevation ),
+			'max-elevation': formatter.elevation( totals.maxElevation ),
+			gain: totals.hasElevation
+				? formatter.elevation( totals.gain )
+				: notAvailable,
+			loss: totals.hasElevation
+				? formatter.elevation( totals.loss )
+				: notAvailable,
+			duration: formatter.duration( totals.duration ),
+		};
+
+		for ( const cell of root.querySelectorAll( '[data-stat]' ) ) {
+			const key = cell.getAttribute( 'data-stat' ) ?? '';
+
+			if ( Object.hasOwn( figures, key ) ) {
+				cell.textContent = figures[ key ] ?? notAvailable;
+			}
 		}
-	}
 
-	// Map.
-	const mapHost = root.querySelector( '.spr-routes-viewer__map' );
-	const map =
-		mapHost instanceof HTMLElement
-			? dependencies.createMap( mapHost, root, { track, config } )
-			: null;
+		summary.textContent = chartSummary(
+			profile,
+			gradients ?? { sections: [], perPoint: [] },
+			formatter,
+			strings
+		);
 
-	// Chart, linked to the map's position dot.
-	const chartHost = root.querySelector( '.spr-routes-viewer__chart' );
+		// Chart, linked to the map's position dot.
+		if ( ! ( chartHost instanceof HTMLElement ) ) {
+			return;
+		}
 
-	if ( chartHost instanceof HTMLElement ) {
-		if ( totals.hasElevation ) {
-			createChart( chartHost, {
-				profile,
-				settings,
-				formatter,
-				strings,
-				onPosition: ( index ) => {
-					const point = profile.points[ index ];
-
-					if ( point && map ) {
-						map.showPosition( point );
-					}
-				},
-			} );
-		} else {
+		if ( ! totals.hasElevation ) {
 			const message = document.createElement( 'p' );
 
 			message.className = 'spr-routes-viewer__message';
 			message.textContent = strings.noElevation ?? '';
 			chartHost.replaceChildren( message );
+			return;
 		}
-	}
+
+		chart = createChart( chartHost, {
+			profile,
+			settings: { ...settings, ...units },
+			formatter,
+			strings,
+			gradients,
+			bands,
+			showGradient,
+			onGradientToggle: () => {
+				showGradient = ! showGradient;
+				render();
+				map?.setGradient( showGradient );
+				// Keep the keyboard focus on the toggle, which was redrawn.
+				/** @type {HTMLElement|null} */ (
+					chartHost.querySelector( '.spr-routes-chart__toggle' )
+				)?.focus();
+			},
+			summaryId: summary.id,
+			onPosition,
+		} );
+
+		// Keep the position the reader had before the units changed.
+		if ( position >= 0 ) {
+			chart.setIndex( position );
+		}
+	};
+
+	render();
+
+	// Map.
+	map =
+		mapHost instanceof HTMLElement
+			? dependencies.createMap( mapHost, root, {
+					track,
+					config,
+					profile,
+					gradients,
+					bands,
+					showGradient,
+					// Two-way hover: the track moves the chart, or just the dot without a chart.
+					onTrackPosition: ( index ) =>
+						chart ? chart.setIndex( index ) : onPosition( index ),
+					onUnitsToggle: () => {
+						const imperial = units.distanceUnit === 'km';
+
+						units = {
+							distanceUnit: imperial ? 'mi' : 'km',
+							elevationUnit: imperial ? 'ft' : 'm',
+						};
+						render();
+						map?.setUnits( units.distanceUnit );
+					},
+				} )
+			: null;
 
 	// Data warnings, for editors only.
 	if ( config.isEditor && warnings.length > 0 ) {

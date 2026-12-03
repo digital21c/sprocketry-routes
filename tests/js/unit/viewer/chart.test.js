@@ -5,6 +5,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFormatter } from '../../../../plugin/assets/js/lib/format.js';
+import {
+	adaptiveBands,
+	computeGradients,
+} from '../../../../plugin/assets/js/lib/gradient.js';
 import { buildProfile } from '../../../../plugin/assets/js/lib/profile.js';
 import { createChart } from '../../../../plugin/assets/js/viewer/chart.js';
 import { STRINGS, config } from '../../helpers/viewer.js';
@@ -37,11 +41,27 @@ function profile( count = 11, ele = ( i ) => i * 10, metres = 10000 ) {
  * Options for drawing a test chart.
  *
  * @typedef {Object} DrawOptions
- * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [profile]    Profile.
- * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [background] Profile drawn behind (the upload preview's original).
- * @property {Record<string, string>}                                        [settings]   Settings overrides.
- * @property {Record<string, string>}                                        [strings]    Strings.
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [profile]          Profile.
+ * @property {import('../../../../plugin/assets/js/lib/profile.js').Profile} [background]       Profile drawn behind (the upload preview's original).
+ * @property {Record<string, string>}                                        [settings]         Settings overrides.
+ * @property {Record<string, string>}                                        [strings]          Strings.
+ * @property {boolean}                                                       [gradients]        Pass the profile's gradients and bands.
+ * @property {boolean}                                                       [showGradient]     Start with gradient display on.
+ * @property {() => void}                                                    [onGradientToggle] Toggle handler.
+ * @property {string}                                                        [summaryId]        Id of the text summary.
  */
+
+/**
+ * A profile's gradients and the bands fitted to it.
+ *
+ * @param {import('../../../../plugin/assets/js/lib/profile.js').Profile} source Profile.
+ * @return {{gradients: import('../../../../plugin/assets/js/lib/gradient.js').Gradients, bands: import('../../../../plugin/assets/js/lib/gradient.js').BandScale}} Gradients and bands.
+ */
+function gradientsFor( source ) {
+	const gradients = computeGradients( source.points );
+
+	return { gradients, bands: adaptiveBands( gradients.sections ) };
+}
 
 /**
  * Draws a chart into a fresh host.
@@ -69,6 +89,14 @@ function draw( options = {} ) {
 		strings: options.strings ?? STRINGS,
 		onPosition,
 		...( options.background ? { background: options.background } : {} ),
+		...( options.gradients
+			? gradientsFor( options.profile ?? profile() )
+			: {} ),
+		...( options.showGradient ? { showGradient: true } : {} ),
+		...( options.onGradientToggle
+			? { onGradientToggle: options.onGradientToggle }
+			: {} ),
+		...( options.summaryId ? { summaryId: options.summaryId } : {} ),
 	} );
 
 	return { host, chart, onPosition };
@@ -377,5 +405,157 @@ describe( 'createChart', () => {
 		} );
 
 		expect( host.querySelector( 'img' ) ).toBeNull();
+	} );
+
+	describe( 'gradients (viewer polish criteria 2, 3, 6b, 18)', () => {
+		/** A ride that is flat, then climbs at 10 %, then descends at 4.8 %, in 333 m steps. */
+		const hilly = () =>
+			profile( 31, ( i ) => {
+				if ( i <= 10 ) {
+					return 0;
+				}
+
+				return i <= 20 ? ( i - 10 ) * 33.3 : 333 - ( i - 20 ) * 16;
+			} );
+
+		it( 'starts with the plain chart and a toggle, which switches the colours on', () => {
+			const onGradientToggle = vi.fn();
+			const { host } = draw( {
+				profile: hilly(),
+				gradients: true,
+				onGradientToggle,
+			} );
+			const toggle = /** @type {HTMLButtonElement} */ (
+				host.querySelector( '.spr-routes-chart__toggle' )
+			);
+
+			expect( host.firstElementChild ).toBe( toggle );
+			expect( toggle.textContent ).toBe( 'Gradient' );
+			expect( toggle.title ).toBe( 'Show or hide gradient colours' );
+			expect( toggle.getAttribute( 'aria-pressed' ) ).toBe( 'false' );
+			expect(
+				toggle.querySelector( 'svg' )?.getAttribute( 'aria-hidden' )
+			).toBe( 'true' );
+			expect(
+				host.querySelector( '.spr-routes-chart__area' )
+			).not.toBeNull();
+			expect(
+				host.querySelector( '.spr-routes-chart__band' )
+			).toBeNull();
+			expect(
+				host.querySelector( '.spr-routes-chart__legend' )
+			).toBeNull();
+			expect(
+				host.querySelector( '.spr-routes-chart__note' )
+			).toBeNull();
+
+			toggle.click();
+			expect( onGradientToggle ).toHaveBeenCalledOnce();
+		} );
+
+		it( "colours the area by the ride's bands, with a legend of its ranges and the 200 m note", () => {
+			const { host } = draw( {
+				profile: hilly(),
+				gradients: true,
+				showGradient: true,
+				onGradientToggle: () => {},
+			} );
+
+			expect(
+				host
+					.querySelector( '.spr-routes-chart__toggle' )
+					?.getAttribute( 'aria-pressed' )
+			).toBe( 'true' );
+			expect(
+				host.querySelector( '.spr-routes-chart__area' )
+			).toBeNull();
+			expect(
+				[ ...host.querySelectorAll( '.spr-routes-chart__band' ) ].map(
+					( path ) => path.getAttribute( 'class' )
+				)
+			).toEqual( [
+				'spr-routes-chart__band spr-routes-chart__band--flat',
+				'spr-routes-chart__band spr-routes-chart__band--climb-1',
+				'spr-routes-chart__band spr-routes-chart__band--descent-1',
+			] );
+
+			const legend = host.querySelector( '.spr-routes-chart__legend' );
+
+			expect( legend?.getAttribute( 'aria-label' ) ).toBe( 'Gradient' );
+			expect(
+				[ ...( legend?.children ?? [] ) ].map(
+					( li ) => li.textContent
+				)
+			).toEqual( [
+				'Gentle descent (-2% or steeper)',
+				'Flat (-2% to 3%)',
+				'Gentle climb (3% and over)',
+			] );
+			expect(
+				legend
+					?.querySelector( '.spr-routes-chart__swatch--climb-1' )
+					?.getAttribute( 'aria-hidden' )
+			).toBe( 'true' );
+			expect(
+				host.querySelector( '.spr-routes-chart__note' )?.textContent
+			).toBe( 'Gradients are worked out over 200 m sections.' );
+		} );
+
+		it( 'gives the note in feet on an imperial map', () => {
+			const { host } = draw( {
+				profile: hilly(),
+				gradients: true,
+				showGradient: true,
+				settings: { distanceUnit: 'mi', elevationUnit: 'ft' },
+			} );
+
+			expect(
+				host.querySelector( '.spr-routes-chart__note' )?.textContent
+			).toBe( 'Gradients are worked out over 656 ft sections.' );
+		} );
+
+		it( 'shows no toggle without a handler or without gradients', () => {
+			expect(
+				draw( {
+					profile: hilly(),
+					gradients: true,
+				} ).host.querySelector( '.spr-routes-chart__toggle' )
+			).toBeNull();
+			expect(
+				draw( { onGradientToggle: () => {} } ).host.querySelector(
+					'.spr-routes-chart__toggle'
+				)
+			).toBeNull();
+		} );
+
+		it( 'adds the gradient to the readout', () => {
+			const { host, chart } = draw( {
+				profile: hilly(),
+				gradients: true,
+			} );
+
+			chart.setIndex( 15 );
+
+			expect(
+				host
+					.querySelector( '[role="slider"]' )
+					?.getAttribute( 'aria-valuetext' )
+			).toBe( '5.0 km · 167 m · 10%' );
+		} );
+
+		it( 'links the chart to its text summary', () => {
+			const { host } = draw( { summaryId: 'map-1-summary' } );
+
+			expect(
+				host
+					.querySelector( '[role="slider"]' )
+					?.getAttribute( 'aria-describedby' )
+			).toBe( 'map-1-summary' );
+			expect(
+				draw()
+					.host.querySelector( '[role="slider"]' )
+					?.hasAttribute( 'aria-describedby' )
+			).toBe( false );
+		} );
 	} );
 } );

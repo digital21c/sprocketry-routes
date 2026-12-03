@@ -160,7 +160,9 @@ function sortPosts( table ) {
 			Number( row.dataset.rank ?? 0 )
 		);
 
-		group.dataset.rank = String( Math.max( 0, ...ranks ) );
+		group.dataset.rank = String(
+			ranks.reduce( ( worst, rank ) => Math.max( worst, rank ), 0 )
+		);
 	}
 
 	groups

@@ -22,17 +22,27 @@ const RIDE = gpxTrack( [
 /** @typedef {import('../../../../plugin/assets/js/viewer/map.js').MapOptions} MapOptions */
 
 /**
- * A map stand-in that records positions.
+ * A map stand-in that records positions and unit changes.
  *
- * @return {{createMap: import('vitest').Mock<(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap>, showPosition: import('vitest').Mock<ViewerMap['showPosition']>}} Spies.
+ * @return {{createMap: import('vitest').Mock<(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap>, showPosition: import('vitest').Mock<ViewerMap['showPosition']>, setUnits: import('vitest').Mock<ViewerMap['setUnits']>, setGradient: import('vitest').Mock<ViewerMap['setGradient']>, options: () => MapOptions}} Spies, and the options the viewer passed.
  */
 function fakeMap() {
 	/** @type {import('vitest').Mock<ViewerMap['showPosition']>} */
 	const showPosition = vi.fn();
+	/** @type {import('vitest').Mock<ViewerMap['setUnits']>} */
+	const setUnits = vi.fn();
+	/** @type {import('vitest').Mock<ViewerMap['setGradient']>} */
+	const setGradient = vi.fn();
 	/** @type {import('vitest').Mock<(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap>} */
-	const createMap = vi.fn( () => ( { showPosition } ) );
+	const createMap = vi.fn( () => ( {
+		showPosition,
+		setUnits,
+		setGradient,
+	} ) );
+	const options = () =>
+		/** @type {MapOptions} */ ( createMap.mock.calls[ 0 ]?.[ 2 ] );
 
-	return { createMap, showPosition };
+	return { createMap, showPosition, setUnits, setGradient, options };
 }
 
 /**
@@ -435,5 +445,166 @@ describe( 'initViewer', () => {
 		expect(
 			root.querySelector( '.spr-routes-notice li' )?.textContent
 		).toBe( 'the file is not well-formed XML' );
+	} );
+
+	describe( 'viewer polish (criteria 10, 13, 18)', () => {
+		it( 'gives the chart a text summary that screen readers read with it', async () => {
+			const root = viewerRoot( config() );
+
+			root.id = 'spr-routes-viewer-7';
+			await initViewer( root, {
+				createMap: fakeMap().createMap,
+				fetchText: async () => RIDE,
+			} );
+
+			const summary = root.querySelector( '.spr-routes-viewer__summary' );
+
+			expect( summary?.id ).toBe( 'spr-routes-viewer-7-summary' );
+			expect( summary?.textContent ).toMatch(
+				/^Elevation profile of 0\.6 km\. Starts at 10 m/
+			);
+			expect(
+				root
+					.querySelector( '[role="slider"]' )
+					?.getAttribute( 'aria-describedby' )
+			).toBe( 'spr-routes-viewer-7-summary' );
+		} );
+
+		it( 'passes the profile and gradients to the map', async () => {
+			const root = viewerRoot( config() );
+			const map = fakeMap();
+
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => RIDE,
+			} );
+
+			expect( map.options().profile?.points ).toHaveLength( 2 );
+			expect( map.options().gradients?.sections.length ).toBeGreaterThan(
+				0
+			);
+		} );
+
+		it( 'moves the chart when the map reports a point on the track (two-way hover)', async () => {
+			const root = viewerRoot( config() );
+			const map = fakeMap();
+
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => RIDE,
+			} );
+			map.options().onTrackPosition?.( 1 );
+
+			expect(
+				root
+					.querySelector( '[role="slider"]' )
+					?.getAttribute( 'aria-valuetext' )
+			).toMatch( /^0\.6 km · 60 m/ );
+			expect( map.showPosition ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { ele: 60 } )
+			);
+		} );
+
+		it( 'moves just the dot when the map reports a point and there is no chart', async () => {
+			const root = viewerRoot( config( {}, { chart: false } ) );
+			const map = fakeMap();
+
+			root.querySelector( '.spr-routes-viewer__chart' )?.remove();
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => RIDE,
+			} );
+			map.options().onTrackPosition?.( 1 );
+
+			expect( map.showPosition ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { ele: 60 } )
+			);
+		} );
+
+		it( 'switches this map between metric and imperial, keeping the position', async () => {
+			const root = viewerRoot( config() );
+			const other = viewerRoot( config() );
+			const map = fakeMap();
+
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => RIDE,
+			} );
+			await initViewer( other, {
+				createMap: fakeMap().createMap,
+				fetchText: async () => RIDE,
+			} );
+			map.options().onTrackPosition?.( 1 );
+			map.options().onUnitsToggle?.();
+
+			expect( map.setUnits ).toHaveBeenLastCalledWith( 'mi' );
+			expect( stat( root, 'distance' ) ).toBe( '0.3 mi' );
+			expect( stat( root, 'max-elevation' ) ).toBe( '197 ft' );
+			expect(
+				root
+					.querySelector( '[role="slider"]' )
+					?.getAttribute( 'aria-valuetext' )
+			).toMatch( /^0\.3 mi · 197 ft/ );
+			expect(
+				root.querySelector( '.spr-routes-viewer__summary' )?.textContent
+			).toContain( '0.3 mi' );
+			expect( stat( other, 'distance' ) ).toBe( '0.6 km' );
+
+			map.options().onUnitsToggle?.();
+
+			expect( map.setUnits ).toHaveBeenLastCalledWith( 'km' );
+			expect( stat( root, 'distance' ) ).toBe( '0.6 km' );
+		} );
+
+		it( 'switches gradient display on and off for this map, chart and track together', async () => {
+			const root = viewerRoot( config() );
+			const map = fakeMap();
+
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => RIDE,
+			} );
+
+			expect( map.options().showGradient ).toBe( false );
+			expect( map.options().bands?.ranges.length ).toBeGreaterThan( 0 );
+
+			const toggle = () =>
+				/** @type {HTMLButtonElement} */ (
+					root.querySelector( '.spr-routes-chart__toggle' )
+				);
+
+			expect( toggle().getAttribute( 'aria-pressed' ) ).toBe( 'false' );
+
+			toggle().click();
+
+			expect( toggle().getAttribute( 'aria-pressed' ) ).toBe( 'true' );
+			expect(
+				root.querySelector( '.spr-routes-chart__legend' )
+			).not.toBeNull();
+			expect( map.setGradient ).toHaveBeenLastCalledWith( true );
+			expect( document.activeElement ).toBe( toggle() );
+
+			toggle().click();
+
+			expect(
+				root.querySelector( '.spr-routes-chart__legend' )
+			).toBeNull();
+			expect( map.setGradient ).toHaveBeenLastCalledWith( false );
+		} );
+
+		it( 'starts with gradient display on when the setting says so', async () => {
+			const root = viewerRoot( config( {}, { gradient: true } ) );
+			const map = fakeMap();
+
+			await initViewer( root, {
+				createMap: map.createMap,
+				fetchText: async () => RIDE,
+			} );
+
+			expect( map.options().showGradient ).toBe( true );
+			expect(
+				root.querySelector( '.spr-routes-chart__legend' )
+			).not.toBeNull();
+		} );
 	} );
 } );

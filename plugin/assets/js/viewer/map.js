@@ -9,9 +9,31 @@
  * @module viewer/map
  */
 
-/** @typedef {import('../lib/profile.js').Profile} Profile */
 /** @typedef {import('../lib/gpx.js').Track} Track */
 /** @typedef {import('../lib/config.js').ViewerConfig} ViewerConfig */
+/** @typedef {import('../lib/gradient.js').Gradients} Gradients */
+/** @typedef {import('../lib/gradient.js').BandScale} BandScale */
+
+import { bandRuns } from '../lib/gradient.js';
+import { METRES_PER_MILE, fill } from '../lib/format.js';
+import {
+	directionArrows,
+	distanceMarkers,
+	markerSpacing,
+	nearestPointIndex,
+} from '../lib/track-marks.js';
+
+/** How far from the track a mouse pointer still counts as on it, in pixels. */
+const HOVER_PIXELS = 20;
+
+/** How far from the track a tap still counts as on it, in pixels (fingers are wide). */
+const TAP_PIXELS = 30;
+
+/** Rough gap between direction arrows on screen, in pixels. */
+const ARROW_PIXELS = 160;
+
+/** Closest an arrow may come to a distance marker, the start or the finish, in pixels. */
+const ARROW_CLEARANCE = 24;
 
 /** How long the scroll hint stays visible, in milliseconds. */
 const HINT_MS = 1500;
@@ -23,8 +45,14 @@ const WHEEL_ZOOM_INTERVAL_MS = 200;
  * Map options.
  *
  * @typedef {Object} MapOptions
- * @property {Track}        track  Parsed track (segments and waypoints).
- * @property {ViewerConfig} config Viewer configuration.
+ * @property {Track}                   track             Parsed track (segments and waypoints).
+ * @property {ViewerConfig}            config            Viewer configuration.
+ * @property {Profile}                 [profile]         Route profile, for distance markers, arrows and track hover.
+ * @property {Gradients|null}          [gradients]       Gradients, for colouring the track.
+ * @property {BandScale|null}          [bands]           The ride's bands, for colouring the track.
+ * @property {boolean}                 [showGradient]    Whether gradient display starts on.
+ * @property {(index: number) => void} [onTrackPosition] Called with a point index when the pointer or a tap is on the track.
+ * @property {() => void}              [onUnitsToggle]   Called when the units button is pressed.
  */
 
 /**
@@ -32,7 +60,34 @@ const WHEEL_ZOOM_INTERVAL_MS = 200;
  *
  * @typedef {Object} ViewerMap
  * @property {(point: {lat: number, lon: number}) => void} showPosition Moves the position dot.
+ * @property {(unit: 'km'|'mi') => void}                   setUnits     Shows distances in another unit (scale bar, markers, units button).
+ * @property {(on: boolean) => void}                       setGradient  Switches the track's gradient colours on or off (when the track is coloured).
  */
+
+/** @typedef {import('../lib/profile.js').Profile} Profile */
+
+/**
+ * Creates a direction arrow: a dark arrowhead with a white outline, so it
+ * stands out against any track colour, gradient band or map background.
+ *
+ * @return {SVGSVGElement} The arrow, pointing north until rotated.
+ */
+function arrowShape() {
+	const namespace = 'http://www.w3.org/2000/svg';
+	const shape = /** @type {SVGSVGElement} */ (
+		document.createElementNS( namespace, 'svg' )
+	);
+	const path = document.createElementNS( namespace, 'path' );
+
+	shape.setAttribute( 'class', 'spr-routes-arrow__shape' );
+	shape.setAttribute( 'viewBox', '0 0 16 16' );
+	shape.setAttribute( 'aria-hidden', 'true' );
+	path.setAttribute( 'class', 'spr-routes-arrow__path' );
+	path.setAttribute( 'd', 'M8 1.5L14.5 14.5L8 11L1.5 14.5Z' );
+	shape.append( path );
+
+	return shape;
+}
 
 /**
  * Creates a toolbar button as a Leaflet control.
@@ -70,8 +125,22 @@ function buttonControl( position, name, icon, onClick ) {
  * @param {MapOptions}  options Map options.
  * @return {ViewerMap} The map.
  */
-export function createLeafletMap( host, root, { track, config } ) {
+export function createLeafletMap(
+	host,
+	root,
+	{
+		track,
+		config,
+		profile,
+		gradients,
+		bands,
+		showGradient = false,
+		onTrackPosition,
+		onUnitsToggle,
+	}
+) {
 	const { settings, strings } = config;
+	let unit = settings.distanceUnit;
 	const touch = L.Browser.mobile;
 	// "modifier" (the default): page scrolling must not zoom or pan the map,
 	// so the wheel zooms only with Ctrl/⌘ and on phones one finger scrolls the
@@ -108,30 +177,92 @@ export function createLeafletMap( host, root, { track, config } ) {
 	L.control
 		.layers( baseLayers, undefined, { position: 'topright' } )
 		.addTo( map );
-	L.control
-		.scale( {
-			position: 'bottomleft',
-			metric: settings.distanceUnit === 'km',
-			imperial: settings.distanceUnit === 'mi',
-		} )
-		.addTo( map );
+	/** @type {L.Control.Scale | undefined} */
+	let scale;
+
+	/** Shows the scale bar in the current unit. */
+	const showScale = () => {
+		scale?.remove();
+		scale = L.control
+			.scale( {
+				position: 'bottomleft',
+				metric: unit === 'km',
+				imperial: unit === 'mi',
+			} )
+			.addTo( map );
+	};
+
+	showScale();
 
 	// The track, one line per segment.
 	/** @type {L.LatLngExpression[]} */
 	const allPoints = [];
+
+	// The plain track, and (when the track is coloured) the gradient-coloured
+	// one; the gradient toggle shows one or the other.
+	const plainTrack = L.layerGroup();
+	const colouredTrack = L.layerGroup();
+	const colourTrack = settings.gradientTrack && gradients && bands && profile;
+	let offset = 0;
 
 	for ( const segment of track.segments ) {
 		const latLngs = segment.map( ( point ) =>
 			L.latLng( point.lat, point.lon )
 		);
 
-		allPoints.push( ...latLngs );
+		// One at a time: spreading a long segment into push() overflows the call
+		// stack above about 120,000 points, and uploads allow 200,000.
+		for ( const latLng of latLngs ) {
+			allPoints.push( latLng );
+		}
+
 		L.polyline( latLngs, {
 			color: settings.color,
 			weight: settings.width,
 			interactive: false,
-		} ).addTo( map );
+		} ).addTo( plainTrack );
+
+		if ( colourTrack ) {
+			// One line per run of the same gradient band, within this segment.
+			const indices = segment.map( ( _point, index ) => offset + index );
+
+			for ( const run of bandRuns(
+				gradients.perPoint,
+				indices,
+				bands.bandOf
+			) ) {
+				L.polyline(
+					run.indices.map(
+						( index ) =>
+							/** @type {L.LatLng} */ (
+								latLngs[ index - offset ]
+							)
+					),
+					{
+						weight: settings.width,
+						interactive: false,
+						className: `spr-routes-track spr-routes-track--${ run.band }`,
+					}
+				).addTo( colouredTrack );
+			}
+		}
+
+		offset += segment.length;
 	}
+
+	/**
+	 * Shows the coloured track when gradient display is on and the track is coloured.
+	 *
+	 * @param {boolean} on Whether gradient display is on.
+	 */
+	const showTrack = ( on ) => {
+		const coloured = Boolean( colourTrack ) && on;
+
+		( coloured ? plainTrack : colouredTrack ).remove();
+		( coloured ? colouredTrack : plainTrack ).addTo( map );
+	};
+
+	showTrack( showGradient );
 
 	const bounds = L.latLngBounds( allPoints );
 
@@ -306,10 +437,193 @@ export function createLeafletMap( host, root, { track, config } ) {
 		);
 	}
 
+	// Distance markers and direction arrows, redrawn for each zoom level and
+	// only where the map shows them.
+	const marks = L.layerGroup().addTo( map );
+	const whole = new Intl.NumberFormat( config.locale || 'en', {
+		maximumFractionDigits: 0,
+	} );
+
+	/** Redraws the markers and arrows for the current view and unit. */
+	const drawMarks = () => {
+		marks.clearLayers();
+
+		if (
+			! profile ||
+			( ! settings.distanceMarkers && ! settings.arrows )
+		) {
+			return;
+		}
+
+		const centre = map.getCenter();
+		const metresPerPixel =
+			( 40075016.686 * Math.cos( ( centre.lat * Math.PI ) / 180 ) ) /
+			2 ** ( map.getZoom() + 8 );
+		const visible = map.getBounds().pad( 0.2 );
+		const unitMetres = unit === 'km' ? 1000 : METRES_PER_MILE;
+		// Places arrows must keep clear of: the start, the finish and every marker shown.
+		const ends = [
+			profile.points[ 0 ],
+			profile.points[ profile.points.length - 1 ],
+		].flatMap( ( point ) =>
+			point ? [ map.latLngToLayerPoint( [ point.lat, point.lon ] ) ] : []
+		);
+		/** @type {L.Point[]} */
+		const taken = [ ...ends ];
+
+		if ( settings.distanceMarkers ) {
+			for ( const marker of distanceMarkers(
+				profile.points,
+				markerSpacing( metresPerPixel, unitMetres )
+			) ) {
+				if ( ! visible.contains( [ marker.lat, marker.lon ] ) ) {
+					continue;
+				}
+
+				const value = whole.format( marker.distance / unitMetres );
+				const label = document.createElement( 'span' );
+
+				label.textContent = value;
+				label.setAttribute( 'role', 'img' );
+				label.setAttribute(
+					'aria-label',
+					fill( strings.markerLabel ?? '{distance}', {
+						distance: `${ value } ${ unit }`,
+					} )
+				);
+				taken.push(
+					map.latLngToLayerPoint( [ marker.lat, marker.lon ] )
+				);
+				L.marker( [ marker.lat, marker.lon ], {
+					icon: L.divIcon( {
+						className: 'spr-routes-distance',
+						html: label,
+						iconSize: [ 26, 18 ],
+					} ),
+					interactive: false,
+					keyboard: false,
+				} ).addTo( marks );
+			}
+		}
+
+		if ( settings.arrows ) {
+			for ( const arrow of directionArrows(
+				profile.points,
+				metresPerPixel * ARROW_PIXELS
+			) ) {
+				const at = map.latLngToLayerPoint( [ arrow.lat, arrow.lon ] );
+
+				if (
+					! visible.contains( [ arrow.lat, arrow.lon ] ) ||
+					taken.some(
+						( point ) => point.distanceTo( at ) < ARROW_CLEARANCE
+					)
+				) {
+					continue;
+				}
+
+				const shape = arrowShape();
+
+				shape.style.transform = `rotate(${ arrow.bearing.toFixed( 0 ) }deg)`;
+				L.marker( [ arrow.lat, arrow.lon ], {
+					icon: L.divIcon( {
+						className: 'spr-routes-arrow',
+						html: shape,
+						iconSize: [ 16, 16 ],
+					} ),
+					interactive: false,
+					keyboard: false,
+				} ).addTo( marks );
+			}
+		}
+	};
+
+	map.on( 'zoomend moveend', drawMarks );
+	drawMarks();
+
+	// Two-way hover: the pointer (or a tap) near the track moves the chart.
+	if ( profile && onTrackPosition ) {
+		const segments = profile.points.map( ( point ) => point.segment );
+		/** @type {Array<{x: number, y: number}> | null} */
+		let pixels = null;
+		let pending = false;
+
+		map.on( 'zoomend viewreset', () => {
+			pixels = null;
+		} );
+
+		/**
+		 * Reports the route point nearest a map position, if it is near the track.
+		 *
+		 * @param {L.Point} at        Position in the map's layer pixels.
+		 * @param {number}  tolerance Largest distance from the track, in pixels.
+		 */
+		const report = ( at, tolerance ) => {
+			pixels ??= profile.points.map( ( point ) =>
+				map.latLngToLayerPoint( [ point.lat, point.lon ] )
+			);
+
+			const index = nearestPointIndex( pixels, segments, at, tolerance );
+
+			if ( index !== null ) {
+				onTrackPosition( index );
+			}
+		};
+
+		map.on( 'mousemove', ( event ) => {
+			if ( pending ) {
+				return;
+			}
+
+			// At most once per frame, however fast the mouse moves.
+			pending = true;
+			requestAnimationFrame( () => {
+				pending = false;
+				report( event.layerPoint, HOVER_PIXELS );
+			} );
+		} );
+		map.on( 'click', ( event ) => report( event.layerPoint, TAP_PIXELS ) );
+	}
+
+	// Units button: switches this map between metric and imperial.
+	/** @type {HTMLButtonElement | undefined} */
+	let unitsButton;
+
+	if ( settings.unitSwitch && onUnitsToggle ) {
+		const bar = L.DomUtil.create( 'div', 'leaflet-bar spr-routes-control' );
+
+		unitsButton = L.DomUtil.create(
+			'button',
+			'spr-routes-control__button spr-routes-control__button--units',
+			bar
+		);
+		unitsButton.type = 'button';
+		unitsButton.textContent = strings.unitSwitchText ?? 'km / mi';
+		unitsButton.title = strings.unitSwitch ?? 'Miles and feet';
+		unitsButton.setAttribute( 'aria-label', unitsButton.title );
+		unitsButton.setAttribute( 'aria-pressed', String( unit === 'mi' ) );
+		L.DomEvent.disableClickPropagation( bar );
+		L.DomEvent.on( unitsButton, 'click', onUnitsToggle );
+
+		const Control = L.Control.extend( { onAdd: () => bar } );
+
+		new Control( { position: 'topleft' } ).addTo( map );
+	}
+
 	/** @type {L.CircleMarker | undefined} */
 	let dot;
 
 	return {
+		setGradient: showTrack,
+		setUnits: ( next ) => {
+			unit = next;
+			unitsButton?.setAttribute(
+				'aria-pressed',
+				String( unit === 'mi' )
+			);
+			showScale();
+			drawMarks();
+		},
 		showPosition: ( point ) => {
 			const at = L.latLng( point.lat, point.lon );
 

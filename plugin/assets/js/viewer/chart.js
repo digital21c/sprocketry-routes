@@ -23,10 +23,31 @@ import {
 	toDistanceUnit,
 	toElevationUnit,
 } from '../lib/format.js';
+import { SECTION_METRES, bandRuns } from '../lib/gradient.js';
 
 /** @typedef {import('../lib/profile.js').Profile} Profile */
+/** @typedef {import('../lib/profile.js').ProfilePoint} ProfilePoint */
 /** @typedef {import('../lib/format.js').Formatter} Formatter */
 /** @typedef {import('../lib/config.js').ViewerSettings} ViewerSettings */
+/** @typedef {import('../lib/gradient.js').Gradients} Gradients */
+/** @typedef {import('../lib/gradient.js').Band} Band */
+/** @typedef {import('../lib/gradient.js').BandScale} BandScale */
+/** @typedef {import('../lib/gradient.js').BandRange} BandRange */
+
+/**
+ * Translation key of each band's legend entry.
+ *
+ * @type {Readonly<Record<Band, string>>}
+ */
+const BAND_LABELS = Object.freeze( {
+	'descent-3': 'bandDescent3',
+	'descent-2': 'bandDescent2',
+	'descent-1': 'bandDescent1',
+	flat: 'bandFlat',
+	'climb-1': 'bandClimb1',
+	'climb-2': 'bandClimb2',
+	'climb-3': 'bandClimb3',
+} );
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -50,12 +71,17 @@ const KEY_STEP = 0.01;
  * Options for a chart.
  *
  * @typedef {Object} ChartOptions
- * @property {Profile}                 profile      Route profile (must have elevation data).
- * @property {ViewerSettings}          settings     Display settings.
- * @property {Formatter}               formatter    Number formatting.
- * @property {Record<string, string>}  strings      Translated text.
- * @property {(index: number) => void} onPosition   Called with the point index whenever the position changes.
- * @property {Profile}                 [background] Another profile drawn as a thin grey line behind the main one (the upload preview's original track).
+ * @property {Profile}                 profile            Route profile (must have elevation data).
+ * @property {ViewerSettings}          settings           Display settings.
+ * @property {Formatter}               formatter          Number formatting.
+ * @property {Record<string, string>}  strings            Translated text.
+ * @property {(index: number) => void} onPosition         Called with the point index whenever the position changes.
+ * @property {Profile}                 [background]       Another profile drawn as a thin grey line behind the main one (the upload preview's original track).
+ * @property {Gradients|null}          [gradients]        Gradients along the route, shown in the readout.
+ * @property {BandScale|null}          [bands]            The ride's bands, for colouring.
+ * @property {boolean}                 [showGradient]     Whether gradient colours, legend and note are shown.
+ * @property {() => void}              [onGradientToggle] Called when the reader presses the gradient toggle; without it there is no toggle.
+ * @property {string}                  [summaryId]        Id of the element describing the chart in words, for screen readers.
  */
 
 /**
@@ -113,6 +139,103 @@ function translated( strings, key ) {
 }
 
 /**
+ * A legend entry: the band's name and this ride's range for it, e.g.
+ * "Climb (5% to 8%)", "Steep climb (8% and over)" or "Steep descent (-7% or steeper)".
+ *
+ * @param {BandRange}              range     The band on this ride.
+ * @param {Formatter}              formatter Number formatting.
+ * @param {Record<string, string>} strings   Translated text.
+ * @return {string} The entry.
+ */
+function bandLabel( range, formatter, strings ) {
+	let template = 'rangeBetween';
+
+	if ( range.to === null ) {
+		template = range.from < 0 ? 'rangeDescentOpen' : 'rangeClimbOpen';
+	}
+
+	return fill( translated( strings, template ), {
+		name: translated( strings, BAND_LABELS[ range.key ] ),
+		from: formatter.gradient( range.from ),
+		to: range.to === null ? '' : formatter.gradient( range.to ),
+	} );
+}
+
+/**
+ * The legend naming each band this ride uses, with its range, shown under a
+ * coloured chart.
+ *
+ * @param {BandRange[]}            ranges    The ride's bands.
+ * @param {Formatter}              formatter Number formatting.
+ * @param {Record<string, string>} strings   Translated text.
+ * @return {HTMLElement} The legend.
+ */
+function legend( ranges, formatter, strings ) {
+	const list = document.createElement( 'ul' );
+
+	list.className = 'spr-routes-chart__legend';
+	list.setAttribute( 'aria-label', translated( strings, 'legendTitle' ) );
+
+	for ( const range of ranges ) {
+		const item = document.createElement( 'li' );
+		const swatch = document.createElement( 'span' );
+
+		swatch.className = `spr-routes-chart__swatch spr-routes-chart__swatch--${ range.key }`;
+		swatch.setAttribute( 'aria-hidden', 'true' );
+		item.append(
+			swatch,
+			document.createTextNode( bandLabel( range, formatter, strings ) )
+		);
+		list.append( item );
+	}
+
+	return list;
+}
+
+/**
+ * The button that switches gradient display on and off: a striped-hill icon
+ * and the word "Gradient", shown pressed when on.
+ *
+ * @param {boolean}                on       Whether gradient display is on.
+ * @param {() => void}             onToggle Called when pressed.
+ * @param {Record<string, string>} strings  Translated text.
+ * @return {HTMLButtonElement} The button.
+ */
+function toggleButton( on, onToggle, strings ) {
+	const button = document.createElement( 'button' );
+	const icon = document.createElementNS( SVG, 'svg' );
+
+	button.type = 'button';
+	button.className = 'spr-routes-chart__toggle';
+	button.title = translated( strings, 'gradientToggleHint' );
+	button.setAttribute( 'aria-pressed', String( on ) );
+	icon.setAttribute( 'class', 'spr-routes-chart__toggle-icon' );
+	icon.setAttribute( 'viewBox', '0 0 24 16' );
+	icon.setAttribute( 'aria-hidden', 'true' );
+
+	// A hill in three coloured stripes.
+	[
+		[ 'M1 15L7 8L9 15Z', 'climb-1' ],
+		[ 'M9 15L7 8L12 3L15 15Z', 'climb-2' ],
+		[ 'M15 15L12 3L17 8L23 15Z', 'descent-2' ],
+	].forEach( ( [ d, band ] ) =>
+		svg(
+			'path',
+			{ d: d ?? '', class: `spr-routes-chart__band--${ band }` },
+			icon
+		)
+	);
+
+	button.append(
+		icon,
+		document.createTextNode( translated( strings, 'gradientToggle' ) )
+	);
+	button.addEventListener( 'click', onToggle );
+
+	return button;
+}
+
+/**
  * Draws the chart into a host element.
  *
  * @param {HTMLElement}  host    Empty element to draw into.
@@ -120,8 +243,20 @@ function translated( strings, key ) {
  * @return {Chart} The chart.
  */
 export function createChart( host, options ) {
-	const { profile, settings, formatter, strings, onPosition, background } =
-		options;
+	const {
+		profile,
+		settings,
+		formatter,
+		strings,
+		onPosition,
+		background,
+		gradients,
+		bands,
+		showGradient = false,
+		onGradientToggle,
+		summaryId,
+	} = options;
+	const coloured = showGradient && Boolean( gradients ) && Boolean( bands );
 	const { distanceUnit, elevationUnit } = settings;
 	const points = profile.points;
 	const distances = points.map( ( point ) => point.distance );
@@ -189,6 +324,11 @@ export function createChart( host, options ) {
 	surface.setAttribute( 'role', 'slider' );
 	surface.setAttribute( 'aria-label', translated( strings, 'chartLabel' ) );
 	surface.setAttribute( 'aria-valuemin', '0' );
+
+	if ( summaryId ) {
+		surface.setAttribute( 'aria-describedby', summaryId );
+	}
+
 	// The slider moves along the main profile only, so its range is that profile's length.
 	surface.setAttribute(
 		'aria-valuemax',
@@ -335,16 +475,58 @@ export function createChart( host, options ) {
 	const { line, first, last } = pathFor( profile );
 
 	if ( first !== undefined && last !== undefined ) {
-		svg(
-			'path',
-			{
-				d: `${ line }L${ xOf( last ).toFixed( 1 ) },${ PLOT.bottom }L${ xOf(
-					first
-				).toFixed( 1 ) },${ PLOT.bottom }Z`,
-				class: 'spr-routes-chart__area',
-			},
-			root
-		);
+		if ( coloured && gradients && bands ) {
+			// One filled shape per run of points in the same gradient band.
+			const drawn = downsample( distances, MAX_DRAWN_POINTS ).filter(
+				( index ) => points[ index ]?.ele !== null
+			);
+
+			for ( const run of bandRuns(
+				gradients.perPoint,
+				drawn,
+				bands.bandOf
+			) ) {
+				const outline = run.indices
+					.map( ( index, position ) => {
+						const point =
+							/** @type {ProfilePoint & {ele: number}} */ (
+								points[ index ]
+							);
+
+						return `${ position === 0 ? 'M' : 'L' }${ xOf(
+							point.distance
+						).toFixed( 1 ) },${ yOf( point.ele ).toFixed( 1 ) }`;
+					} )
+					.join( '' );
+				const start = points[ run.indices[ 0 ] ?? 0 ]?.distance ?? 0;
+				const end =
+					points[ run.indices[ run.indices.length - 1 ] ?? 0 ]
+						?.distance ?? 0;
+
+				svg(
+					'path',
+					{
+						d: `${ outline }L${ xOf( end ).toFixed( 1 ) },${
+							PLOT.bottom
+						}L${ xOf( start ).toFixed( 1 ) },${ PLOT.bottom }Z`,
+						class: `spr-routes-chart__band spr-routes-chart__band--${ run.band }`,
+					},
+					root
+				);
+			}
+		} else {
+			svg(
+				'path',
+				{
+					d: `${ line }L${ xOf( last ).toFixed( 1 ) },${
+						PLOT.bottom
+					}L${ xOf( first ).toFixed( 1 ) },${ PLOT.bottom }Z`,
+					class: 'spr-routes-chart__area',
+				},
+				root
+			);
+		}
+
 		svg( 'path', { d: line, class: 'spr-routes-chart__line' }, root );
 	}
 
@@ -380,7 +562,26 @@ export function createChart( host, options ) {
 		marker
 	);
 
-	host.replaceChildren( surface );
+	/** @type {Element[]} */
+	const parts = [ surface ];
+
+	if ( onGradientToggle && gradients && bands ) {
+		parts.unshift(
+			toggleButton( showGradient, onGradientToggle, strings )
+		);
+	}
+
+	if ( coloured && bands ) {
+		const note = document.createElement( 'p' );
+
+		note.className = 'spr-routes-chart__note';
+		note.textContent = fill( translated( strings, 'gradientNote' ), {
+			span: formatter.elevation( SECTION_METRES ),
+		} );
+		parts.push( legend( bands.ranges, formatter, strings ), note );
+	}
+
+	host.replaceChildren( ...parts );
 
 	let current = -1;
 
@@ -400,10 +601,19 @@ export function createChart( host, options ) {
 		current = clamped;
 
 		const x = xOf( point.distance );
-		const value = fill( translated( strings, 'readout' ), {
-			distance: formatter.distance( point.distance ),
-			elevation: formatter.elevation( point.ele ),
-		} );
+		const gradient = gradients?.perPoint[ clamped ] ?? null;
+		const value = fill(
+			translated(
+				strings,
+				gradient === null ? 'readout' : 'readoutGradient'
+			),
+			{
+				distance: formatter.distance( point.distance ),
+				elevation: formatter.elevation( point.ele ),
+				gradient:
+					gradient === null ? '' : formatter.gradient( gradient ),
+			}
+		);
 
 		marker.setAttribute( 'visibility', 'visible' );
 		guide.setAttribute( 'x1', x.toFixed( 1 ) );

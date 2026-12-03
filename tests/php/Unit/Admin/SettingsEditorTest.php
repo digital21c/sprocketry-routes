@@ -139,6 +139,9 @@ final class SettingsEditorTest extends TestCase {
 			'download'           => '1',
 			'markers'            => 'pins',
 			'scroll'             => 'direct',
+			'distance-markers'   => '1',
+			'arrows'             => '1',
+			'unit-switch'        => '1',
 		);
 	}
 

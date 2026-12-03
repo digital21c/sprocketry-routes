@@ -513,6 +513,12 @@ export function initUploadPage( root, dependencies ) {
 					minElevationSpan: 10,
 					markers: 'dots',
 					scroll: 'modifier',
+					// The preview keeps its plain line (viewer polish, section 5).
+					gradient: false,
+					gradientTrack: false,
+					distanceMarkers: false,
+					arrows: false,
+					unitSwitch: false,
 					chart: true,
 					stats: false,
 					download: false,

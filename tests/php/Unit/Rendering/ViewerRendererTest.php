@@ -148,6 +148,11 @@ final class ViewerRendererTest extends TestCase {
 				'download'         => true,
 				'markers'          => 'pins',
 				'scroll'           => 'direct',
+				'gradient'         => false,
+				'gradientTrack'    => false,
+				'distanceMarkers'  => true,
+				'arrows'           => true,
+				'unitSwitch'       => true,
 			),
 			self::at( $config, 'settings' )
 		);

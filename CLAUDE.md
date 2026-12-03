@@ -17,24 +17,30 @@ Status (2026-12-03):
 - **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.6.0:** timestamp removal on upload (`docs/features/timestamp-removal.md`; ticked by default). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Deferred on 2026-12-03 until after the next set of features**; it covers everything up to then, its fixes go into a patch release, and no new features are built while it runs.
+- **0.7.0:** the viewer polish set: gradient colouring (#6), distance markers and arrows (#8), two-way hover (#9), the km/miles switch (#10) and the chart text summary (#11), chosen by the product manager on 2026-12-03 (`docs/features/viewer-polish.md`, approved on 2026-12-03, revised after the demo). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
+- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Deferred on 2026-12-03 until after the viewer polish set (0.7.0), which is now accepted, so it is next**; it covers everything up to then, its fixes go into a patch release, and no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
-- **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the product manager still chooses each release):
-  - **Separate phase:** the full code review (`docs/features/code-review.md`), deferred until after the next set of features.
+- **Roadmap** (scheduled by the product manager on 2026-12-03; each set still gets its own design note and approval):
+  1. ~~**0.7.0, viewer polish** (#6, #8, #9, #10, #11)~~: accepted on 2026-12-03.
+  2. **The full code review** (`docs/features/code-review.md`): a separate phase; fixes in a patch release.
+  3. **File management** (#7): rename, move and delete files on the GPX Files page.
+  4. **Drag to zoom on the chart** (moved up from the short-term deferred list).
+  5. **The Trip overview map** (moved up from the long-term deferred list). It replaces list mode's download links.
+- **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the roadmap above sets the order of the next releases):
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);
     2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
     3. ~~the shortcode check page~~ (built in 0.5.0);
     4. ~~named style presets~~ (built in 0.4.0);
     5. ~~timestamp removal on upload~~ (built in 0.6.0);
-    6. gradient colouring on the chart, optionally on the track;
+    6. ~~gradient colouring on the chart, optionally on the track~~ (built in 0.7.0);
     7. rename, move and delete files on the GPX Files page;
-    8. kilometre markers and direction arrows on the track;
-    9. two-way hover (hovering the track moves the chart marker);
-    10. a km/miles switch for readers;
-    11. a text summary of the chart for screen-reader users.
-  - **Deferred, short term** (next to consider once the active list is done): lazy-loaded maps; drag-to-zoom on the chart.
-  - **Deferred, long term:** privacy trimming on upload; the Trip overview map (list mode stays a list of download links until then); merging GPX files; moving time and average moving speed; the automatic climb list; photo markers; optional sensor data; a still map image for RSS and email; a block editor block.
+    8. ~~kilometre markers and direction arrows on the track~~ (built in 0.7.0);
+    9. ~~two-way hover (hovering the track moves the chart marker)~~ (built in 0.7.0);
+    10. ~~a km/miles switch for readers~~ (built in 0.7.0);
+    11. ~~a text summary of the chart for screen-reader users~~ (built in 0.7.0).
+  - **Deferred, short term** (next to consider once the roadmap is done): lazy-loaded maps. (Drag-to-zoom is now on the roadmap.)
+  - **Deferred, long term:** privacy trimming on upload; merging GPX files; moving time and average moving speed; the automatic climb list; photo markers; optional sensor data; a still map image for RSS and email; a block editor block.
 
 ## Working agreement
 
@@ -116,7 +122,7 @@ Existing posts must keep working without edits.
 - **Optional attributes:** `color="#rrggbb"`, `width="<number>"`.
 - **List mode:** `[gpx-view category="<category>"]` (no `gpx-file`) showed a selectable list of the category's files. On 2026-11-30, none of the 12 published posts using `[gpx-view]` used list mode; all were single-map. Decided by the product manager on 2026-11-30 (option C):
   - **Until the Trip overview map is built:** readers see a plain list of download links for the category's GPX files, and editors see a notice that the overview is not yet available. There are no forms, no page reloads and no visitor style pickers.
-  - **Later:** the same shortcode becomes the **Trip overview map** (see the feature backlog). Building it is **deferred to a later stage** of the project.
+  - **Later:** the same shortcode becomes the **Trip overview map** (see the feature backlog). It is scheduled after file management and drag-to-zoom (product manager, 2026-12-03).
 - **Editor mode:** `[gpx-view]` (no attributes) opened the old track editor. Editing is out of scope, so render nothing or a short notice.
 - **File storage:** `wp-content/uploads/gpx/<category-slug>/<file>.gpx`. Keep this layout, and serve download links from it.
 - **Old settings:** these lived in the option `gpx_viewer_options` with keys `map_type` (`osm`/`otm`), `def_pos_lat`, `def_pos_lon`, `distance_unit`, `height_unit`, `step_min`, `min_xy_derivation`, `min_el_derivation`. Use them only to read defaults once on migration. The new plugin stores its own option.
@@ -635,7 +641,7 @@ Decided items move to `docs/decisions.md`.
 The user asked for all of these to be considered at implementation time. Their favourite is the **Trip overview map**. Rough effort is in brackets.
 
 **Map**
-- **Trip overview map:** all GPX files in a category on one map, one colour per track, with the list of tracks beside it. Clicking a track highlights it and shows its elevation chart, and links to that day's post. It is shown by `[gpx-view category="…"]` with no file (see "List mode"). **Deferred to a later stage** (product manager, 2026-11-30). [moderate, 1–2 days]
+- **Trip overview map:** all GPX files in a category on one map, one colour per track, with the list of tracks beside it. Clicking a track highlights it and shows its elevation chart, and links to that day's post. It is shown by `[gpx-view category="…"]` with no file (see "List mode"). Deferred on 2026-11-30; **scheduled on 2026-12-03** after file management and drag-to-zoom (see the roadmap in "Status"). [moderate, 1–2 days]
 - Scroll-friendly maps: Ctrl+scroll to zoom, two-finger pan on touch. [small]
 - Lazy-initialise maps when scrolled into view. [small]
 - Kilometre markers and direction arrows along the track. [small]
@@ -675,7 +681,7 @@ The user asked for all of these to be considered at implementation time. Their f
 - privacy trimming and timestamp removal;
 - before/after preview.
 
-The Trip overview map is deferred to a later stage.
+The Trip overview map is scheduled after file management and drag-to-zoom (2026-12-03).
 
 **Estimates** (revised for the test-coverage, standards and data-integrity requirements):
 - tooling and project setup: about 1 day;

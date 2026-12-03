@@ -21,6 +21,19 @@
 	--spr-routes-position: #d63638;
 	--spr-routes-notice-background: #fcf9e8;
 	--spr-routes-notice-border: #dba617;
+	--spr-routes-arrow-outline: #fff;
+
+	/* Gradient bands, from deep blue for the steepest descents to bright red
+	   for the steepest climbs (product manager, 2026-12-03). Each keeps at
+	   least 3:1 contrast against the white chart, and the three climbing
+	   colours are spaced evenly so neighbours stay distinct. */
+	--spr-routes-band-descent-3: #0b2a8f;
+	--spr-routes-band-descent-2: #1f5fd6;
+	--spr-routes-band-descent-1: #3a8ee0;
+	--spr-routes-band-flat: #1f9a3a;
+	--spr-routes-band-climb-1: #ad9100;
+	--spr-routes-band-climb-2: #c26a00;
+	--spr-routes-band-climb-3: #e00000;
 
 	margin: 1.5em 0;
 }
@@ -342,4 +355,203 @@
 .spr-routes-viewer:not(.spr-routes-viewer--js) .spr-routes-viewer__chart,
 .spr-routes-viewer:not(.spr-routes-viewer--js) .spr-routes-viewer__stats {
 	display: none;
+}
+
+/* Gradient colouring (viewer polish, section 2A). The same classes colour the
+   chart's areas, the legend swatches and the track on the map. */
+.spr-routes-chart__band {
+	stroke: none;
+}
+
+.spr-routes-chart__band--descent-3,
+.spr-routes-chart__swatch--descent-3 {
+	fill: var(--spr-routes-band-descent-3);
+	background: var(--spr-routes-band-descent-3);
+}
+
+.spr-routes-chart__band--descent-2,
+.spr-routes-chart__swatch--descent-2 {
+	fill: var(--spr-routes-band-descent-2);
+	background: var(--spr-routes-band-descent-2);
+}
+
+.spr-routes-chart__band--descent-1,
+.spr-routes-chart__swatch--descent-1 {
+	fill: var(--spr-routes-band-descent-1);
+	background: var(--spr-routes-band-descent-1);
+}
+
+.spr-routes-chart__band--flat,
+.spr-routes-chart__swatch--flat {
+	fill: var(--spr-routes-band-flat);
+	background: var(--spr-routes-band-flat);
+}
+
+.spr-routes-chart__band--climb-1,
+.spr-routes-chart__swatch--climb-1 {
+	fill: var(--spr-routes-band-climb-1);
+	background: var(--spr-routes-band-climb-1);
+}
+
+.spr-routes-chart__band--climb-2,
+.spr-routes-chart__swatch--climb-2 {
+	fill: var(--spr-routes-band-climb-2);
+	background: var(--spr-routes-band-climb-2);
+}
+
+.spr-routes-chart__band--climb-3,
+.spr-routes-chart__swatch--climb-3 {
+	fill: var(--spr-routes-band-climb-3);
+	background: var(--spr-routes-band-climb-3);
+}
+
+.spr-routes-track--descent-3 {
+	stroke: var(--spr-routes-band-descent-3);
+}
+
+.spr-routes-track--descent-2 {
+	stroke: var(--spr-routes-band-descent-2);
+}
+
+.spr-routes-track--descent-1 {
+	stroke: var(--spr-routes-band-descent-1);
+}
+
+.spr-routes-track--flat {
+	stroke: var(--spr-routes-band-flat);
+}
+
+.spr-routes-track--climb-1 {
+	stroke: var(--spr-routes-band-climb-1);
+}
+
+.spr-routes-track--climb-2 {
+	stroke: var(--spr-routes-band-climb-2);
+}
+
+.spr-routes-track--climb-3 {
+	stroke: var(--spr-routes-band-climb-3);
+}
+
+.spr-routes-chart__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25em 1em;
+	margin: 0.25em 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--spr-routes-text);
+	font-size: 0.8em;
+}
+
+.spr-routes-chart__legend li {
+	display: flex;
+	gap: 0.35em;
+	align-items: center;
+}
+
+.spr-routes-chart__swatch {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	border-radius: 2px;
+}
+
+/* The chart's text summary is for screen readers only (decision Q7). */
+.spr-routes-viewer__summary {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Distance markers and direction arrows (viewer polish, section 2B). */
+.spr-routes-distance {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--spr-routes-text);
+	border-radius: 9px;
+	background: #fff;
+	color: var(--spr-routes-text);
+	font: 600 11px/1 sans-serif;
+}
+
+.spr-routes-arrow__shape {
+	display: block;
+	width: 16px;
+	height: 16px;
+	overflow: visible;
+}
+
+/* A dark arrowhead with a white outline stands out against any track colour,
+   gradient band or map background. */
+.spr-routes-arrow__path {
+	fill: var(--spr-routes-text);
+	stroke: var(--spr-routes-arrow-outline);
+	stroke-width: 2px;
+	stroke-linejoin: round;
+	paint-order: stroke;
+}
+
+/* Units button: text rather than an icon. */
+.spr-routes-control__button--units {
+	width: auto;
+	padding: 0 6px;
+	color: var(--spr-routes-text);
+	font: 600 12px/30px sans-serif;
+	white-space: nowrap;
+}
+
+.spr-routes-control__button--units[aria-pressed="true"] {
+	background-color: #e5f1fa;
+}
+
+/* Gradient toggle above the chart (product manager, 2026-12-03). */
+.spr-routes-chart__toggle {
+	display: inline-flex;
+	gap: 0.4em;
+	align-items: center;
+	margin: 0 0 0.25em;
+	padding: 0.2em 0.6em;
+	border: 1px solid var(--spr-routes-border);
+	border-radius: 4px;
+	background: #fff;
+	color: var(--spr-routes-text);
+	font: inherit;
+	font-size: 0.85em;
+	cursor: pointer;
+}
+
+.spr-routes-chart__toggle[aria-pressed="true"] {
+	border-color: var(--spr-routes-text);
+	background: var(--spr-routes-panel);
+	font-weight: 600;
+}
+
+.spr-routes-chart__toggle:focus-visible {
+	outline: 2px solid var(--spr-routes-focus);
+	outline-offset: 2px;
+}
+
+.spr-routes-chart__toggle-icon {
+	width: 1.5em;
+	height: 1em;
+}
+
+/* Without gradient display the icon is grey, so its state is clear at a glance. */
+.spr-routes-chart__toggle[aria-pressed="false"] .spr-routes-chart__toggle-icon {
+	filter: grayscale(1);
+	opacity: 0.6;
+}
+
+.spr-routes-chart__note {
+	margin: 0.25em 0 0;
+	color: var(--spr-routes-muted);
+	font-size: 0.8em;
 }

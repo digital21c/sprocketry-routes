@@ -34,6 +34,11 @@
  * @property {boolean}             download         Show the download link.
  * @property {'dots'|'pins'}       markers          Marker style.
  * @property {'modifier'|'direct'} scroll           Wheel and touch behaviour over the map.
+ * @property {boolean}             gradient         Colour the chart by gradient.
+ * @property {boolean}             gradientTrack    Colour the map track by gradient.
+ * @property {boolean}             distanceMarkers  Show distance markers on the track.
+ * @property {boolean}             arrows           Show direction arrows on the track.
+ * @property {boolean}             unitSwitch       Show the km / mi button.
  */
 
 /**
@@ -251,6 +256,11 @@ export function readConfig( json ) {
 				'scroll',
 				/** @type {const} */ ( [ 'modifier', 'direct' ] )
 			),
+			gradient: flag( settings, 'gradient' ),
+			gradientTrack: flag( settings, 'gradientTrack' ),
+			distanceMarkers: flag( settings, 'distanceMarkers' ),
+			arrows: flag( settings, 'arrows' ),
+			unitSwitch: flag( settings, 'unitSwitch' ),
 		},
 		tiles,
 		locale: string( raw, 'locale' ),

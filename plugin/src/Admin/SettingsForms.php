@@ -604,6 +604,11 @@ final class SettingsForms {
 			'download'           => __( 'Show the download button', 'sprocketry-routes' ),
 			'markers'            => __( 'Marker style', 'sprocketry-routes' ),
 			'scroll'             => __( 'Scrolling over maps', 'sprocketry-routes' ),
+			'gradient'           => __( 'Start with gradient colours shown on charts', 'sprocketry-routes' ),
+			'gradient-track'     => __( 'Colour the track on the map by gradient', 'sprocketry-routes' ),
+			'distance-markers'   => __( 'Show distance markers on the track', 'sprocketry-routes' ),
+			'arrows'             => __( 'Show direction arrows on the track', 'sprocketry-routes' ),
+			'unit-switch'        => __( 'Show the km / mi button on maps', 'sprocketry-routes' ),
 			default              => $key,
 		};
 	}

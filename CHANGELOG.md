@@ -4,6 +4,24 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
+### Added
+
+Viewer polish (`docs/features/viewer-polish.md`). Each feature works per map, and can be set site-wide, in a preset or per shortcode.
+
+- **Gradient display:** a "Gradient" toggle (icon and word) on each chart, off by default, colours the elevation chart by steepness, with a legend and a note that gradients are worked out over 200 m sections. Gradient is rise over horizontal run. The seven bands adapt to each ride: flat is fixed at −2 to 3 %, and the climbing and descending distance are each split into the gentlest half, the next third and the steepest sixth, coloured from deep blue (steepest descents) to bright red (steepest climbs). The legend shows the ride's own ranges. Colouring the map track too is optional (`gradient-track="yes"`) and follows the toggle.
+- **Gradient in the readout:** hovering or moving along the chart shows distance, elevation and gradient.
+- **Distance markers and direction arrows** along the track, spaced for the zoom level. Markers are white labels and arrows have a white outline, so both stand out on any track colour; arrows keep clear of markers and of the start and finish.
+- **Two-way hover:** pointing at the track on the map (or tapping it on a phone) moves the chart's marker and readout.
+- **Units button:** "km / mi" on each map switches that map between kilometres/metres and miles/feet. Nothing is stored.
+- **Text summary of the chart** for screen-reader users: distance, start and finish, lowest and highest points, total climb and descent, and the steepest section.
+- New settings and attributes: `gradient`, `gradient-track`, `distance-markers`, `arrows`, `unit-switch`.
+
+### Fixed
+
+- A track segment with more than about 120,000 points stopped the map from loading (present since 0.2.0); uploads allow up to 200,000 points.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added

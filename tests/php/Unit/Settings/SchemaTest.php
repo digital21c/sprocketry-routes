@@ -48,6 +48,11 @@ final class SchemaTest extends TestCase {
 				'download'           => true,
 				'markers'            => 'dots',
 				'scroll'             => 'modifier',
+				'gradient'           => false,
+				'gradient-track'     => false,
+				'distance-markers'   => true,
+				'arrows'             => true,
+				'unit-switch'        => true,
 			),
 			$defaults
 		);

@@ -55,6 +55,13 @@ final class Schema {
 			Setting::switch( 'download', true ),
 			Setting::choice( 'markers', 'dots', self::MARKER_STYLES ),
 			Setting::choice( 'scroll', 'modifier', self::SCROLL_MODES ),
+			// Viewer polish (0.7.0), defaults approved as decisions Q3–Q5.
+			// Gradient display starts off; readers switch it on with the toggle (2026-12-03).
+			Setting::switch( 'gradient', false ),
+			Setting::switch( 'gradient-track', false ),
+			Setting::switch( 'distance-markers', true ),
+			Setting::switch( 'arrows', true ),
+			Setting::switch( 'unit-switch', true ),
 		);
 
 		$by_key = array();

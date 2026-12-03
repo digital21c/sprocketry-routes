@@ -46,6 +46,11 @@ Optional attributes override the site-wide settings for that map only. A shortco
 | `chart` / `stats` / `download` | `yes` | `yes`, `no` |
 | `markers` | `dots` | `dots`, `pins` |
 | `scroll` | `modifier` | `modifier` (Ctrl/⌘ + scroll zooms, two fingers move), `direct` (the wheel zooms, one finger moves) |
+| `gradient` | `no` | `yes`, `no`: start with gradient colours shown (readers switch them with the "Gradient" toggle) |
+| `gradient-track` | `no` | `yes`, `no`: also colour the track on the map by gradient when the toggle is on |
+| `distance-markers` | `yes` | `yes`, `no`: distance markers along the track |
+| `arrows` | `yes` | `yes`, `no`: direction arrows along the track |
+| `unit-switch` | `yes` | `yes`, `no`: the "km / mi" button on the map |
 | `preset` | none | the name of a preset from the settings page |
 
 Settings are worked out each time a page is shown, in this order (later wins): built-in default, site-wide setting, preset, shortcode attribute. An invalid value falls back to the layer below, and editors see a notice explaining why. Readers never see technical messages.

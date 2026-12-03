@@ -30,6 +30,11 @@ export function validConfig() {
 			download: true,
 			markers: 'dots',
 			scroll: 'modifier',
+			gradient: true,
+			gradientTrack: false,
+			distanceMarkers: true,
+			arrows: true,
+			unitSwitch: true,
 		},
 		tiles: {
 			osm: {

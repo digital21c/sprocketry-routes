@@ -92,6 +92,7 @@ export function fill( template, values ) {
  * @property {(metres: number|null) => string}       elevation     E.g. "338 m", or the not-available text.
  * @property {(value: number) => string}             axisElevation Axis label in the elevation unit, e.g. "100".
  * @property {(milliseconds: number|null) => string} duration      E.g. "5 h 46 min", or the not-available text.
+ * @property {(fraction: number) => string}          gradient      A gradient as a whole percentage, e.g. "6%" (formatted for the locale).
  */
 
 /**
@@ -124,6 +125,10 @@ export function createFormatter( options ) {
 	} );
 	const whole = numberFormat( options.locale, { maximumFractionDigits: 0 } );
 	const axis = numberFormat( options.locale, { maximumFractionDigits: 2 } );
+	const percent = numberFormat( options.locale, {
+		style: 'percent',
+		maximumFractionDigits: 0,
+	} );
 	const distanceUnit = options.distanceUnit;
 	const elevationUnit = options.elevationUnit;
 
@@ -152,6 +157,9 @@ export function createFormatter( options ) {
 				minutes: totalMinutes % 60,
 			} );
 		},
+		// "-0%" for a gentle descent would read oddly; rounding to zero shows "0%".
+		gradient: ( fraction ) =>
+			percent.format( Math.round( fraction * 100 ) / 100 || 0 ),
 	};
 }
 
