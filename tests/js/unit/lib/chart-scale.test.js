@@ -12,6 +12,7 @@ import {
 	fromPixel,
 	indexAtDistance,
 	niceStep,
+	toDrawingX,
 	toPixel,
 } from '../../../../plugin/assets/js/lib/chart-scale.js';
 
@@ -172,5 +173,65 @@ describe( 'pixel mapping', () => {
 
 		expect( toPixel( 5, flat, 10, 90 ) ).toBe( 10 );
 		expect( fromPixel( 30, axis, 50, 50 ) ).toBe( 0 );
+	} );
+} );
+
+describe( 'toDrawingX', () => {
+	it( "scales a box of the drawing's own shape", () => {
+		const box = { left: 100, width: 320, height: 120 };
+
+		expect( toDrawingX( 100, box, 640, 240 ) ).toBe( 0 );
+		expect( toDrawingX( 260, box, 640, 240 ) ).toBe( 320 );
+		expect( toDrawingX( 420, box, 640, 240 ) ).toBe( 640 );
+	} );
+
+	it( 'skips the empty space either side of a drawing centred in a wide box', () => {
+		// Full screen: 1280 × 240 holds the 640 × 240 drawing at 1:1, 320 px in.
+		const box = { left: 0, width: 1280, height: 240 };
+
+		expect( toDrawingX( 320, box, 640, 240 ) ).toBe( 0 );
+		expect( toDrawingX( 640, box, 640, 240 ) ).toBe( 320 );
+		expect( toDrawingX( 960, box, 640, 240 ) ).toBe( 640 );
+		expect( toDrawingX( 0, box, 640, 240 ) ).toBe( -320 );
+	} );
+
+	it( 'has no side space in a box taller than the drawing', () => {
+		const box = { left: 10, width: 320, height: 1000 };
+
+		expect( toDrawingX( 10, box, 640, 240 ) ).toBe( 0 );
+		expect( toDrawingX( 330, box, 640, 240 ) ).toBe( 640 );
+	} );
+
+	it.each( [
+		[ { left: 0, width: 0, height: 0 }, 640, 240 ],
+		[ { left: 0, width: 320, height: 0 }, 640, 240 ],
+		[ { left: 0, width: Number.NaN, height: 120 }, 640, 240 ],
+		[ { left: 0, width: 320, height: 120 }, 0, 240 ],
+		[ { left: 0, width: 320, height: 120 }, 640, -1 ],
+	] )(
+		'gives null for a box or drawing with no size (%o, %d × %d)',
+		( box, w, h ) => {
+			expect( toDrawingX( 50, box, w, h ) ).toBeNull();
+		}
+	);
+
+	it( 'is the inverse of placing a drawing point on screen', () => {
+		fc.assert(
+			fc.property(
+				fc.double( { min: 1, max: 5000, noNaN: true } ),
+				fc.double( { min: 1, max: 5000, noNaN: true } ),
+				fc.double( { min: 0, max: 640, noNaN: true } ),
+				( width, height, x ) => {
+					const box = { left: 7, width, height };
+					const scale = Math.min( width / 640, height / 240 );
+					const screen = 7 + ( width - 640 * scale ) / 2 + x * scale;
+
+					expect( toDrawingX( screen, box, 640, 240 ) ).toBeCloseTo(
+						x,
+						6
+					);
+				}
+			)
+		);
 	} );
 } );

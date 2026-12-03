@@ -339,6 +339,52 @@ test.describe( 'map controls (criteria 14–18, 33)', () => {
 		).toBeNull();
 	} );
 
+	test( 'in full screen the chart position follows the pointer to both ends', async ( {
+		page,
+	} ) => {
+		await openPost( page, 'two-maps' );
+		const root = page.locator( KENTING );
+		const chart = root.getByRole( 'slider' );
+
+		await root
+			.getByRole( 'button', { name: 'Show map full screen' } )
+			.click();
+		await expect( root ).toHaveClass( /spr-routes-viewer--fullscreen/ );
+
+		// Full screen caps the chart's height, so the drawing is centred with
+		// empty space either side; the profile line marks where it really is.
+		const svgBox = await root
+			.locator( 'svg.spr-routes-chart' )
+			.boundingBox();
+		const line = await root
+			.locator( '.spr-routes-chart__line' )
+			.boundingBox();
+		expect( svgBox && line ).toBeTruthy();
+		const frame =
+			/** @type {{x: number, y: number, width: number, height: number}} */ (
+				line
+			);
+		expect( frame.width ).toBeLessThan( ( svgBox?.width ?? 0 ) * 0.9 );
+
+		const max = Number( await chart.getAttribute( 'aria-valuemax' ) );
+		const y = frame.y + frame.height / 2;
+		const valueAt = async ( /** @type {number} */ x ) => {
+			await page.mouse.move( x, y );
+			return Number( await chart.getAttribute( 'aria-valuenow' ) );
+		};
+
+		expect( await valueAt( frame.x + 1 ) ).toBeLessThan( max * 0.01 );
+		expect( await valueAt( frame.x + frame.width / 2 ) ).toBeCloseTo(
+			max / 2,
+			-1
+		);
+		expect( await valueAt( frame.x + frame.width - 1 ) ).toBeGreaterThan(
+			max * 0.99
+		);
+
+		await root.getByRole( 'button', { name: 'Exit full screen' } ).click();
+	} );
+
 	test( 'controls have accessible names and the chart is reachable by keyboard (criterion 18)', async ( {
 		page,
 	} ) => {

@@ -175,3 +175,28 @@ export function fromPixel( pixel, axis, start, end ) {
 
 	return axis.min + clamped * ( axis.max - axis.min );
 }
+
+/**
+ * Maps a pointer's horizontal screen position to the drawing's own x coordinate.
+ *
+ * The chart keeps its shape, so when its box is a different shape the browser
+ * scales the drawing to fit and centres it. In full screen the box is wide and
+ * short, which leaves empty space left and right of the drawing; ignoring that
+ * space would put the chart's ends well inside the pointer's reach.
+ *
+ * @param {number}                                          clientX Pointer x in screen pixels.
+ * @param {{ left: number, width: number, height: number }} box     The chart's box on screen.
+ * @param {number}                                          width   Drawing width (viewBox units).
+ * @param {number}                                          height  Drawing height (viewBox units).
+ * @return {number|null} The x coordinate in viewBox units, or null if the box has no size yet.
+ */
+export function toDrawingX( clientX, box, width, height ) {
+	if ( ! ( box.width > 0 && box.height > 0 && width > 0 && height > 0 ) ) {
+		return null;
+	}
+
+	const scale = Math.min( box.width / width, box.height / height );
+	const margin = ( box.width - width * scale ) / 2;
+
+	return ( clientX - box.left - margin ) / scale;
+}

@@ -375,7 +375,7 @@ final class FileManager {
 
 		$target = $folder . '/' . $name;
 
-		if ( file_exists( $target ) ) {
+		if ( TrackStore::name_taken( $target ) ) {
 			return self::exists( $name );
 		}
 

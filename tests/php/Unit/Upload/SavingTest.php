@@ -311,6 +311,26 @@ final class SavingTest extends TestCase {
 	}
 
 	/**
+	 * Whether a name is taken comes from a fresh listing of its folder, so a
+	 * stale file status can't refuse a free name; a broken link still
+	 * counts, so it is never replaced either.
+	 */
+	#[Test]
+	public function a_name_is_taken_only_if_its_folder_lists_it(): void {
+		mkdir( $this->base . '/names' );
+		file_put_contents( $this->base . '/names/ride.gpx', 'x' );
+		symlink( $this->base . '/names/missing.gpx', $this->base . '/names/link.gpx' );
+
+		self::assertTrue( TrackStore::name_taken( $this->base . '/names/ride.gpx' ) );
+		self::assertTrue( TrackStore::name_taken( $this->base . '/names/link.gpx' ) );
+		self::assertFalse( TrackStore::name_taken( $this->base . '/names/Ride.gpx' ) );
+		self::assertFalse( TrackStore::name_taken( $this->base . '/names/other.gpx' ) );
+		self::assertFalse( TrackStore::name_taken( $this->base . '/nowhere/ride.gpx' ) );
+
+		unlink( $this->base . '/names/link.gpx' );
+	}
+
+	/**
 	 * Without confirmation, a file that appears between the check and the
 	 * save is never replaced (code review CR-17).
 	 */

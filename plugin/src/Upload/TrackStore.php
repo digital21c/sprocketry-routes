@@ -101,7 +101,7 @@ final class TrackStore {
 
 		$target = $real . DIRECTORY_SEPARATOR . $file_name;
 
-		if ( ! $replace && file_exists( $target ) ) {
+		if ( ! $replace && self::name_taken( $target ) ) {
 			return SaveOutcome::exists();
 		}
 
@@ -146,13 +146,35 @@ final class TrackStore {
 				return SaveOutcome::SAVED;
 			}
 
-			if ( file_exists( $target ) ) {
+			if ( self::name_taken( $target ) ) {
 				return SaveOutcome::EXISTS;
 			}
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder rename is the atomic step; see class comment.
 		return rename( $temporary, $target ) ? SaveOutcome::SAVED : SaveOutcome::FAILED;
+	}
+
+	/**
+	 * Whether a name is in use in its folder, read from a fresh listing of
+	 * the folder.
+	 *
+	 * On a usual server this is the same as file_exists(). Where a file's
+	 * status can be cached apart from the folder (WordPress Playground's
+	 * request workers each keep their own view of a mounted folder), a file
+	 * another request just moved away could still look present, and a
+	 * restore was refused for a name that was free. The listing is always
+	 * read afresh.
+	 *
+	 * @param string $path Absolute path of the name to check.
+	 * @return bool True if the folder lists that name.
+	 *
+	 * @phpstan-impure The answer depends on the filesystem, which can change between calls.
+	 */
+	public static function name_taken( string $path ): bool {
+		$names = is_dir( dirname( $path ) ) ? scandir( dirname( $path ) ) : false;
+
+		return is_array( $names ) && in_array( basename( $path ), $names, true );
 	}
 
 	/**

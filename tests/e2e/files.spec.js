@@ -215,7 +215,7 @@ test.describe( 'file management (file management criteria)', () => {
 		).toHaveAttribute( 'href', /e2e-files-b\/files-move\.gpx$/ );
 	} );
 
-	test( "a file posts show can't be deleted; others can be deleted and purged (criteria 9, 10, 11)", async ( {
+	test( "a file posts show can't be deleted; others can be deleted, restored and purged (criteria 9, 10, 11)", async ( {
 		page,
 		request,
 	} ) => {
@@ -264,11 +264,27 @@ test.describe( 'file management (file management criteria)', () => {
 		// Playground ignores .htaccess, so that is checked on the live host.
 		await expect( deleted ).toHaveAttribute( 'data-id', /^[0-9a-f]{16}$/ );
 
-		// Restoring is covered by the unit tests on a real filesystem: each of
-		// Playground's request workers keeps its own view of the mounted
-		// folder, so a worker that listed the file can wrongly see its name
-		// as taken (docs/decisions.md, 2026-12-03).
-		// Delete permanently, after the second confirmation.
+		// Restore puts it back. (Playground's request workers each keep their
+		// own view of the folder; names are checked from a fresh listing, so
+		// a worker that listed the file earlier still restores it.)
+		await deleted.getByRole( 'button', { name: 'Restore' } ).click();
+		await expect( page.getByRole( 'status' ).first() ).toContainText(
+			'Restored "files-spare.gpx".'
+		);
+		await ready( page );
+		await expect( fileRow( page, 'files-spare.gpx' ) ).toBeVisible();
+
+		// Delete it again, then permanently, after the second confirmation.
+		await fileRow( page, 'files-spare.gpx' )
+			.getByRole( 'button', { name: 'Delete', exact: true } )
+			.click();
+		await formRow( page, 'files-spare.gpx' )
+			.getByRole( 'button', { name: 'Delete', exact: true } )
+			.click();
+		await expect( page.getByRole( 'status' ).first() ).toContainText(
+			'Deleted "files-spare.gpx".'
+		);
+		await ready( page );
 		await page
 			.locator( 'tr.spr-routes-admin__deleted-file' )
 			.filter( { hasText: 'files-spare.gpx' } )

@@ -15,6 +15,7 @@ import {
 	elevationAxis,
 	fromPixel,
 	indexAtDistance,
+	toDrawingX,
 	toPixel,
 } from '../lib/chart-scale.js';
 import {
@@ -666,11 +667,13 @@ export function createChart( host, options ) {
 	 * @param {PointerEvent} event Pointer event.
 	 */
 	const onPointer = ( event ) => {
-		const box = root.getBoundingClientRect();
 		const x =
-			box.width > 0
-				? ( ( event.clientX - box.left ) * WIDTH ) / box.width
-				: PLOT.left;
+			toDrawingX(
+				event.clientX,
+				root.getBoundingClientRect(),
+				WIDTH,
+				HEIGHT
+			) ?? PLOT.left;
 
 		setDistance(
 			fromDistanceUnit(

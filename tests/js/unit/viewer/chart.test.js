@@ -105,10 +105,11 @@ function draw( options = {} ) {
 /**
  * Gives the chart's SVG a layout box, which jsdom does not compute.
  *
- * @param {HTMLElement} host  Chart host.
- * @param {number}      width Rendered width in pixels.
+ * @param {HTMLElement} host     Chart host.
+ * @param {number}      width    Rendered width in pixels.
+ * @param {number}      [height] Rendered height in pixels; by default the drawing's own shape.
  */
-function layout( host, width ) {
+function layout( host, width, height = width * 0.375 ) {
 	const svg = /** @type {SVGElement} */ ( host.querySelector( 'svg' ) );
 
 	vi.spyOn( svg, 'getBoundingClientRect' ).mockReturnValue(
@@ -116,7 +117,7 @@ function layout( host, width ) {
 			left: 100,
 			top: 0,
 			width,
-			height: width * 0.375,
+			height,
 			right: 100 + width,
 			bottom: 0,
 			x: 100,
@@ -241,6 +242,26 @@ describe( 'createChart', () => {
 			new MouseEvent( 'pointerdown', { clientX: 0 } )
 		);
 		expect( onPosition ).toHaveBeenLastCalledWith( 0 );
+	} );
+
+	it( 'follows the pointer when the drawing is narrower than its box (full screen)', () => {
+		const { host, chart, onPosition } = draw();
+
+		// Full screen caps the height, so a 640 × 240 drawing sits centred in a
+		// 1280 px wide box with 320 px of empty space on each side.
+		layout( host, 1280, 240 );
+
+		const at = ( /** @type {number} */ svgX ) => {
+			chart.surface.dispatchEvent(
+				new MouseEvent( 'pointermove', { clientX: 100 + 320 + svgX } )
+			);
+
+			return onPosition.mock.lastCall?.[ 0 ];
+		};
+
+		expect( at( 58 ) ).toBe( 0 );
+		expect( at( 342 ) ).toBe( 5 );
+		expect( at( 626 ) ).toBe( 10 );
 	} );
 
 	it( 'falls back to the start when the chart has no layout yet', () => {

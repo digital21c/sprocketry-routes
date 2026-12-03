@@ -1,6 +1,6 @@
 # Feature: file management on the GPX Files page
 
-**Status:** Approved by the product manager on 2026-12-03, with all five recommendations in section 7 accepted
+**Status:** Approved by the product manager on 2026-12-03, with all five recommendations in section 7 accepted; **accepted** on 2026-12-04 as 0.8.0
 **Version target:** 0.8.0
 **Depends on:** the upload release (0.3.0), the shortcode check page (0.5.0) and the code review fixes (0.7.1), all accepted
 **Followed by:** drag to zoom on the chart (roadmap item 4)
@@ -111,7 +111,7 @@ Decision Q1: **the plugin updates those posts' shortcodes for you**, after askin
 
 9. A file no post uses can be deleted; it disappears from the library and maps, and its address no longer downloads it. *(U, E)*
 10. A file that posts use can't be deleted; the posts are listed. List-mode posts are named but don't block it. *(U, E)*
-11. "Deleted files" lists deleted files; Restore puts one back unchanged (byte for byte), unless its name is taken; Delete permanently removes it after a second confirmation. *(U, E; restore is checked by the unit tests only, because Playground's request workers keep separate views of the folder: see docs/decisions.md)*
+11. "Deleted files" lists deleted files; Restore puts one back unchanged (byte for byte), unless its name is taken; Delete permanently removes it after a second confirmation. *(U, E)*
 
 **Integrity and security**
 

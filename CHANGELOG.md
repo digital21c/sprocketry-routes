@@ -4,7 +4,7 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-12-03
+## [0.8.0] - 2026-12-04
 
 ### Added
 
@@ -16,6 +16,10 @@ File management on the GPX Files page (`docs/features/file-management.md`).
 - **Delete:** a file no map shows can be deleted. It is kept, not downloadable, under "Deleted files", where it can be restored or deleted permanently after a second confirmation. A file that maps show can't be deleted; the form lists those posts instead.
 - Each action opens a form in the file's row. A file that changed since the page opened is refused with a reload message, and nothing is ever overwritten.
 - The shortcode check page's "Unused GPX files" section links to the GPX Files page.
+
+### Fixed
+
+- **Chart in full screen:** the chart's position marker, and the dot on the map, follow the pointer again. In full screen they used to reach the start and end of the ride only with the pointer well beyond the chart's edges.
 
 ### Security
 
