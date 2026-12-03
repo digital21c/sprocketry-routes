@@ -13,8 +13,11 @@ use Sprocketry\Routes\Assets;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Protection\HtaccessProtection;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Rendering\Strings;
+use Sprocketry\Routes\Rendering\ViewerRenderer;
 use Sprocketry\Routes\Rest\UploadController;
+use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Upload\NameRules;
 use Sprocketry\Routes\Upload\TrackPayloadReader;
@@ -123,7 +126,7 @@ final class GpxFilesPage {
 		$this->render_library( $library, $categories );
 		printf(
 			'<script type="application/json" class="spr-routes-admin__config">%s</script>',
-			wp_json_encode( $this->config( $categories, $library, $first_file ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE )
+			wp_json_encode( $this->config( $categories, $library, $first_file ), ViewerRenderer::JSON_FLAGS )
 		);
 		echo '</div>';
 	}
@@ -135,6 +138,7 @@ final class GpxFilesPage {
 	 * @param Library                                           $library    The library.
 	 * @param GpxFile|null                                      $first_file A file to test the protection with.
 	 * @return array<string, mixed>
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	private function config( array $categories, Library $library, ?GpxFile $first_file ): array {
 		$list = array();
@@ -144,8 +148,8 @@ final class GpxFilesPage {
 
 			foreach ( $category['files'] as $file ) {
 				$existing[ $file->file_name ] = array(
-					'size'     => (string) size_format( $file->bytes, 1 ),
-					'modified' => self::date( $file->modified ),
+					'size'     => Format::size( $file->bytes ),
+					'modified' => Format::date_time( $file->modified ),
 				);
 			}
 
@@ -157,11 +161,7 @@ final class GpxFilesPage {
 		}
 
 		$site  = ( $this->site )();
-		$tiles = array();
-
-		foreach ( $site->enabled_providers() as $provider ) {
-			$tiles[ $provider->key ] = $provider->for_browser();
-		}
+		$tiles = $site->browser_tiles();
 
 		return array(
 			'restUrl'    => rest_url( UploadController::NAMESPACE . UploadController::ROUTE ),
@@ -181,23 +181,11 @@ final class GpxFilesPage {
 				'fileUrl'   => $first_file?->url,
 				'folderUrl' => $library->folder_url(),
 			),
-			'locale'     => str_replace( '_', '-', get_user_locale() ),
+			'locale'     => Format::language_tag( get_user_locale() ),
 			'strings'    => Strings::for_admin(),
 		);
 	}
 
-	/**
-	 * Formats a time in the site's date and time format.
-	 *
-	 * @param int $timestamp Unix timestamp.
-	 * @return string Date and time.
-	 */
-	private static function date( int $timestamp ): string {
-		$date = get_option( 'date_format' );
-		$time = get_option( 'time_format' );
-
-		return (string) wp_date( ( is_string( $date ) ? $date : 'Y-m-d' ) . ' ' . ( is_string( $time ) ? $time : 'H:i' ), $timestamp );
-	}
 
 	/**
 	 * Prints the upload section. The browser module fills in the dynamic parts.
@@ -227,12 +215,17 @@ final class GpxFilesPage {
 					<span id="spr-routes-track-name-problem" class="spr-routes-admin__field-problem"></span>
 				</p>
 				<fieldset>
-					<legend><?php esc_html_e( 'Point reduction tolerances (0.5–50 m)', 'sprocketry-routes' ); ?></legend>
+					<legend>
+					<?php
+					/* translators: 1: smallest tolerance, 2: largest tolerance, in metres. */
+					echo esc_html( vsprintf( __( 'Point reduction tolerances (%1$s–%2$s m)', 'sprocketry-routes' ), FieldRules::tolerance_limits() ) );
+					?>
+					</legend>
 					<label for="spr-routes-lateral"><?php esc_html_e( 'Sideways (m)', 'sprocketry-routes' ); ?></label>
-					<input type="number" id="spr-routes-lateral" min="0.5" max="50" step="0.5">
+					<input type="number" id="spr-routes-lateral" min="<?php echo esc_attr( (string) FieldRules::TOLERANCE_MIN ); ?>" max="<?php echo esc_attr( (string) FieldRules::TOLERANCE_MAX ); ?>" step="0.01" aria-describedby="spr-routes-tolerance-problem">
 					<label for="spr-routes-elevation"><?php esc_html_e( 'Elevation (m)', 'sprocketry-routes' ); ?></label>
-					<input type="number" id="spr-routes-elevation" min="0.5" max="50" step="0.5">
-					<span class="spr-routes-admin__field-problem spr-routes-admin__tolerance-problem"></span>
+					<input type="number" id="spr-routes-elevation" min="<?php echo esc_attr( (string) FieldRules::TOLERANCE_MIN ); ?>" max="<?php echo esc_attr( (string) FieldRules::TOLERANCE_MAX ); ?>" step="0.01" aria-describedby="spr-routes-tolerance-problem">
+					<span id="spr-routes-tolerance-problem" class="spr-routes-admin__field-problem spr-routes-admin__tolerance-problem"></span>
 				</fieldset>
 				<p>
 					<input type="checkbox" id="spr-routes-remove-times" checked aria-describedby="spr-routes-remove-times-hint">
@@ -295,6 +288,7 @@ final class GpxFilesPage {
 		printf( '<h2 id="spr-routes-library-heading">%s</h2>', esc_html__( 'Library', 'sprocketry-routes' ) );
 
 		$shown = false;
+		$row   = 0;
 
 		foreach ( $categories as $category ) {
 			if ( array() === $category['files'] ) {
@@ -314,16 +308,22 @@ final class GpxFilesPage {
 			echo '</tr></thead><tbody>';
 
 			foreach ( $category['files'] as $file ) {
+				// Each button is described by its file's name, so the buttons can
+				// be told apart while the name stays the visible text, which
+				// changes to "Copied" (code review CR-35; WCAG 2.5.3).
+				++$row;
+				$file_id = 'spr-routes-file-' . $row;
 				printf(
-					'<tr><td><a href="%1$s" download="%2$s">%3$s</a></td><td>%4$s</td><td>%5$s</td><td>%6$s</td><td><button type="button" class="button spr-routes-admin__copy" data-shortcode="%7$s">%8$s</button></td></tr>',
+					'<tr><td><a href="%1$s" download="%2$s" id="%9$s">%3$s</a></td><td>%4$s</td><td>%5$s</td><td>%6$s</td><td><button type="button" class="button spr-routes-admin__copy" data-shortcode="%7$s" aria-describedby="%9$s">%8$s</button></td></tr>',
 					esc_url( $file->url ),
 					esc_attr( $file->file_name ),
 					esc_html( $file->file_name ),
-					esc_html( (string) size_format( $file->bytes, 1 ) ),
-					esc_html( self::date( $file->modified ) ),
+					esc_html( Format::size( $file->bytes ) ),
+					esc_html( Format::date_time( $file->modified ) ),
 					esc_html( number_format_i18n( $library->point_count( $term->slug, $file->file_name ) ) ),
 					esc_attr( NameRules::minimal_shortcode( $term->name, $term->slug, $file->file_name ) ),
-					esc_html__( 'Copy shortcode', 'sprocketry-routes' )
+					esc_html__( 'Copy shortcode', 'sprocketry-routes' ),
+					esc_attr( $file_id )
 				);
 			}
 

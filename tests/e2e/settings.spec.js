@@ -375,7 +375,10 @@ test.describe( 'settings page', () => {
 		await openSettings( page );
 		const add = await openItem( page, 'Add a map provider' );
 		await add.getByLabel( /^Short name/ ).fill( 'example-tiles' );
-		await add.getByLabel( 'Name shown on maps' ).fill( 'Example tiles' );
+		// Markup in the name is shown as text, never run (code review CR-02).
+		await add
+			.getByLabel( 'Name shown on maps' )
+			.fill( 'Example <i>tiles</i>' );
 		await add
 			.getByLabel( /^Tile address/ )
 			.fill( 'https://tiles.example.test/{z}/{x}/{y}.png?key={apikey}' );
@@ -389,12 +392,10 @@ test.describe( 'settings page', () => {
 		await add.getByRole( 'button', { name: 'Add provider' } ).click();
 
 		await expect( page.getByRole( 'status' ).first() ).toContainText(
-			'Map provider "Example tiles" saved.'
+			'Map provider "Example <i>tiles</i>" saved.'
 		);
 		expect( await page.content() ).not.toContain( 'testkey9876' );
-		await expect(
-			page.getByText( 'Saved key: ••••••9876.' )
-		).toBeAttached();
+		await expect( page.getByText( 'Saved key: ••••••76.' ) ).toBeAttached();
 
 		await openPost( page, 'compat' );
 		const config = await viewerConfig( page );
@@ -405,11 +406,14 @@ test.describe( 'settings page', () => {
 		await page.locator( '.leaflet-control-layers' ).first().hover();
 		await expect(
 			page.locator( '.leaflet-control-layers' ).first()
-		).toContainText( 'Example tiles' );
+		).toContainText( 'Example <i>tiles</i>' );
+		await expect( page.locator( '.leaflet-control-layers i' ) ).toHaveCount(
+			0
+		);
 
 		// Disabled: the key is no longer in map pages.
 		await openSettings( page );
-		await page.getByLabel( 'Enable Example tiles' ).uncheck();
+		await page.getByLabel( 'Enable Example <i>tiles</i>' ).uncheck();
 		await page
 			.getByRole( 'button', { name: 'Save map providers' } )
 			.click();

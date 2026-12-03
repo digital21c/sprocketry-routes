@@ -263,7 +263,7 @@ final class SettingsPageTest extends TestCase {
 		$this->stored = Store::to_stored( self::site() );
 		$html         = self::render();
 
-		self::assertStringContainsString( 'Saved key: ••••••1234. Leave blank to keep it.', $html );
+		self::assertStringContainsString( 'Saved key: ••••••234. Leave blank to keep it.', $html );
 		self::assertStringNotContainsString( 'secretkey', $html );
 		self::assertStringContainsString( 'name="remove-api-key"', $html );
 		self::assertStringContainsString( 'Restrict it to your blog', $html );

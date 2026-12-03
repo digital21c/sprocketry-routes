@@ -18,6 +18,7 @@ use Sprocketry\Routes\Settings\Resolver;
 use Sprocketry\Routes\Assets;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Plugin;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Admin\ClashNotice;
@@ -32,11 +33,13 @@ use Sprocketry\Routes\Admin\UsageScanner;
 use Sprocketry\Routes\Settings\Store;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Rest\UploadController;
+use Sprocketry\Routes\Gpx\Library;
 
 /**
  * Verifies hook registration and translation loading.
  */
 #[CoversClass( Plugin::class )]
+#[UsesClass( Format::class )]
 #[UsesClass( Assets::class )]
 #[UsesClass( Resolver::class )]
 #[UsesClass( Schema::class )]
@@ -55,6 +58,7 @@ use Sprocketry\Routes\Rest\UploadController;
 #[UsesClass( UsageScanner::class )]
 #[UsesClass( Store::class )]
 #[UsesClass( HtaccessProtection::class )]
+#[UsesClass( Library::class )]
 final class PluginTest extends TestCase {
 
 	/**

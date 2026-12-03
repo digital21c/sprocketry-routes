@@ -4,7 +4,11 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { GpxError, parseGpx } from '../../../../plugin/assets/js/lib/gpx.js';
+import {
+	GpxError,
+	decimalText,
+	parseGpx,
+} from '../../../../plugin/assets/js/lib/gpx.js';
 import { gpxTrack, pointsXml } from '../../helpers/gpx.js';
 
 const A = { lat: 21.95, lon: 120.79, ele: 10, time: '2026-04-23T00:00:00Z' };
@@ -146,6 +150,24 @@ describe( 'parseGpx', () => {
 		] );
 	} );
 
+	it( 'reads decimal and exponent forms, but not hexadecimal elevations (CR-28)', () => {
+		const track = parseGpx(
+			gpxTrack( [
+				[
+					{ ...A, ele: '+12.5' },
+					{ ...B, ele: '2.5e1' },
+					{ ...C, ele: '0x10' },
+				],
+			] )
+		);
+
+		expect( track.segments[ 0 ]?.map( ( point ) => point.ele ) ).toEqual( [
+			12.5,
+			25,
+			null,
+		] );
+	} );
+
 	it( 'treats missing or unreadable elevation as null', () => {
 		const track = parseGpx(
 			gpxTrack( [
@@ -169,6 +191,13 @@ describe( 'parseGpx', () => {
 		[ 'not a date', 'yesterday' ],
 		[ 'date only', '2026-04-23' ],
 		[ 'impossible date', '2026-13-45T00:00:00Z' ],
+		// Code review CR-03: browsers roll these over; the server refuses them.
+		[ '30 February', '2024-02-30T12:00:00Z' ],
+		[ '29 February in a common year', '2023-02-29T00:00:00Z' ],
+		[ 'hour 24', '2024-01-01T24:00:00Z' ],
+		[ 'second 60', '2024-01-01T12:00:60Z' ],
+		[ 'offset beyond 23 hours', '2024-01-01T12:00:00+25:00' ],
+		[ 'fraction longer than 9 digits', '2024-01-01T12:00:00.1234567890Z' ],
 	] )( 'treats a %s timestamp as null', ( _label, time ) => {
 		const track = parseGpx( gpxTrack( [ [ { ...A, time }, B ] ] ) );
 
@@ -185,6 +214,22 @@ describe( 'parseGpx', () => {
 			'with fraction',
 			'2026-04-23T00:00:00.500Z',
 			Date.UTC( 2026, 3, 23, 0, 0, 0, 500 ),
+		],
+		[
+			'29 February in a leap year',
+			'2024-02-29T23:59:59Z',
+			Date.UTC( 2024, 1, 29, 23, 59, 59 ),
+		],
+		// Code review CR-03: a time without a zone is UTC, as GPX intends, not the reader's local time.
+		[
+			'without a zone, as UTC',
+			'2026-04-23T00:00:00',
+			Date.UTC( 2026, 3, 23, 0, 0 ),
+		],
+		[
+			'without seconds',
+			'2026-04-23T00:00Z',
+			Date.UTC( 2026, 3, 23, 0, 0 ),
 		],
 	] )( 'reads a timestamp %s', ( _label, time, expected ) => {
 		const track = parseGpx( gpxTrack( [ [ { ...A, time }, B ] ] ) );
@@ -216,6 +261,22 @@ describe( 'parseGpx', () => {
 		[
 			'empty coordinate',
 			gpxTrack( [ [ A, { ...B, lon: '' } ] ] ),
+			'bad-coordinate',
+		],
+		// Code review CR-28: only decimal numbers, as GPX defines them.
+		[
+			'a hexadecimal coordinate',
+			gpxTrack( [ [ A, { ...B, lat: '0x1A' } ] ] ),
+			'bad-coordinate',
+		],
+		[
+			'a binary coordinate',
+			gpxTrack( [ [ A, { ...B, lon: '0b101' } ] ] ),
+			'bad-coordinate',
+		],
+		[
+			'an infinite coordinate',
+			gpxTrack( [ [ A, { ...B, lon: 'Infinity' } ] ] ),
 			'bad-coordinate',
 		],
 	] )( 'rejects %s', ( _label, text, code ) => {
@@ -256,5 +317,22 @@ describe( 'parseGpx', () => {
 		const name = parsedName();
 
 		expect( name ).not.toContain( 'root:' );
+	} );
+} );
+
+describe( 'decimalText', () => {
+	it.each( [
+		[ 'a plain decimal, kept exactly', '25.0330000', '25.0330000' ],
+		[ 'an exponent, rewritten', '2.5e1', '25' ],
+		[ 'a leading plus, rewritten', '+5', '5' ],
+		[ 'a bare fraction, rewritten', '.5', '0.5' ],
+		// Code review CR-28: the server accepts at most 20 decimal places.
+		[
+			'more decimals than the server accepts, rewritten',
+			'25.033000000000000000000001',
+			'25.033',
+		],
+	] )( 'writes %s', ( _label, text, expected ) => {
+		expect( decimalText( text, Number( text ) ) ).toBe( expected );
 	} );
 } );

@@ -6,7 +6,9 @@
  * package-lock.json, so the copied files are exactly the official release.
  *
  * Usage:
- *   node scripts/vendor.mjs verify   Fail if any vendored file differs from vendor.json (run by npm run check).
+ *   node scripts/vendor.mjs verify   Fail if any vendored file differs from vendor.json, if a file that
+ *                                    vendor.json doesn't list is present, or if package.json asks for
+ *                                    another version (run by npm run check; code review CR-38).
  *   node scripts/vendor.mjs update   Re-copy the files and rewrite their checksums (deliberate updates only).
  */
 
@@ -16,6 +18,7 @@ import {
 	existsSync,
 	mkdirSync,
 	readFileSync,
+	readdirSync,
 	writeFileSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +42,11 @@ const manifestPath = path.join( root, 'vendor.json' );
 
 /** @type {Record<string, VendorPackage>} */
 const manifest = JSON.parse( readFileSync( manifestPath, 'utf8' ) );
+
+/** @type {{devDependencies?: Record<string, string>}} */
+const packageJson = JSON.parse(
+	readFileSync( path.join( root, 'package.json' ), 'utf8' )
+);
 
 /**
  * SHA-256 digest of a file.
@@ -83,6 +91,15 @@ for ( const [ name, pkg ] of Object.entries( manifest ) ) {
 			pkg.files[ file ] = sha256( to );
 		}
 	} else if ( mode === 'verify' ) {
+		const wanted = packageJson.devDependencies?.[ name ];
+
+		if ( wanted !== pkg.version ) {
+			process.stderr.write(
+				`${ name }: package.json asks for ${ wanted }, vendor.json records ${ pkg.version }.\n`
+			);
+			failures++;
+		}
+
 		for ( const [ file, expected ] of Object.entries( pkg.files ) ) {
 			const actual = existsSync( path.join( target, file ) )
 				? sha256( path.join( target, file ) )
@@ -98,6 +115,40 @@ for ( const [ name, pkg ] of Object.entries( manifest ) ) {
 	} else {
 		process.stderr.write( 'Usage: vendor.mjs verify|update\n' );
 		process.exit( 2 );
+	}
+}
+
+if ( mode === 'verify' ) {
+	const vendorRoot = path.join( root, 'plugin/assets/vendor' );
+	const listed = new Set(
+		Object.values( manifest ).flatMap( ( pkg ) =>
+			Object.keys( pkg.files ).map( ( file ) =>
+				path.join( pkg.target, file )
+			)
+		)
+	);
+
+	// Anything else would ship unchecked. The empty index.php files are the
+	// plugin's own guard against directory listings (code review CR-22).
+	for ( const entry of readdirSync( vendorRoot, {
+		recursive: true,
+		withFileTypes: true,
+	} ) ) {
+		const relative = path.relative(
+			vendorRoot,
+			path.join( entry.parentPath, entry.name )
+		);
+
+		if (
+			! entry.isDirectory() &&
+			entry.name !== 'index.php' &&
+			! listed.has( relative )
+		) {
+			process.stderr.write(
+				`plugin/assets/vendor/${ relative }: not listed in vendor.json.\n`
+			);
+			failures++;
+		}
 	}
 }
 

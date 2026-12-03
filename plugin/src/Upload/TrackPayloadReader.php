@@ -34,18 +34,24 @@ final class TrackPayloadReader {
 	public const MAX_POINTS = 200000;
 
 	/**
-	 * Most segments and most waypoints in one upload.
+	 * Most segments in one upload.
 	 */
-	public const MAX_SEGMENTS  = 10000;
+	public const MAX_SEGMENTS = 10000;
+
+	/**
+	 * Most waypoints in one upload.
+	 */
 	public const MAX_WAYPOINTS = 10000;
 
 	/**
-	 * A plain decimal number, as lib/gpx.js writes it.
+	 * A plain decimal number: the form lib/gpx.js decimalText() writes, with
+	 * the same limits of 6 whole and 20 decimal digits.
 	 */
 	private const DECIMAL = '/^-?\d{1,6}(?:\.\d{1,20})?$/';
 
 	/**
-	 * An ISO 8601 date-time, the same pattern lib/gpx.js accepts.
+	 * An ISO 8601 date-time with the same limits as lib/gpx.js readTime(),
+	 * which also refuses impossible dates (code review CR-03).
 	 */
 	private const TIME = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?$/';
 
@@ -59,7 +65,11 @@ final class TrackPayloadReader {
 	 */
 	public function read( string $name, mixed $segments, mixed $waypoints ): TrackData|string {
 		if ( ! is_array( $segments ) || ! array_is_list( $segments ) || array() === $segments || count( $segments ) > self::MAX_SEGMENTS ) {
-			return __( 'The track has no segments, or too many.', 'sprocketry-routes' );
+			return sprintf(
+				/* translators: %s: maximum number of segments. */
+				__( 'The track has no segments, or more than %s.', 'sprocketry-routes' ),
+				number_format_i18n( self::MAX_SEGMENTS )
+			);
 		}
 
 		$checked_segments = array();
@@ -114,8 +124,18 @@ final class TrackPayloadReader {
 
 		$checked_waypoints = self::waypoints( $waypoints );
 
+		// The messages name the limit and the waypoint (code review CR-34).
 		if ( null === $checked_waypoints ) {
-			return __( 'A waypoint has an invalid position or name.', 'sprocketry-routes' );
+			return sprintf(
+				/* translators: %s: maximum number of waypoints. */
+				__( 'The waypoints are not a list, or there are more than %s.', 'sprocketry-routes' ),
+				number_format_i18n( self::MAX_WAYPOINTS )
+			);
+		}
+
+		if ( is_int( $checked_waypoints ) ) {
+			/* translators: %d: waypoint number, counting from 1. */
+			return self::at( __( 'Waypoint %d has an invalid position or name.', 'sprocketry-routes' ), $checked_waypoints );
 		}
 
 		return new TrackData( $name, $checked_segments, $checked_waypoints );
@@ -198,24 +218,24 @@ final class TrackPayloadReader {
 	 * Checks the waypoints: a list of [lat, lon, name].
 	 *
 	 * @param mixed $waypoints Raw waypoints.
-	 * @return list<array{string, string, string}>|null The waypoints, or null if any is invalid.
+	 * @return list<array{string, string, string}>|int|null The waypoints; the zero-based position of the first invalid one; or null if they are not a list or too many.
 	 */
-	private static function waypoints( mixed $waypoints ): ?array {
+	private static function waypoints( mixed $waypoints ): array|int|null {
 		if ( ! is_array( $waypoints ) || ! array_is_list( $waypoints ) || count( $waypoints ) > self::MAX_WAYPOINTS ) {
 			return null;
 		}
 
 		$checked = array();
 
-		foreach ( $waypoints as $waypoint ) {
+		foreach ( $waypoints as $index => $waypoint ) {
 			if ( ! is_array( $waypoint ) || ! array_is_list( $waypoint ) || 3 !== count( $waypoint ) ) {
-				return null;
+				return $index;
 			}
 
 			[ $lat, $lon, $name ] = $waypoint;
 
 			if ( ! is_string( $lat ) || ! is_string( $lon ) || ! is_string( $name ) || ! self::coordinate( $lat, 90 ) || ! self::coordinate( $lon, 180 ) || null !== NameRules::track_name_problem( $name ) ) {
-				return null;
+				return $index;
 			}
 
 			$checked[] = array( $lat, $lon, $name );

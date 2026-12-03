@@ -34,13 +34,12 @@ final class PostSource {
 	public static function posts(): array {
 		$found = get_posts(
 			array(
-				'post_type'        => 'any',
-				'post_status'      => self::STATUSES,
-				'posts_per_page'   => -1,
-				's'                => 'gpx-view',
-				'orderby'          => 'date',
-				'order'            => 'DESC',
-				'suppress_filters' => true,
+				'post_type'      => 'any',
+				'post_status'    => self::STATUSES,
+				'posts_per_page' => -1,
+				's'              => 'gpx-view',
+				'orderby'        => 'date',
+				'order'          => 'DESC',
 			)
 		);
 		$posts = array();

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Gpx;
 
+use Sprocketry\Routes\Upload\NameRules;
+
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
@@ -29,18 +31,6 @@ final class Library {
 	public const MAX_BYTES = 20 * 1024 * 1024;
 
 	/**
-	 * A plain file name: letters, digits, spaces, dots, underscores, hyphens
-	 * and parentheses, starting with a letter or digit and ending in .gpx.
-	 * This rules out path separators, "..", NUL bytes and hidden files.
-	 */
-	private const FILE_NAME_PATTERN = '/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]{0,195}\.gpx$/iu';
-
-	/**
-	 * A WordPress category slug (may contain percent-encoded UTF-8).
-	 */
-	private const SLUG_PATTERN = '/^[a-z0-9%_-]{1,200}$/';
-
-	/**
 	 * Creates a library.
 	 *
 	 * @param string $base_dir Absolute path of the uploads/gpx folder, without a trailing slash.
@@ -59,10 +49,27 @@ final class Library {
 	public static function for_site(): self {
 		$uploads = wp_upload_dir( null, false );
 
-		return new self(
-			rtrim( $uploads['basedir'], '/\\' ) . '/gpx',
-			rtrim( $uploads['baseurl'], '/' ) . '/gpx'
-		);
+		return new self( self::folder_in( $uploads['basedir'] ), rtrim( $uploads['baseurl'], '/' ) . '/gpx' );
+	}
+
+	/**
+	 * The library folder for this WordPress site: uploads/gpx, the layout kept
+	 * from GPX Viewer. The one place that names it (code review CR-29).
+	 *
+	 * @return string Absolute path, without a trailing slash.
+	 */
+	public static function site_folder(): string {
+		return self::folder_in( wp_upload_dir( null, false )['basedir'] );
+	}
+
+	/**
+	 * The library folder inside an uploads folder.
+	 *
+	 * @param string $uploads Absolute path of the uploads folder.
+	 * @return string Absolute path of uploads/gpx, without a trailing slash.
+	 */
+	private static function folder_in( string $uploads ): string {
+		return rtrim( $uploads, '/\\' ) . '/gpx';
 	}
 
 	/**
@@ -81,6 +88,8 @@ final class Library {
 
 		$file_name = trim( $file_name );
 
+		// MapInspector sends a shortcode without gpx-file to list mode, so this
+		// is a guard for other callers rather than a path readers can reach.
 		if ( '' === $file_name ) {
 			return new LookupFailure(
 				LookupFailure::FILE_MISSING,
@@ -88,7 +97,7 @@ final class Library {
 			);
 		}
 
-		if ( 1 !== preg_match( self::FILE_NAME_PATTERN, $file_name ) ) {
+		if ( ! NameRules::is_plain_file_name( $file_name ) ) {
 			return new LookupFailure(
 				LookupFailure::FILE_NAME_INVALID,
 				__( 'The gpx-file attribute must be a plain file name ending in .gpx, with no folders.', 'sprocketry-routes' )
@@ -163,10 +172,14 @@ final class Library {
 	 * Only plain .gpx names inside the library are listed; links that lead
 	 * outside it and anything else in the folder are skipped.
 	 *
-	 * @param string $slug Category slug (already validated).
+	 * @param string $slug Category slug, as WordPress stores it; one that is not a plain slug has no files.
 	 * @return list<GpxFile> Files sorted naturally by name, ignoring case.
 	 */
 	public function files_in( string $slug ): array {
+		if ( 1 !== preg_match( NameRules::SLUG_PATTERN, $slug ) ) {
+			return array();
+		}
+
 		$base   = realpath( $this->base_dir );
 		$folder = realpath( $this->base_dir . '/' . $slug );
 
@@ -177,7 +190,7 @@ final class Library {
 		$names = array_values(
 			array_filter(
 				(array) scandir( $folder ),
-				static fn ( mixed $name ): bool => is_string( $name ) && 1 === preg_match( self::FILE_NAME_PATTERN, $name )
+				static fn ( mixed $name ): bool => is_string( $name ) && NameRules::is_plain_file_name( $name )
 			)
 		);
 		natcasesort( $names );
@@ -206,14 +219,14 @@ final class Library {
 	/**
 	 * Counts the track and route points in a library file without parsing it.
 	 *
-	 * @param string $slug      Category slug (already validated).
+	 * @param string $slug      Category slug; one that is not a plain slug counts nothing.
 	 * @param string $file_name File name, as returned by files_in().
 	 * @return int Number of <trkpt> and <rtept> elements, or 0 if the file is unreadable or over the size limit.
 	 */
 	public function point_count( string $slug, string $file_name ): int {
 		$path = $this->base_dir . '/' . $slug . '/' . $file_name;
 
-		if ( 1 !== preg_match( self::FILE_NAME_PATTERN, $file_name ) || ! is_file( $path ) || filesize( $path ) > self::MAX_BYTES ) {
+		if ( ! NameRules::is_plain_file_name( $file_name ) || 1 !== preg_match( NameRules::SLUG_PATTERN, $slug ) || ! is_file( $path ) || filesize( $path ) > self::MAX_BYTES ) {
 			return 0;
 		}
 
@@ -251,7 +264,7 @@ final class Library {
 			$term = get_term_by( 'slug', $category, 'category' );
 		}
 
-		if ( ! $term instanceof \WP_Term || 1 !== preg_match( self::SLUG_PATTERN, $term->slug ) ) {
+		if ( ! $term instanceof \WP_Term || 1 !== preg_match( NameRules::SLUG_PATTERN, $term->slug ) ) {
 			return new LookupFailure(
 				LookupFailure::CATEGORY_NOT_FOUND,
 				sprintf(

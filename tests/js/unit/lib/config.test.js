@@ -4,7 +4,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { readConfig } from '../../../../plugin/assets/js/lib/config.js';
+import {
+	readConfig,
+	withThemeOverrides,
+} from '../../../../plugin/assets/js/lib/config.js';
 
 /**
  * A valid configuration object, as the server writes it.
@@ -69,6 +72,16 @@ describe( 'readConfig', () => {
 		expect( readConfig( JSON.stringify( validConfig() ) ) ).toEqual(
 			validConfig()
 		);
+	} );
+
+	it( 'falls back to English for a locale the browser cannot use (CR-07)', () => {
+		expect(
+			readConfig(
+				changed( ( c ) => {
+					c.locale = 'pt-PT-ao90';
+				} )
+			).locale
+		).toBe( 'en' );
 	} );
 
 	it( 'reads pins and direct scrolling (settings release criteria 6 and 7)', () => {
@@ -176,6 +189,11 @@ describe( 'readConfig', () => {
 			'https',
 		],
 		[
+			'a tile URL without {x} (code review CR-31)',
+			changed( ( c ) => ( c.tiles.osm.url = 'https://t/{z}/{y}.png' ) ),
+			'{z}, {x} and {y}',
+		],
+		[
 			'a broken provider',
 			changed( ( c ) => ( c.tiles.osm = 'x' ) ),
 			'tile provider osm',
@@ -192,5 +210,47 @@ describe( 'readConfig', () => {
 		],
 	] )( 'rejects %s', ( _label, json, problem ) => {
 		expect( () => readConfig( json ) ).toThrow( problem );
+	} );
+} );
+
+// Code review CR-10: the theme may adjust the track's colour and width
+// through the custom properties the server sets on each map.
+describe( 'withThemeOverrides', () => {
+	const settings = readConfig( JSON.stringify( validConfig() ) ).settings;
+
+	it( 'keeps the settings when the properties match them or are absent', () => {
+		expect( withThemeOverrides( settings, () => '' ) ).toEqual( settings );
+	} );
+
+	it( 'takes a valid colour and width from the theme', () => {
+		const values = /** @type {Record<string, string>} */ ( {
+			'--spr-routes-track-color': ' #123456 ',
+			'--spr-routes-track-width': '7px',
+		} );
+		const themed = withThemeOverrides(
+			settings,
+			( name ) => values[ name ] ?? ''
+		);
+
+		expect( themed.color ).toBe( '#123456' );
+		expect( themed.width ).toBe( 7 );
+	} );
+
+	it.each( [
+		[ 'red', '0px' ],
+		[ 'url(x)', '99px' ],
+		[ '#12345', 'wide' ],
+	] )( 'ignores %j and %j', ( color, width ) => {
+		const values = /** @type {Record<string, string>} */ ( {
+			'--spr-routes-track-color': color,
+			'--spr-routes-track-width': width,
+		} );
+		const themed = withThemeOverrides(
+			settings,
+			( name ) => values[ name ] ?? ''
+		);
+
+		expect( themed.color ).toBe( settings.color );
+		expect( themed.width ).toBe( settings.width );
 	} );
 } );

@@ -119,7 +119,7 @@ final class TrackWritingTest extends TestCase {
 
 		return array(
 			'segments not a list'        => array( 'x', array(), 'The track has no segments' ),
-			'no segments'                => array( array(), array(), 'The track has no segments' ),
+			'no segments'                => array( array(), array(), 'The track has no segments, or more than 10,000.' ),
 			'segments with keys'         => array( array( 'a' => $ok ), array(), 'The track has no segments' ),
 			'empty segment'              => array( array( $ok, array() ), array(), 'Segment 2 is empty' ),
 			'segment not a list'         => array( array( 'x' ), array(), 'Segment 1 is empty' ),
@@ -137,12 +137,12 @@ final class TrackWritingTest extends TestCase {
 			'markup in time'             => array( array( $with( array( '22', '120', null, '<x>' ) ) ), array(), 'Point 2' ),
 			'one point only'             => array( array( array( $ok[0] ) ), array(), 'The track needs at least two points' ),
 			'no distance'                => array( array( array( $ok[0], $ok[0] ) ), array(), 'The track covers no distance' ),
-			'waypoints not a list'       => array( array( $ok ), 'x', 'A waypoint has' ),
-			'waypoint too short'         => array( array( $ok ), array( array( '1', '2' ) ), 'A waypoint has' ),
-			'waypoint not a list'        => array( array( $ok ), array( 'x' ), 'A waypoint has' ),
-			'waypoint out of range'      => array( array( $ok ), array( array( '91', '2', 'W' ) ), 'A waypoint has' ),
-			'waypoint name not text'     => array( array( $ok ), array( array( '1', '2', 5 ) ), 'A waypoint has' ),
-			'waypoint name with control' => array( array( $ok ), array( array( '1', '2', "a\tb" ) ), 'A waypoint has' ),
+			'waypoints not a list'       => array( array( $ok ), 'x', 'The waypoints are not a list, or there are more than 10,000.' ),
+			'waypoint too short'         => array( array( $ok ), array( array( '1', '2' ) ), 'Waypoint 1 has' ),
+			'waypoint not a list'        => array( array( $ok ), array( 'x' ), 'Waypoint 1 has' ),
+			'waypoint out of range'      => array( array( $ok ), array( array( '0', '0', 'A' ), array( '91', '2', 'W' ) ), 'Waypoint 2 has' ),
+			'waypoint name not text'     => array( array( $ok ), array( array( '1', '2', 5 ) ), 'Waypoint 1 has' ),
+			'waypoint name with control' => array( array( $ok ), array( array( '1', '2', "a\tb" ) ), 'Waypoint 1 has' ),
 		);
 	}
 
@@ -204,6 +204,9 @@ final class TrackWritingTest extends TestCase {
 			'longest allowed'   => array( str_repeat( 'a', 196 ) . '.gpx', null ),
 			'empty'             => array( '', 'Enter a file name' ),
 			'too long'          => array( str_repeat( 'a', 197 ) . '.gpx', 'The file name must be at most' ),
+			// Code review CR-20: filesystems allow 255 bytes, not 255 characters.
+			'255 bytes'         => array( str_repeat( 'é', 125 ) . 'a.gpx', null ),
+			'256 bytes'         => array( str_repeat( 'é', 126 ) . '.gpx', 'The file name is too long for the server' ),
 			'invalid UTF-8'     => array( "\xff.gpx", 'The file name must be at most' ),
 			'wrong extension'   => array( 'ride.txt', 'The file name must start' ),
 			'path traversal'    => array( '../ride.gpx', 'The file name must start' ),

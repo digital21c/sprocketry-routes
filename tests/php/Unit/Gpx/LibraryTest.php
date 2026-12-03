@@ -13,10 +13,12 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Gpx\LookupFailure;
 use Sprocketry\Routes\Tests\Unit\TestCase;
+use Sprocketry\Routes\Upload\NameRules;
 
 /**
  * Builds a real library folder in the system temp directory and checks that
@@ -25,6 +27,7 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
 #[CoversClass( Library::class )]
 #[CoversClass( GpxFile::class )]
 #[CoversClass( LookupFailure::class )]
+#[UsesClass( NameRules::class )]
 final class LibraryTest extends TestCase {
 
 	private const SLUG = 'gpx-cycling-taiwan';

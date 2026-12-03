@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Shortcode;
 
 use Sprocketry\Routes\Assets;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Rendering\ViewerRenderer;
 
 // Refuse direct access: this file must only run inside WordPress.
@@ -79,33 +80,16 @@ final class GpxViewShortcode {
 			return $this->renderer->render_unavailable( $is_editor, $inspection->errors );
 		}
 
-		$tiles = array();
-
-		foreach ( $inspection->site->enabled_providers() as $provider ) {
-			$tiles[ $provider->key ] = $provider->for_browser();
-		}
-
 		$this->assets->enqueue_viewer();
 
 		return $this->renderer->render(
 			$inspection->file,
 			$inspection->settings,
-			$tiles,
+			$inspection->site->browser_tiles(),
 			( $this->next_id )(),
 			$is_editor,
 			$inspection->warnings,
-			self::locale()
+			Format::language_tag( get_locale() )
 		);
-	}
-
-	/**
-	 * The site language as a BCP 47 tag for number formatting.
-	 *
-	 * @return string E.g. "en-AU"; "en" if the WordPress locale is unusual.
-	 */
-	private static function locale(): string {
-		$tag = str_replace( '_', '-', get_locale() );
-
-		return 1 === preg_match( '/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/', $tag ) ? $tag : 'en';
 	}
 }

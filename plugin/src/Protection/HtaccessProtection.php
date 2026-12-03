@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Protection;
 
+use Sprocketry\Routes\Gpx\Library;
+
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
@@ -48,9 +50,7 @@ final class HtaccessProtection {
 	 * @return self
 	 */
 	public static function for_site(): self {
-		$uploads = wp_upload_dir( null, false );
-
-		return new self( rtrim( $uploads['basedir'], '/\\' ) . '/gpx' );
+		return new self( Library::site_folder() );
 	}
 
 	/**

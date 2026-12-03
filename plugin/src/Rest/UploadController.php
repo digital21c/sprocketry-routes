@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Rest;
 
+use Sprocketry\Routes\Admin\GpxFilesPage;
 use Sprocketry\Routes\Upload\UploadResult;
 use Sprocketry\Routes\Upload\UploadService;
 
@@ -27,8 +28,15 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  */
 final class UploadController {
 
+	/**
+	 * REST namespace of the plugin's routes.
+	 */
 	public const NAMESPACE = 'sprocketry-routes/v1';
-	public const ROUTE     = '/tracks';
+
+	/**
+	 * Route of the save endpoint.
+	 */
+	public const ROUTE = '/tracks';
 
 	/**
 	 * Largest request body accepted, in bytes. Generous for a reduced track
@@ -66,7 +74,7 @@ final class UploadController {
 	 * @return bool
 	 */
 	public function permitted(): bool {
-		return current_user_can( 'edit_others_posts' );
+		return current_user_can( GpxFilesPage::CAPABILITY );
 	}
 
 	/**

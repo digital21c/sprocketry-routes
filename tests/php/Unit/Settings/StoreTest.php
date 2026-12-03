@@ -275,7 +275,7 @@ final class StoreTest extends TestCase {
 
 		$problems = implode( "\n", $site->problems );
 
-		foreach ( array( '"width"', '"tiles"', '"unknown"', '"?"', 'preset "trip"', 'preset "Bad Name"', 'preset "no-entry"', 'preset "long"', 'provider "osm"', 'provider "Bad Key"', 'provider "no-array"', 'provider "?"', 'provider "http"', 'provider "scripted"', 'provider "zoom"', 'provider "key"', 'provider "label"', 'provider "flag"', 'provider "typed"', 'point reduction defaults' ) as $expected ) {
+		foreach ( array( '"width"', '"tiles"', '"unknown"', '"?"', 'preset "trip"', 'preset "Bad Name"', 'preset "no-entry"', 'preset "long"', 'provider "osm"', 'provider "Bad Key"', 'provider "no-array"', 'provider "?"', 'provider "http"', 'provider "scripted"', 'provider "zoom"', 'provider "key"', 'provider "label"', 'provider "flag"', 'provider "typed"', 'point reduction defaults', 'map provider "cyclosm" is damaged, so it is enabled' ) as $expected ) {
 			self::assertStringContainsString( $expected, $problems );
 		}
 
@@ -392,7 +392,10 @@ final class StoreTest extends TestCase {
 		self::assertNotNull( $provider );
 		self::assertNull( $site->provider( 'missing' ) );
 		self::assertSame( 'https://tile.thunderforest.com/cycle/{z}/{x}/{y}.png?apikey=abc123def456', $provider->for_browser()['url'] );
-		self::assertSame( '••••••f456', $provider->masked_key() );
+		self::assertSame( '••••••456', $provider->masked_key(), 'At most a quarter of the key is shown (code review CR-23).' );
+		$keyed = static fn ( string $key ): Provider => new Provider( 'k', 'K', 'https://t.example/{z}/{x}/{y}.png?k={apikey}', 'K', 18, $key, true, false );
+		self::assertSame( '••••••', $keyed( 'abc' )->masked_key(), 'A short key is never shown.' );
+		self::assertSame( '••••••6789', $keyed( str_repeat( 'x', 16 ) . '6789' )->masked_key(), 'Never more than four characters.' );
 		self::assertStringNotContainsString( 'abc123', $provider->masked_key() );
 		self::assertSame( '', self::at( Providers::builtins(), 0 )->masked_key() );
 		self::assertFalse( $provider->with_enabled( false )->enabled );

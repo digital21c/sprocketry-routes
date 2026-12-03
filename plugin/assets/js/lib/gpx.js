@@ -72,13 +72,16 @@ export class GpxError extends Error {
 	 * Creates the error.
 	 *
 	 * @param {'malformed'|'not-gpx'|'bad-coordinate'|'too-few-points'} code    Machine-readable reason.
-	 * @param {string}                                                  message Explanation for editors.
+	 * @param {string}                                                  message Explanation for editors, in English (lib/reasons.js translates it).
+	 * @param {number}                                                  [point] The bad point's number, counting from 1, for "bad-coordinate".
 	 */
-	constructor( code, message ) {
+	constructor( code, message, point ) {
 		super( message );
 		this.name = 'GpxError';
 		/** Machine-readable reason. */
 		this.code = code;
+		/** The bad point's number, counting from 1, if any. */
+		this.point = point;
 	}
 }
 
@@ -110,13 +113,20 @@ function childText( parent, localName ) {
 }
 
 /**
+ * A number as GPX writes it: a decimal, optionally with an exponent. Other
+ * forms JavaScript would accept, such as "0x1A" or "Infinity", are not
+ * numbers in a GPX file (code review finding CR-28).
+ */
+const NUMBER_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/**
  * Reads a finite number from text.
  *
  * @param {string} text Text to read.
- * @return {number|null} The number, or null if the text is empty or not a finite number.
+ * @return {number|null} The number, or null if the text is empty or not a finite decimal number.
  */
 function readNumber( text ) {
-	if ( text === '' ) {
+	if ( ! NUMBER_PATTERN.test( text ) ) {
 		return null;
 	}
 
@@ -126,24 +136,56 @@ function readNumber( text ) {
 }
 
 /**
+ * An ISO 8601 date-time: date, hours and minutes, optional seconds with up
+ * to nine fraction digits, and an optional zone. The same limits as the
+ * server's TrackPayloadReader::TIME.
+ */
+const TIME_PATTERN =
+	/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-](\d{2}):?(\d{2}))?$/;
+
+/**
  * Reads a GPX timestamp.
  *
- * Only ISO 8601 date-times are accepted, so that odd formats are reported as
- * missing rather than guessed.
+ * Only real ISO 8601 date-times are accepted, so that odd formats are
+ * reported as missing rather than guessed. Browsers roll impossible dates
+ * over (30 February becomes 1 March); the server refuses them, so they are
+ * refused here too (code review finding CR-03). A time without a zone is
+ * read as UTC, the time GPX files record, not the reader's local time.
  *
  * @param {string} text Text of a <time> element.
  * @return {number|null} Milliseconds since 1970, or null.
  */
 function readTime( text ) {
+	const match = TIME_PATTERN.exec( text );
+
+	if ( ! match ) {
+		return null;
+	}
+
+	const [ year, month, day, hour, minute, second ] = match
+		.slice( 1, 7 )
+		.map( ( part ) => Number( part ?? 0 ) );
+	const offsetHours = Number( match[ 8 ] ?? 0 );
+	const offsetMinutes = Number( match[ 9 ] ?? 0 );
+	const daysInMonth = new Date(
+		Date.UTC( Number( year ), Number( month ), 0 )
+	).getUTCDate();
+
 	if (
-		! /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(
-			text
-		)
+		Number( month ) < 1 ||
+		Number( month ) > 12 ||
+		Number( day ) < 1 ||
+		Number( day ) > daysInMonth ||
+		Number( hour ) > 23 ||
+		Number( minute ) > 59 ||
+		Number( second ) > 59 ||
+		offsetHours > 23 ||
+		offsetMinutes > 59
 	) {
 		return null;
 	}
 
-	const time = Date.parse( text );
+	const time = Date.parse( match[ 7 ] === undefined ? `${ text }Z` : text );
 
 	return Number.isNaN( time ) ? null : time;
 }
@@ -157,7 +199,8 @@ function readTime( text ) {
  * @return {string} Plain decimal text, e.g. "25.0330000".
  */
 export function decimalText( text, value ) {
-	if ( /^-?\d+(\.\d+)?$/.test( text ) ) {
+	// The server accepts at most 6 whole and 20 decimal digits (CR-28).
+	if ( /^-?\d{1,6}(\.\d{1,20})?$/.test( text ) ) {
 		return text;
 	}
 
@@ -183,7 +226,8 @@ function readCoordinates( element, index ) {
 	if ( lat === null || lon === null || ! isValidLatLon( { lat, lon } ) ) {
 		throw new GpxError(
 			'bad-coordinate',
-			`point ${ index + 1 } has missing or out-of-range coordinates`
+			`point ${ index + 1 } has missing or out-of-range coordinates`,
+			index + 1
 		);
 	}
 
@@ -197,6 +241,7 @@ function readCoordinates( element, index ) {
  * @param {number}    offset   Index of the first element in the whole file.
  * @param {boolean}   keepText Whether to keep each value's original text.
  * @return {TrackPoint[]} Points.
+ * @throws {GpxError} If a point has missing or out-of-range coordinates.
  */
 function readPoints( elements, offset, keepText ) {
 	return elements.map( ( element, index ) => {

@@ -597,7 +597,7 @@ test.describe( 'security (criteria 26–28)', () => {
 		}
 	} );
 
-	test( 'no PHP errors on any test page (criterion 28)', async ( {
+	test( 'no PHP errors on any test page (criterion 28; upload release 26; timestamp removal 13)', async ( {
 		page,
 	} ) => {
 		await logInAsAdmin( page );

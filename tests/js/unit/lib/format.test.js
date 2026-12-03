@@ -11,7 +11,7 @@ import {
 	formatChange,
 	fill,
 	fromDistanceUnit,
-	fromElevationUnit,
+	usableLocale,
 	toDistanceUnit,
 	toElevationUnit,
 } from '../../../../plugin/assets/js/lib/format.js';
@@ -54,10 +54,10 @@ describe( 'unit conversion', () => {
 						toDistanceUnit( value, d ),
 						d
 					);
-					const elevation = fromElevationUnit(
-						toElevationUnit( value, e ),
-						e
-					);
+					// A foot is exactly 0.3048 m.
+					const elevation =
+						toElevationUnit( value, e ) *
+						( e === 'ft' ? 0.3048 : 1 );
 
 					expect( Math.abs( distance - value ) / value ).toBeLessThan(
 						0.001
@@ -149,5 +149,19 @@ describe( 'formatBytes and formatChange', () => {
 		expect( formatChange( -0.004, 'en-AU' ) ).toBe( '-0.4%' );
 		expect( formatChange( 0.1, 'en-AU' ) ).toBe( '+10.0%' );
 		expect( formatChange( 0, 'en-AU' ) ).toBe( '0.0%' );
+	} );
+} );
+
+// Code review CR-07: a real WordPress locale such as pt_PT_ao90 is not a tag
+// Intl accepts, and used to stop the map partway through starting.
+describe( 'usableLocale', () => {
+	it.each( [
+		[ 'en-AU', 'en-AU' ],
+		[ 'de-DE', 'de-DE' ],
+		[ 'pt-PT-ao90', 'en' ],
+		[ '', 'en' ],
+		[ 'not a tag', 'en' ],
+	] )( 'turns %j into %j', ( tag, expected ) => {
+		expect( usableLocale( tag ) ).toBe( expected );
 	} );
 } );

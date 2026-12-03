@@ -98,6 +98,33 @@ async function choose( root, text, name = 'Morning Ride.gpx' ) {
 }
 
 /**
+ * Chooses a prepared File in the page's file input and waits for the result.
+ *
+ * @param {HTMLElement} root Page root.
+ * @param {File}        file The file.
+ * @return {Promise<HTMLElement>} The problem line.
+ */
+async function chooseFile( root, file ) {
+	const input = /** @type {HTMLInputElement} */ (
+		root.querySelector( '#spr-routes-file' )
+	);
+	const problem = /** @type {HTMLElement} */ (
+		root.querySelector( '.spr-routes-admin__problem' )
+	);
+
+	Object.defineProperty( input, 'files', {
+		configurable: true,
+		value: [ file ],
+	} );
+	input.dispatchEvent( new Event( 'change' ) );
+	await vi.waitFor( () =>
+		expect( problem.textContent === 'Reading the file…' ).toBe( false )
+	);
+
+	return problem;
+}
+
+/**
  * Typed element lookup.
  *
  * @template {HTMLElement} T
@@ -137,6 +164,64 @@ describe( 'readAdminConfig', () => {
 		expect( () =>
 			readAdminConfig( adminRoot( '{"categories": 5}' ) )
 		).toThrow( 'configuration is missing' );
+	} );
+
+	// Code review CR-27: the page's configuration is re-checked, as the viewer's is.
+	it.each( [
+		[
+			'a save address that is not a web address',
+			{ restUrl: 'javascript:alert(1)' },
+		],
+		[ 'a missing nonce', { nonce: 5 } ],
+		[
+			'a category without a name',
+			{ categories: [ { slug: 'a', files: {} } ] },
+		],
+		[
+			'a category whose files are a list',
+			{ categories: [ { slug: 'a', name: 'A', files: [] } ] },
+		],
+		[ 'zero limits', { limits: { maxBytes: 0, maxPoints: 10 } } ],
+		[
+			'an http tile URL',
+			{
+				tiles: {
+					osm: {
+						label: 'OSM',
+						url: 'http://t/{z}/{x}/{y}.png',
+						attribution: 'x',
+						maxZoom: 19,
+					},
+				},
+			},
+		],
+		[ 'a preview provider that is not listed', { tile: 'missing' } ],
+		[ 'a string that is not text', { strings: { reading: 5 } } ],
+	] )( 'refuses %s', ( _label, overrides ) => {
+		expect( () =>
+			readAdminConfig( adminRoot( adminConfig( overrides ) ) )
+		).toThrow( 'configuration is missing or invalid' );
+	} );
+
+	it( 'accepts the save address WordPress gives, http or https', () => {
+		for ( const restUrl of [
+			'http://127.0.0.1:9411/wp-json/sprocketry-routes/v1/tracks',
+			'https://example.test/wp-json/sprocketry-routes/v1/tracks',
+			'/?rest_route=/sprocketry-routes/v1/tracks',
+		] ) {
+			expect(
+				readAdminConfig( adminRoot( adminConfig( { restUrl } ) ) )
+					.restUrl
+			).toBe( restUrl );
+		}
+	} );
+
+	it( 'falls back to English for a locale the browser cannot use (CR-07)', () => {
+		expect(
+			readAdminConfig(
+				adminRoot( adminConfig( { locale: 'pt-PT-ao90' } ) )
+			).locale
+		).toBe( 'en' );
 	} );
 
 	it( 'refuses a page with missing elements', () => {
@@ -632,6 +717,67 @@ describe( 'saving', () => {
 		);
 	} );
 
+	// Code review CR-26: someone else saved the same name meanwhile.
+	it( 'offers the replace confirmation when the server reports an existing file', async () => {
+		const { root } = start( {
+			fetch: async ( url ) =>
+				String( url ).includes( 'sprocketry-routes/v1' )
+					? {
+							status: 409,
+							json: async () => ( {
+								code: 'exists',
+								message: 'A file called "x" already exists.',
+								size: '12 KB',
+								modified: '3 December 2026 10:00',
+							} ),
+						}
+					: response( {}, 404 ),
+		} );
+		await choose( root, RIDE );
+
+		$( root, '.spr-routes-admin__save' ).click();
+		await vi.waitFor( () =>
+			expect( $( root, '.spr-routes-admin__replace' ).hidden ).toBe(
+				false
+			)
+		);
+		expect( $( root, 'label[for="spr-routes-replace"]' ).textContent ).toBe(
+			'Replace the existing file of this name (12 KB, saved 3 December 2026 10:00)'
+		);
+	} );
+
+	// Code review CR-25: Save clicked during the recalculation delay saves
+	// what the fields say, not the previous calculation.
+	it( 'saves with the tolerances just typed', async () => {
+		vi.useFakeTimers( { shouldAdvanceTime: true } );
+		/** @type {string[]} */
+		const bodies = [];
+		const { root, show } = start( {
+			fetch: async ( url, init ) => {
+				if ( String( url ).includes( 'sprocketry-routes/v1' ) ) {
+					bodies.push(
+						String( /** @type {{body: string}} */ ( init ).body )
+					);
+				}
+
+				return response( {}, 500 );
+			},
+		} );
+		await choose( root, RIDE );
+		const first = show.mock.calls.at( -1 )?.[ 1 ].segments[ 0 ].length;
+
+		setField( root, '#spr-routes-lateral', '20' );
+		$( root, '.spr-routes-admin__save' ).click();
+		await vi.waitFor( () => expect( bodies ).toHaveLength( 1 ) );
+
+		const shown = show.mock.calls.at( -1 )?.[ 1 ].segments[ 0 ].length;
+
+		expect( shown ).not.toBe( first );
+		expect( JSON.parse( bodies[ 0 ] ?? '{}' ).segments[ 0 ].length ).toBe(
+			shown
+		);
+	} );
+
 	it( 'shows a generic message when the network fails or the reply is unreadable', async () => {
 		const offline = start( {
 			fetch: async ( url ) => {
@@ -695,6 +841,23 @@ describe( 'library and protection', () => {
 		expect( copy ).toHaveBeenCalledWith(
 			'[gpx-view category="GPX Cycling Taiwan" gpx-file="existing.gpx"]'
 		);
+	} );
+
+	// Code review CR-35: a failure is said, and the outcome is announced.
+	it( 'says when copying fails', async () => {
+		const { root, copy } = start();
+		const button = /** @type {HTMLButtonElement} */ (
+			$( root, '.spr-routes-admin__copy' )
+		);
+
+		copy.mockRejectedValueOnce( new Error( 'no clipboard' ) );
+		button.click();
+		await vi.waitFor( () =>
+			expect( button.textContent ).toBe(
+				'Could not copy; select the shortcode and copy it yourself'
+			)
+		);
+		expect( button.getAttribute( 'aria-live' ) ).toBe( 'polite' );
 	} );
 
 	it( 'reports a protected folder (criterion 22)', async () => {
@@ -829,5 +992,87 @@ describe( 'timestamp removal (timestamp removal criteria 1, 3, 6, 7)', () => {
 				...root.querySelectorAll( '.spr-routes-admin__comparison tr' ),
 			].at( 4 )?.lastElementChild?.textContent
 		).toBe( '—' );
+	} );
+
+	describe( 'reading the chosen file (code review CR-05, CR-24)', () => {
+		/**
+		 * A small GPX file whose track is named "Café", as single bytes.
+		 *
+		 * @param {string} encoding Encoding named in the XML declaration.
+		 * @return {Uint8Array<ArrayBuffer>} File contents, é written as the byte E9.
+		 */
+		const latin1 = ( encoding ) => {
+			const text = gpxTrack(
+				[
+					[
+						{ lat: 21.95, lon: 120.79, ele: 10, time: null },
+						{ lat: 21.96, lon: 120.8, ele: 20, time: null },
+					],
+				],
+				'',
+				'Caf\u00e9'
+			).replace( 'encoding="UTF-8"', `encoding="${ encoding }"` );
+
+			return Uint8Array.from( text, ( c ) => c.charCodeAt( 0 ) );
+		};
+
+		it( 'reads a file in the encoding it declares', async () => {
+			const { root } = start();
+
+			await chooseFile(
+				root,
+				new File( [ latin1( 'ISO-8859-1' ) ], 'Ride.gpx' )
+			);
+
+			expect(
+				/** @type {HTMLInputElement} */ (
+					$( root, '#spr-routes-track-name' )
+				).value
+			).toBe( 'Caf\u00e9' );
+		} );
+
+		it( 'refuses a file whose bytes do not match its encoding', async () => {
+			const { root } = start();
+			const problem = await chooseFile(
+				root,
+				new File( [ latin1( 'UTF-8' ) ], 'Ride.gpx' )
+			);
+
+			expect( problem.textContent ).toBe(
+				"This file can't be used: its text doesn't match its declared character encoding (UTF-8)."
+			);
+		} );
+
+		it( 'refuses a file over the size limit without reading it', async () => {
+			const { root } = start( {
+				config: { limits: { maxBytes: 10, maxPoints: 200000 } },
+			} );
+			const file = new File( [ 'x'.repeat( 11 ) ], 'Big.gpx' );
+			const bytes = vi.spyOn( file, 'arrayBuffer' );
+			const text = vi.spyOn( file, 'text' );
+
+			const problem = await chooseFile( root, file );
+
+			expect( problem.textContent ).toBe(
+				'The file is larger than 0 MB.'
+			);
+			expect( bytes ).not.toHaveBeenCalled();
+			expect( text ).not.toHaveBeenCalled();
+		} );
+
+		it( 'says so when the file cannot be read', async () => {
+			const { root } = start();
+			const file = new File( [ 'x' ], 'Gone.gpx' );
+
+			vi.spyOn( file, 'arrayBuffer' ).mockRejectedValue(
+				new Error( 'NotReadableError' )
+			);
+
+			const problem = await chooseFile( root, file );
+
+			expect( problem.textContent ).toBe(
+				"The file couldn't be read. Choose it again."
+			);
+		} );
 	} );
 } );

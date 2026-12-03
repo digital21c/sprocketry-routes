@@ -15,6 +15,9 @@ for ( const root of document.querySelectorAll(
 	'.spr-routes-viewer:not(.spr-routes-viewer--unavailable)'
 ) ) {
 	if ( root instanceof HTMLElement ) {
-		void initViewer( root, { createMap: createLeafletMap } );
+		// A viewer shows whatever it managed to draw before an unexpected
+		// error; catching it here keeps that error from going unhandled and
+		// from touching the other viewers (code review CR-07).
+		initViewer( root, { createMap: createLeafletMap } ).catch( () => {} );
 	}
 }

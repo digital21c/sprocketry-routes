@@ -23,6 +23,7 @@ use Sprocketry\Routes\Settings\Resolved;
 use Sprocketry\Routes\Settings\Resolver;
 use Sprocketry\Routes\Settings\Schema;
 use Sprocketry\Routes\Tests\Unit\TestCase;
+use Sprocketry\Routes\Settings\FieldRules;
 
 /**
  * Verifies structure, escaping, the JSON configuration and editor-only notices.
@@ -37,6 +38,7 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
 #[UsesClass( Providers::class )]
 #[UsesClass( Provider::class )]
 #[UsesClass( SiteSettings::class )]
+#[UsesClass( FieldRules::class )]
 final class ViewerRendererTest extends TestCase {
 
 	/**
@@ -95,7 +97,7 @@ final class ViewerRendererTest extends TestCase {
 	public function it_renders_every_part_of_a_default_viewer(): void {
 		$html = ( new ViewerRenderer() )->render( self::file(), self::settings(), self::tiles(), 'spr-routes-viewer-1', false, array(), 'en-AU' );
 
-		self::assertStringStartsWith( '<div class="spr-routes-viewer" id="spr-routes-viewer-1" style="--spr-routes-map-height:400px">', $html );
+		self::assertStringStartsWith( '<div class="spr-routes-viewer" id="spr-routes-viewer-1" style="--spr-routes-map-height:400px;--spr-routes-track-color:#00ff00;--spr-routes-track-width:5px">', $html );
 		self::assertStringContainsString( '<div class="spr-routes-viewer__map"></div>', $html );
 		self::assertStringContainsString( '<span class="spr-routes-viewer__title">2026-04-23_Kenting_Loop</span>', $html );
 		self::assertStringContainsString( '<a class="spr-routes-viewer__download" href="https://example.test/gpx/taiwan/2026-04-23_Kenting_Loop.gpx" download="2026-04-23_Kenting_Loop.gpx">Download GPX</a>', $html );

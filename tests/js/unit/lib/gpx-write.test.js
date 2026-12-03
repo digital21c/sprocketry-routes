@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 
 import { parseGpx } from '../../../../plugin/assets/js/lib/gpx.js';
 import {
@@ -125,5 +126,66 @@ describe( 'helpers', () => {
 			segments: [ [ [ '1', '2', null, null ] ] ],
 			waypoints: [ [ '1', '2', 'W' ] ],
 		} );
+	} );
+} );
+
+// Code review CR-16: CLAUDE.md asks for a property-based test that the
+// output is valid GPX. Writing any track and reading it back must give the
+// same track, start and end points included.
+describe( 'serializeGpx round trip', () => {
+	const text = fc
+		.stringMatching( /^[^\u0000-\u001f\u007f]{0,30}$/ )
+		.map( ( value ) => value.trim() );
+	// Minus zero is written as "0" and read back as zero, which is the same position.
+	const number = ( /** @type {number} */ min, /** @type {number} */ max ) =>
+		fc
+			.double( { min, max, noNaN: true } )
+			.map( ( value ) => ( value === 0 ? 0 : value ) );
+	const trackPoint = fc.record( {
+		lat: number( -90, 90 ),
+		lon: number( -180, 180 ),
+		ele: fc.option( number( -500, 9000 ), { nil: null } ),
+		time: fc.option(
+			fc.integer( {
+				min: Date.UTC( 2000, 0, 1 ),
+				max: Date.UTC( 2100, 0, 1 ),
+			} ),
+			{ nil: null }
+		),
+	} );
+	const waypoint = fc.record( {
+		lat: number( -90, 90 ),
+		lon: number( -180, 180 ),
+		name: text,
+	} );
+	const track = fc.record( {
+		name: text,
+		segments: fc.array(
+			fc.array( trackPoint, { minLength: 1, maxLength: 20 } ),
+			{
+				minLength: 1,
+				maxLength: 3,
+			}
+		),
+		waypoints: fc.array( waypoint, { maxLength: 3 } ),
+		emptySegments: fc.constant( 0 ),
+	} );
+
+	it( 'writes well-formed GPX that reads back as the same track', () => {
+		fc.assert(
+			fc.property( track, ( original ) => {
+				fc.pre(
+					original.segments.reduce( ( n, s ) => n + s.length, 0 ) >= 2
+				);
+
+				const read = parseGpx(
+					serializeGpx( original, original.name )
+				);
+
+				expect( read.name ).toBe( original.name );
+				expect( read.segments ).toEqual( original.segments );
+				expect( read.waypoints ).toEqual( original.waypoints );
+			} )
+		);
 	} );
 } );

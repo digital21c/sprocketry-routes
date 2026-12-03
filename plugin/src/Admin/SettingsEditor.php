@@ -100,12 +100,7 @@ final class SettingsEditor {
 			'lateral'   => $site->lateral,
 			'elevation' => $site->elevation,
 		);
-		$allowed = sprintf(
-			/* translators: 1: smallest tolerance, 2: largest tolerance. */
-			__( 'a number of metres from %1$s to %2$s, with at most two decimal places', 'sprocketry-routes' ),
-			number_format_i18n( FieldRules::TOLERANCE_MIN, 1 ),
-			number_format_i18n( FieldRules::TOLERANCE_MAX )
-		);
+		$allowed = FieldRules::tolerance_allowed();
 
 		foreach ( array_keys( $values ) as $field ) {
 			$value = FieldRules::tolerance( is_string( $posted[ $field ] ?? null ) ? $posted[ $field ] : null );
@@ -189,14 +184,19 @@ final class SettingsEditor {
 		$label       = self::text( $posted, 'label' );
 		$url         = self::text( $posted, 'url' );
 		$attribution = self::text( $posted, 'attribution' );
-		$max_zoom    = FieldRules::integer( self::text( $posted, 'max-zoom' ), 1, 22 );
+		$max_zoom    = FieldRules::integer( self::text( $posted, 'max-zoom' ), FieldRules::ZOOM_MIN, FieldRules::ZOOM_MAX );
 		$api_key     = self::text( $posted, 'api-key' );
 		$errors      = array_filter(
 			array(
-				'label'       => FieldRules::text_problem( $label, 60, true ),
+				'label'       => FieldRules::text_problem( $label, FieldRules::LABEL_MAX, true ),
 				'url'         => FieldRules::tile_url_problem( $url ),
 				'attribution' => FieldRules::attribution_problem( $attribution ),
-				'max-zoom'    => null === $max_zoom ? __( 'Enter a whole number from 1 to 22.', 'sprocketry-routes' ) : null,
+				'max-zoom'    => null === $max_zoom ? sprintf(
+					/* translators: 1: smallest zoom, 2: largest zoom. */
+					__( 'Enter a whole number from %1$d to %2$d.', 'sprocketry-routes' ),
+					FieldRules::ZOOM_MIN,
+					FieldRules::ZOOM_MAX
+				) : null,
 				'api-key'     => FieldRules::api_key_problem( $api_key ),
 			),
 			static fn ( ?string $error ): bool => null !== $error
@@ -212,6 +212,7 @@ final class SettingsEditor {
 				$errors = array( 'key' => $problem ) + $errors;
 			}
 
+			// The second test only tells static analysis that a valid zoom exists here.
 			if ( array() !== $errors || null === $max_zoom ) {
 				return EditOutcome::rejected( $errors );
 			}
@@ -267,6 +268,7 @@ final class SettingsEditor {
 	 * @param array<string, mixed> $posted    Submitted fields: key.
 	 * @param bool                 $confirmed Whether the administrator has confirmed deleting a provider in use.
 	 * @return EditOutcome
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function delete_provider( SiteSettings $site, array $posted, bool $confirmed ): EditOutcome {
 		$provider = $site->provider( self::text( $posted, 'key' ) );
@@ -335,7 +337,7 @@ final class SettingsEditor {
 
 		$errors      = array();
 		$description = self::text( $posted, 'description' );
-		$problem     = FieldRules::text_problem( $description, 200, false );
+		$problem     = FieldRules::text_problem( $description, FieldRules::DESCRIPTION_MAX, false );
 
 		if ( null !== $problem ) {
 			$errors['description'] = $problem;
@@ -439,7 +441,13 @@ final class SettingsEditor {
 
 		foreach ( $plan->items as $index => $item ) {
 			if ( null !== $item->problem ) {
-				$errors[ 'import-' . $index ] = $item->label . ' ("' . $item->old . '"): ' . $item->problem;
+				$errors[ 'import-' . $index ] = sprintf(
+					/* translators: 1: setting name, 2: GPX Viewer's value, 3: why it was skipped. */
+					__( '%1$s ("%2$s"): %3$s', 'sprocketry-routes' ),
+					$item->label,
+					$item->old,
+					$item->problem
+				);
 			}
 		}
 
@@ -503,10 +511,12 @@ final class SettingsEditor {
 		$uses_key = str_contains( $provider->url, '{apikey}' );
 
 		if ( $uses_key && '' === $provider->api_key ) {
+			/* translators: {z}, {x}, {y}, {s}, {r} and {apikey} are tile address placeholders; keep them exactly as written. */
 			return __( 'Not saved: the tile address contains {apikey}, so an API key is required.', 'sprocketry-routes' );
 		}
 
 		if ( ! $uses_key && '' !== $provider->api_key ) {
+			/* translators: {z}, {x}, {y}, {s}, {r} and {apikey} are tile address placeholders; keep them exactly as written. */
 			return __( 'Not saved: there is an API key but the tile address has no {apikey} placeholder, so the key would never be used.', 'sprocketry-routes' );
 		}
 

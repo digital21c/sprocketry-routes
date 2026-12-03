@@ -15,7 +15,12 @@ import {
 	fill,
 	formatBytes,
 	formatChange,
+	usableLocale,
 } from '../lib/format.js';
+import { readTileProviders } from '../lib/config.js';
+import { decodeGpx } from '../lib/encoding.js';
+import { reasonText } from '../lib/reasons.js';
+import { warningMessages } from '../lib/warnings.js';
 import { toPayload } from '../lib/gpx-write.js';
 import {
 	fileNameProblem,
@@ -84,17 +89,113 @@ const RECALCULATE_DELAY_MS = 250;
  */
 export function readAdminConfig( root ) {
 	const text = root.querySelector( '.spr-routes-admin__config' )?.textContent;
-	const config = text ? JSON.parse( text ) : null;
+	/** @type {unknown} */
+	let raw = null;
 
-	if (
-		! config ||
-		typeof config !== 'object' ||
-		! Array.isArray( config.categories )
-	) {
-		throw new Error( 'The GPX Files page configuration is missing.' );
+	try {
+		raw = text ? JSON.parse( text ) : null;
+	} catch {
+		raw = null;
 	}
 
-	return /** @type {AdminConfig} */ ( config );
+	/**
+	 * Stops with the field that is wrong.
+	 *
+	 * @param {string} field Field name.
+	 * @return {never} Never returns.
+	 * @throws {Error} Always.
+	 */
+	const invalid = ( field ) => {
+		throw new Error(
+			`The GPX Files page configuration is missing or invalid (${ field }).`
+		);
+	};
+	/**
+	 * Whether a value is a plain object.
+	 *
+	 * @param {unknown} value Value.
+	 * @return {value is Record<string, unknown>} True for objects that are not lists.
+	 */
+	const isRecord = ( value ) =>
+		typeof value === 'object' && value !== null && ! Array.isArray( value );
+
+	if ( ! isRecord( raw ) || ! Array.isArray( raw.categories ) ) {
+		return invalid( 'categories' );
+	}
+
+	// Every field is re-checked, as the viewer's configuration is (CR-27).
+	if (
+		typeof raw.restUrl !== 'string' ||
+		// WordPress gives its own address, http on a local test site.
+		! /^(https?:\/\/|\/)/.test( raw.restUrl )
+	) {
+		invalid( 'restUrl' );
+	}
+
+	if ( typeof raw.nonce !== 'string' ) {
+		invalid( 'nonce' );
+	}
+
+	for ( const category of raw.categories ) {
+		if (
+			! isRecord( category ) ||
+			typeof category.slug !== 'string' ||
+			typeof category.name !== 'string' ||
+			! isRecord( category.files )
+		) {
+			invalid( 'categories' );
+		}
+	}
+
+	if (
+		! isRecord( raw.limits ) ||
+		! Number.isInteger( raw.limits.maxBytes ) ||
+		! Number.isInteger( raw.limits.maxPoints ) ||
+		Number( raw.limits.maxBytes ) < 1 ||
+		Number( raw.limits.maxPoints ) < 1
+	) {
+		invalid( 'limits' );
+	}
+
+	/** @type {Record<string, import('../lib/config.js').TileProvider>} */
+	let tiles = {};
+
+	try {
+		tiles = readTileProviders( isRecord( raw.tiles ) ? raw.tiles : {} );
+	} catch {
+		invalid( 'tiles' );
+	}
+
+	if ( typeof raw.tile !== 'string' || ! Object.hasOwn( tiles, raw.tile ) ) {
+		invalid( 'tile' );
+	}
+
+	// Damaged tolerances fall back to the built-in ones (settings release, criterion 8).
+
+	if (
+		! isRecord( raw.probe ) ||
+		! (
+			raw.probe.fileUrl === null || typeof raw.probe.fileUrl === 'string'
+		) ||
+		typeof raw.probe.folderUrl !== 'string'
+	) {
+		invalid( 'probe' );
+	}
+
+	if (
+		! isRecord( raw.strings ) ||
+		! Object.values( raw.strings ).every(
+			( value ) => typeof value === 'string'
+		)
+	) {
+		invalid( 'strings' );
+	}
+
+	// A locale the browser can't use would break every number on the page (CR-07).
+	raw.locale = usableLocale( String( raw.locale ?? '' ) );
+	raw.tiles = tiles;
+
+	return /** @type {AdminConfig} */ ( raw );
 }
 
 /**
@@ -143,6 +244,7 @@ function textElement( tag, text, className ) {
  * @param {HTMLElement}      root         Page root (.spr-routes-admin).
  * @param {PageDependencies} dependencies Collaborators.
  * @return {{ready: Promise<void>}} Resolves when the protection check has finished.
+ * @throws {Error} If an element the page needs is missing.
  */
 export function initUploadPage( root, dependencies ) {
 	const config = readAdminConfig( root );
@@ -284,6 +386,7 @@ export function initUploadPage( root, dependencies ) {
 		const fileNameKeys = {
 			empty: 'fileNameEmpty',
 			'too-long': 'fileNameTooLong',
+			'too-many-bytes': 'fileNameBytes',
 			extension: 'fileNameExtension',
 			characters: 'fileNameCharacters',
 			script: 'fileNameScript',
@@ -308,9 +411,14 @@ export function initUploadPage( root, dependencies ) {
 			[ trackName ]
 		);
 
-		const existing = config.categories.find(
+		const files = config.categories.find(
 			( item ) => item.slug === category.value
-		)?.files[ fileName.value ];
+		)?.files;
+		// Own entries only: a name such as "__proto__" is not a file (CR-27).
+		const existing =
+			files && Object.hasOwn( files, fileName.value )
+				? files[ fileName.value ]
+				: undefined;
 
 		replaceRow.hidden = ! existing;
 
@@ -402,7 +510,10 @@ export function initUploadPage( root, dependencies ) {
 			].map( ( [ key, passed ] ) =>
 				textElement(
 					'li',
-					`${ text( String( key ) ) }: ${ text( passed ? 'passed' : 'failed' ) }`,
+					fill( text( 'checkResult' ), {
+						check: text( String( key ) ),
+						result: text( passed ? 'passed' : 'failed' ),
+					} ),
 					passed
 						? 'spr-routes-admin__check--passed'
 						: 'spr-routes-admin__check--failed'
@@ -420,38 +531,19 @@ export function initUploadPage( root, dependencies ) {
 
 		if ( analysis.warnings.length > 0 ) {
 			const list = document.createElement( 'ul' );
-			const decimalKm = new Intl.NumberFormat( 'en', {
-				minimumFractionDigits: 1,
-				maximumFractionDigits: 1,
-			} );
-			const whole = new Intl.NumberFormat( 'en', {
-				maximumFractionDigits: 0,
-			} );
 
 			for ( const warning of analysis.warnings ) {
 				const item = document.createElement( 'li' );
 				const box = document.createElement( 'input' );
 				const label = document.createElement( 'label' );
 				const data = warning.data;
-				/** @type {Record<string, string>} */
-				const dataKeys = {
-					elevation: 'warnElevation',
-					timeBackward: 'warnTimeBackward',
-					timeFuture: 'warnTimeFuture',
-					speed: 'warnSpeed',
-					jump: 'warnJump',
-					emptySegment: 'warnEmptySegment',
-					timeMissing: 'warnTimeMissing',
-				};
+				// The same wording as maps and the shortcode check page (CR-29).
 				const message = data
-					? fill( text( dataKeys[ data.kind ] ?? data.kind ), {
-							km: decimalKm.format(
-								( data.distance ?? 0 ) / 1000
-							),
-							speed: whole.format( data.speed ?? 0 ),
-							jump: whole.format( data.jump ?? 0 ),
-							count: whole.format( data.count ?? 0 ),
-						} )
+					? ( warningMessages(
+							[ data ],
+							config.strings,
+							locale
+						)[ 0 ] ?? '' )
 					: fill(
 							text(
 								warning.type === 'distanceChange'
@@ -479,7 +571,10 @@ export function initUploadPage( root, dependencies ) {
 					refreshState();
 				} );
 				label.htmlFor = box.id;
-				label.textContent = `${ message } ${ text( 'acknowledge' ) }`;
+				label.textContent = fill( text( 'acknowledgeLine' ), {
+					warning: message,
+					acknowledge: text( 'acknowledge' ),
+				} );
 				item.append( box, label );
 				list.append( item );
 			}
@@ -543,12 +638,9 @@ export function initUploadPage( root, dependencies ) {
 		}
 
 		const current = currentOptions();
-		const tolerancesValid = [
-			current.tolerances.lateral,
-			current.tolerances.elevation,
-		].every(
-			( value ) => Number.isFinite( value ) && value >= 0.5 && value <= 50
-		);
+		const tolerancesValid =
+			isValidTolerance( current.tolerances.lateral ) &&
+			isValidTolerance( current.tolerances.elevation );
 
 		fieldMessage(
 			toleranceMessage,
@@ -574,7 +666,10 @@ export function initUploadPage( root, dependencies ) {
 	/** Recalculates shortly after the user stops typing. */
 	const recalculateSoon = () => {
 		clearTimeout( timer );
-		timer = setTimeout( recalculate, RECALCULATE_DELAY_MS );
+		timer = setTimeout( () => {
+			timer = undefined;
+			recalculate();
+		}, RECALCULATE_DELAY_MS );
 	};
 
 	fileInput.addEventListener( 'change', async () => {
@@ -593,14 +688,48 @@ export function initUploadPage( root, dependencies ) {
 		problem.hidden = false;
 		problem.textContent = text( 'reading' );
 
-		const read = readUpload( await file.text(), file.size, config.limits );
+		// The size is checked before anything is read, so a huge file chosen
+		// by mistake is never loaded (code review CR-24).
+		const tooLarge = fill( text( 'tooLarge' ), {
+			limit: Math.round( config.limits.maxBytes / 1048576 ),
+		} );
+
+		if ( file.size > config.limits.maxBytes ) {
+			problem.textContent = tooLarge;
+			return;
+		}
+
+		/** @type {Uint8Array} */
+		let data;
+
+		try {
+			data = new Uint8Array( await file.arrayBuffer() );
+		} catch {
+			problem.textContent = text( 'readFailed' );
+			return;
+		}
+
+		// Read in the encoding the file declares (code review CR-05).
+		const decoded = decodeGpx( data );
+
+		if ( 'problem' in decoded ) {
+			problem.textContent = fill(
+				text(
+					decoded.problem.code === 'unknown-encoding'
+						? 'encodingUnknown'
+						: 'encodingInvalid'
+				),
+				{ encoding: decoded.problem.encoding }
+			);
+			return;
+		}
+
+		const read = readUpload( decoded.text, file.size, config.limits );
 
 		if ( 'problem' in read ) {
 			/** @type {Record<string, string>} */
 			const messages = {
-				'too-large': fill( text( 'tooLarge' ), {
-					limit: Math.round( config.limits.maxBytes / 1048576 ),
-				} ),
+				'too-large': tooLarge,
 				'too-many-points': fill( text( 'tooManyPoints' ), {
 					limit: new Intl.NumberFormat( locale ).format(
 						config.limits.maxPoints
@@ -611,7 +740,11 @@ export function initUploadPage( root, dependencies ) {
 
 			problem.textContent =
 				messages[ read.problem.code ] ??
-				fill( text( 'unreadable' ), { reason: read.problem.detail } );
+				fill( text( 'unreadable' ), {
+					reason: read.problem.error
+						? reasonText( read.problem.error, config.strings )
+						: read.problem.detail,
+				} );
 			return;
 		}
 
@@ -644,6 +777,14 @@ export function initUploadPage( root, dependencies ) {
 	}
 
 	save.addEventListener( 'click', async () => {
+		// Finish a recalculation still waiting for typing to stop, so what is
+		// saved always matches the fields and the preview (code review CR-25).
+		if ( timer !== undefined ) {
+			clearTimeout( timer );
+			timer = undefined;
+			recalculate();
+		}
+
 		if ( ! analysis || save.disabled ) {
 			return;
 		}
@@ -693,6 +834,9 @@ export function initUploadPage( root, dependencies ) {
 			);
 
 			copy.setAttribute( 'type', 'button' );
+			// Described by the shortcode it copies; the name stays the visible text (CR-35).
+			shortcode.id = 'spr-routes-saved-shortcode';
+			copy.setAttribute( 'aria-describedby', shortcode.id );
 			copy.dataset.shortcode = body.shortcode;
 			result.replaceChildren(
 				textElement(
@@ -730,6 +874,25 @@ export function initUploadPage( root, dependencies ) {
 				typeof body.message === 'string'
 					? body.message
 					: text( 'saveFailed' );
+
+			// Someone saved this name meanwhile: offer the replace
+			// confirmation, as for a file listed when the page opened (CR-26).
+			const target = config.categories.find(
+				( item ) => item.slug === chosen
+			);
+
+			if (
+				response?.status === 409 &&
+				body.code === 'exists' &&
+				typeof body.size === 'string' &&
+				typeof body.modified === 'string' &&
+				target
+			) {
+				target.files[ current.fileName ] = {
+					size: body.size,
+					modified: body.modified,
+				};
+			}
 		}
 
 		refreshState();
@@ -743,8 +906,16 @@ export function initUploadPage( root, dependencies ) {
 				: null;
 
 		if ( button instanceof HTMLButtonElement && button.dataset.shortcode ) {
-			await dependencies.copy( button.dataset.shortcode );
-			button.textContent = text( 'copied' );
+			// The outcome is announced, and a failure (no clipboard over plain
+			// http, or permission refused) is said, not hidden (CR-35).
+			button.setAttribute( 'aria-live', 'polite' );
+
+			try {
+				await dependencies.copy( button.dataset.shortcode );
+				button.textContent = text( 'copied' );
+			} catch {
+				button.textContent = text( 'copyFailed' );
+			}
 		}
 	} );
 
@@ -758,6 +929,7 @@ export function initUploadPage( root, dependencies ) {
  * @param {AdminConfig}  config Configuration.
  * @param {typeof fetch} client HTTP client.
  * @return {Promise<void>} Resolves when the result is shown.
+ * @throws {Error} If the status element is missing.
  */
 async function checkProtection( root, config, client ) {
 	const target = find( root, '.spr-routes-admin__protection', HTMLElement );

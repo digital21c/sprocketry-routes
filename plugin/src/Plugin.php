@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin entry point.
+ * Wires the plugin into WordPress. The entry point is sprocketry-routes.php.
  *
  * @package Sprocketry\Routes
  */
@@ -40,8 +40,11 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 /**
  * Wires the plugin into WordPress.
  *
- * This is the single place where WordPress hooks are registered (see
- * CLAUDE.md, "Engineering standards"); constructors never add hooks.
+ * This is the single place that decides which WordPress hooks are
+ * registered (see CLAUDE.md, "Engineering standards"). Collaborators'
+ * register() methods add the hook they are named after (the shortcode, the
+ * REST route, the asset handles) only when called from here; constructors
+ * never add hooks.
  */
 final class Plugin {
 
@@ -49,7 +52,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.7.0';
+	public const VERSION = '0.7.1';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -164,7 +167,7 @@ final class Plugin {
 
 		return is_int( $post_id ) && $post_id > 0
 			? current_user_can( 'edit_post', $post_id )
-			: current_user_can( 'edit_others_posts' );
+			: current_user_can( GpxFilesPage::CAPABILITY );
 	}
 
 	/**

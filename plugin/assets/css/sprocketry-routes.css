@@ -22,6 +22,15 @@
 	--spr-routes-notice-background: #fcf9e8;
 	--spr-routes-notice-border: #dba617;
 	--spr-routes-arrow-outline: #fff;
+	--spr-routes-surface: #fff;
+	--spr-routes-shadow: rgba(0, 0, 0, 0.5);
+	--spr-routes-start: #1e7e34;
+	--spr-routes-finish: #b32d2e;
+	--spr-routes-waypoint: #2271b1;
+	--spr-routes-tile-placeholder: #f4f4f4;
+	--spr-routes-hint-background: rgba(0, 0, 0, 0.55);
+	--spr-routes-hint-text: #fff;
+	--spr-routes-track-width: 5px;
 
 	/* Gradient bands, from deep blue for the steepest descents to bright red
 	   for the steepest climbs (product manager, 2026-12-03). Each keeps at
@@ -154,7 +163,7 @@
 }
 
 .spr-routes-chart__readout-box {
-	fill: #fff;
+	fill: var(--spr-routes-surface);
 	stroke: var(--spr-routes-border);
 }
 
@@ -205,22 +214,22 @@
 /* Map markers. */
 .spr-routes-marker {
 	box-sizing: border-box;
-	border: 3px solid #fff;
+	border: 3px solid var(--spr-routes-surface);
 	border-radius: 50%;
-	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+	box-shadow: 0 0 0 1px var(--spr-routes-shadow);
 }
 
 .spr-routes-marker--start {
-	background: #1e7e34;
+	background: var(--spr-routes-start);
 }
 
 .spr-routes-marker--finish {
-	background: #b32d2e;
+	background: var(--spr-routes-finish);
 }
 
 .spr-routes-marker--waypoint {
 	border-radius: 3px;
-	background: #2271b1;
+	background: var(--spr-routes-waypoint);
 }
 
 /* Pin markers (marker style "pins"): a teardrop whose point is the position. */
@@ -232,23 +241,23 @@
 	box-sizing: border-box;
 	width: 20px;
 	height: 20px;
-	border: 3px solid #fff;
+	border: 3px solid var(--spr-routes-surface);
 	border-radius: 50% 50% 50% 0;
-	background: var(--spr-routes-pin-colour, #2271b1);
-	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+	background: var(--spr-routes-pin-colour, var(--spr-routes-waypoint));
+	box-shadow: 0 0 0 1px var(--spr-routes-shadow);
 	transform: translateY(4px) rotate(-45deg);
 }
 
 .spr-routes-pin--start {
-	--spr-routes-pin-colour: #1e7e34;
+	--spr-routes-pin-colour: var(--spr-routes-start);
 }
 
 .spr-routes-pin--finish {
-	--spr-routes-pin-colour: #b32d2e;
+	--spr-routes-pin-colour: var(--spr-routes-finish);
 }
 
 .spr-routes-pin--waypoint {
-	--spr-routes-pin-colour: #2271b1;
+	--spr-routes-pin-colour: var(--spr-routes-waypoint);
 }
 
 /* Map buttons (reset, full screen, chart). */
@@ -259,12 +268,12 @@
 	padding: 0;
 	border: 0;
 	border-radius: 4px;
-	background: #fff center / 18px 18px no-repeat;
+	background: var(--spr-routes-surface) center / 18px 18px no-repeat;
 	cursor: pointer;
 }
 
 .spr-routes-control__button:hover {
-	background-color: #f4f4f4;
+	background-color: var(--spr-routes-tile-placeholder);
 }
 
 .spr-routes-control__button:focus-visible {
@@ -299,8 +308,8 @@
 	align-items: center;
 	justify-content: center;
 	padding: 1em;
-	background: rgba(0, 0, 0, 0.55);
-	color: #fff;
+	background: var(--spr-routes-hint-background);
+	color: var(--spr-routes-hint-text);
 	font-size: 1.1em;
 	text-align: center;
 	opacity: 0;
@@ -323,7 +332,7 @@
 	display: flex;
 	flex-direction: column;
 	margin: 0;
-	background: #fff;
+	background: var(--spr-routes-surface);
 }
 
 .spr-routes-viewer--fullscreen .spr-routes-viewer__map {
@@ -477,7 +486,7 @@
 	justify-content: center;
 	border: 1px solid var(--spr-routes-text);
 	border-radius: 9px;
-	background: #fff;
+	background: var(--spr-routes-surface);
 	color: var(--spr-routes-text);
 	font: 600 11px/1 sans-serif;
 }
@@ -509,7 +518,8 @@
 }
 
 .spr-routes-control__button--units[aria-pressed="true"] {
-	background-color: #e5f1fa;
+	background-color: var(--spr-routes-focus);
+	color: var(--spr-routes-surface);
 }
 
 /* Gradient toggle above the chart (product manager, 2026-12-03). */
@@ -521,7 +531,7 @@
 	padding: 0.2em 0.6em;
 	border: 1px solid var(--spr-routes-border);
 	border-radius: 4px;
-	background: #fff;
+	background: var(--spr-routes-surface);
 	color: var(--spr-routes-text);
 	font: inherit;
 	font-size: 0.85em;

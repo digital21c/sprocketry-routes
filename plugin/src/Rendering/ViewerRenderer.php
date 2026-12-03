@@ -27,9 +27,10 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 final class ViewerRenderer {
 
 	/**
-	 * Flags that make JSON safe inside a <script type="application/json"> block.
+	 * Flags that make JSON safe inside a <script type="application/json">
+	 * block. Every page's data block uses them (code review CR-29).
 	 */
-	private const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+	public const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 
 	/**
 	 * Renders a working viewer.
@@ -42,6 +43,7 @@ final class ViewerRenderer {
 	 * @param list<string>                                                                        $notices   Editor notices (already translated).
 	 * @param string                                                                              $locale    BCP 47 language tag for number formatting, e.g. "en-AU".
 	 * @return string HTML.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function render( GpxFile $file, Resolved $settings, array $tiles, string $id, bool $is_editor, array $notices, string $locale ): string {
 		$config = array(
@@ -76,10 +78,13 @@ final class ViewerRenderer {
 
 		$json = wp_json_encode( $config, self::JSON_FLAGS );
 
+		// Style values as custom properties, so the theme's CSS can adjust them too (CLAUDE.md, "Settings").
 		$html  = sprintf(
-			'<div class="spr-routes-viewer" id="%1$s" style="--spr-routes-map-height:%2$dpx">',
+			'<div class="spr-routes-viewer" id="%1$s" style="--spr-routes-map-height:%2$dpx;--spr-routes-track-color:%3$s;--spr-routes-track-width:%4$dpx">',
 			esc_attr( $id ),
-			$settings->integer( 'map-height' )
+			$settings->integer( 'map-height' ),
+			esc_attr( $settings->string( 'color' ) ),
+			$settings->integer( 'width' )
 		);
 		$html .= $this->notices( $is_editor, $notices );
 		$html .= '<div class="spr-routes-viewer__map"></div>';

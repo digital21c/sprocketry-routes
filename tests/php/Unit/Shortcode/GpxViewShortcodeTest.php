@@ -33,6 +33,8 @@ use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Shortcode\Inspection;
 use Sprocketry\Routes\Shortcode\MapInspector;
 use Sprocketry\Routes\Tests\Unit\TestCase;
+use Sprocketry\Routes\Rendering\Format;
+use Sprocketry\Routes\Upload\NameRules;
 
 /**
  * Verifies how each shortcode form is handled.
@@ -55,6 +57,8 @@ use Sprocketry\Routes\Tests\Unit\TestCase;
 #[UsesClass( Provider::class )]
 #[UsesClass( Preset::class )]
 #[UsesClass( SiteSettings::class )]
+#[UsesClass( Format::class )]
+#[UsesClass( NameRules::class )]
 final class GpxViewShortcodeTest extends TestCase {
 
 	/**

@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Gpx\Geo;
 use Sprocketry\Routes\Gpx\GpxWriter;
 use Sprocketry\Routes\Rest\UploadController;
@@ -25,6 +26,7 @@ use Sprocketry\Routes\Upload\TrackPayloadReader;
 use Sprocketry\Routes\Upload\TrackStore;
 use Sprocketry\Routes\Upload\UploadResult;
 use Sprocketry\Routes\Upload\UploadService;
+use Sprocketry\Routes\Gpx\Library;
 
 /**
  * Builds a real library folder in the system temp directory (upload release
@@ -40,6 +42,8 @@ use Sprocketry\Routes\Upload\UploadService;
 #[UsesClass( GpxWriter::class )]
 #[UsesClass( NameRules::class )]
 #[UsesClass( Geo::class )]
+#[UsesClass( Format::class )]
+#[UsesClass( Library::class )]
 final class SavingTest extends TestCase {
 
 	/**
@@ -60,6 +64,9 @@ final class SavingTest extends TestCase {
 
 		Functions\when( 'wp_mkdir_p' )->alias( static fn ( string $dir ): bool => is_dir( $dir ) || mkdir( $dir, 0777, true ) );
 		Functions\when( 'wp_delete_file' )->alias( static fn ( string $file ): bool => unlink( $file ) );
+		Functions\when( 'size_format' )->alias( static fn ( int $bytes ): string => $bytes . ' B' );
+		Functions\when( 'get_option' )->justReturn( false );
+		Functions\when( 'wp_date' )->alias( static fn ( string $format, int $time ): string => 'date ' . $time );
 		Functions\when( 'get_term_by' )->alias(
 			static fn ( string $field, string $value ): \WP_Term|false => 'e2e-uploads' === $value
 				? new \WP_Term(
@@ -212,7 +219,9 @@ final class SavingTest extends TestCase {
 	}
 
 	/**
-	 * Every invalid field is refused, and nothing is written (criteria 15, 16).
+	 * Every invalid field is refused, and nothing is written (criteria 15, 16;
+	 * timestamp removal criteria 8 and 9: the rows "timestamp choice …" and
+	 * "timestamps left in").
 	 *
 	 * @param array<string, mixed> $overrides Field overrides.
 	 * @param non-empty-string     $message   Expected start of the message.
@@ -266,6 +275,9 @@ final class SavingTest extends TestCase {
 		self::assertSame( 409, $refused->status );
 		self::assertSame( 'exists', $refused->data['code'] ?? null );
 		self::assertSame( $original, (string) file_get_contents( $path ) );
+		// The upload page offers the replace confirmation from these (code review CR-26).
+		self::assertSame( strlen( $original ) . ' B', $refused->data['size'] ?? null );
+		self::assertSame( 'date ' . filemtime( $path ), $refused->data['modified'] ?? null );
 
 		$replaced = $service->handle(
 			self::request(
@@ -296,6 +308,54 @@ final class SavingTest extends TestCase {
 		self::assertIsArray( $existing );
 		self::assertGreaterThan( 0, $existing['bytes'] );
 		self::assertGreaterThan( 0, $existing['modified'] );
+	}
+
+	/**
+	 * Without confirmation, a file that appears between the check and the
+	 * save is never replaced (code review CR-17).
+	 */
+	#[Test]
+	public function an_unconfirmed_publish_never_replaces_a_file(): void {
+		mkdir( $this->base . '/race' );
+		$target    = $this->base . '/race/ride.gpx';
+		$temporary = $this->base . '/race/.tmp';
+		file_put_contents( $target, 'saved a moment ago' );
+		file_put_contents( $temporary, 'new' );
+
+		self::assertSame( SaveOutcome::EXISTS, TrackStore::publish( $temporary, $target, false ) );
+		self::assertSame( 'saved a moment ago', file_get_contents( $target ) );
+
+		self::assertSame( SaveOutcome::SAVED, TrackStore::publish( $temporary, $target, true ) );
+		self::assertSame( 'new', file_get_contents( $target ) );
+		self::assertFileDoesNotExist( $temporary );
+
+		file_put_contents( $temporary, 'another' );
+		self::assertSame( SaveOutcome::SAVED, TrackStore::publish( $temporary, $this->base . '/race/new.gpx', false ) );
+		self::assertSame( 'another', file_get_contents( $this->base . '/race/new.gpx' ) );
+		self::assertFileDoesNotExist( $temporary );
+	}
+
+	/**
+	 * Temporary files left by a save that crashed are cleared by the next
+	 * save into that folder once they are an hour old (code review CR-18).
+	 */
+	#[Test]
+	public function stale_temporary_files_are_cleared(): void {
+		mkdir( $this->base . '/e2e-uploads' );
+		$stale  = $this->base . '/e2e-uploads/.sprocketry-routes-0123456789abcdef.tmp';
+		$recent = $this->base . '/e2e-uploads/.sprocketry-routes-fedcba9876543210.tmp';
+		$other  = $this->base . '/e2e-uploads/.other.tmp';
+		foreach ( array( $stale, $recent, $other ) as $file ) {
+			file_put_contents( $file, 'x' );
+		}
+		touch( $stale, time() - 7200 );
+		touch( $other, time() - 7200 );
+
+		$this->service()->handle( self::request() );
+
+		self::assertFileDoesNotExist( $stale );
+		self::assertFileExists( $recent, 'A save in progress may own it.' );
+		self::assertFileExists( $other, 'Only the plugin\'s own temporary files are touched.' );
 	}
 
 	/**

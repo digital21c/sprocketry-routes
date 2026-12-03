@@ -6,7 +6,8 @@
  * GPS elevations jump about from point to point, so the gradient is worked
  * out over sections of about 200 m: a section runs from one point with an
  * elevation to the first point with an elevation at least 200 m further on,
- * and its gradient is the change in elevation over that horizontal distance. Consecutive sections share their end points, so the whole route
+ * and its gradient is the change in elevation over that horizontal
+ * distance. Consecutive sections share their end points, so the whole route
  * is covered, and a glitch at one point can only affect the sections that
  * meet at it. The file itself is never changed: this is display only.
  *
@@ -21,8 +22,10 @@ export const SECTION_METRES = 200;
 /** Largest gradient shown, either way, so one glitch cannot swamp the colours. */
 export const MAX_GRADIENT = 0.4;
 
-/** The flat band's fixed limits: from −2 % (inclusive) up to 3 % (exclusive). */
+/** Lower limit of the fixed flat band, −2 % (inclusive). */
 export const FLAT_FROM = -0.02;
+
+/** Upper limit of the fixed flat band, 3 % (exclusive). */
 export const FLAT_TO = 0.03;
 
 /**

@@ -324,6 +324,8 @@ export function createChart( host, options ) {
 	surface.setAttribute( 'role', 'slider' );
 	surface.setAttribute( 'aria-label', translated( strings, 'chartLabel' ) );
 	surface.setAttribute( 'aria-valuemin', '0' );
+	// A slider always has a value; it starts at the beginning (code review CR-35).
+	surface.setAttribute( 'aria-valuenow', '0' );
 
 	if ( summaryId ) {
 		surface.setAttribute( 'aria-describedby', summaryId );
@@ -406,7 +408,7 @@ export function createChart( host, options ) {
 		root
 	);
 	label(
-		`${ translated( strings, 'distanceAxis' ) } (${ distanceUnit })`,
+		`${ translated( strings, 'distanceAxis' ) } (${ formatter.distanceSymbol() })`,
 		{
 			x: ( PLOT.left + PLOT.right ) / 2,
 			y: HEIGHT - 6,
@@ -415,7 +417,7 @@ export function createChart( host, options ) {
 		root
 	);
 	label(
-		`${ translated( strings, 'elevationAxis' ) } (${ elevationUnit })`,
+		`${ translated( strings, 'elevationAxis' ) } (${ formatter.elevationSymbol() })`,
 		{
 			x: 0,
 			y: 0,

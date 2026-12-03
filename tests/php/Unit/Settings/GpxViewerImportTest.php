@@ -51,7 +51,7 @@ final class GpxViewerImportTest extends TestCase {
 				'height_unit'       => 'ft',
 				'step_min'          => '50',
 				'min_xy_derivation' => '10',
-				'min_el_derivation' => '2.5',
+				'min_el_derivation' => '2.25',
 			),
 			SiteSettings::defaults()
 		);
@@ -66,7 +66,7 @@ final class GpxViewerImportTest extends TestCase {
 			$plan->result->display
 		);
 		self::assertSame( 10.0, $plan->result->lateral );
-		self::assertSame( 2.5, $plan->result->elevation );
+		self::assertSame( 2.25, $plan->result->elevation );
 		self::assertCount( 6, $plan->items, 'Map position is not imported (decision Q2).' );
 
 		$first = self::at( $plan->items, 0 );
@@ -74,7 +74,9 @@ final class GpxViewerImportTest extends TestCase {
 		self::assertSame( 'otm', $first->old );
 		self::assertSame( 'opentopomap', $first->value );
 		self::assertNull( $first->problem );
-		self::assertSame( '2.5', self::at( $plan->items, 5 )->value );
+		// Shown as stored (code review CR-34): it used to read "2.3".
+		self::assertSame( '2.25', self::at( $plan->items, 5 )->value );
+		self::assertSame( '10', self::at( $plan->items, 4 )->value );
 	}
 
 	/**

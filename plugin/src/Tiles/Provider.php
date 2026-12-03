@@ -25,7 +25,7 @@ final class Provider {
 	 *
 	 * @param string $key         Identifier used in settings and the `tiles` attribute (lowercase, digits, hyphens).
 	 * @param string $label       Name shown in the layer switcher.
-	 * @param string $url         Tile URL template with {z}, {x}, {y} and optionally {s} and {apikey}.
+	 * @param string $url         Tile URL template with {z}, {x}, {y} and optionally {s}, {r} and {apikey}.
 	 * @param string $attribution Required credit; may contain links.
 	 * @param int    $max_zoom    Highest zoom level, 1–22.
 	 * @param string $api_key     API key substituted for {apikey}, or an empty string.
@@ -72,7 +72,7 @@ final class Provider {
 	}
 
 	/**
-	 * The API key masked for display, e.g. "••••••a1b2".
+	 * The API key masked for display, e.g. "••••••a1b2" for a key of 16 or more characters.
 	 *
 	 * @return string Masked key, or an empty string if there is none.
 	 */
@@ -81,6 +81,10 @@ final class Provider {
 			return '';
 		}
 
-		return str_repeat( '•', 6 ) . substr( $this->api_key, -4 );
+		// At most a quarter of the key, and never more than four characters,
+		// so a short key is never shown in full (code review CR-23).
+		$shown = min( 4, intdiv( strlen( $this->api_key ), 4 ) );
+
+		return str_repeat( '•', 6 ) . ( $shown > 0 ? substr( $this->api_key, -$shown ) : '' );
 	}
 }

@@ -8,6 +8,8 @@
  * @module lib/config
  */
 
+import { usableLocale } from './format.js';
+
 /**
  * A map tile provider.
  *
@@ -82,6 +84,7 @@ function invalid( problem ) {
  * @param {Record<string, unknown>} object Source object.
  * @param {string}                  key    Field name.
  * @return {string} The value.
+ * @throws {Error} If the field is not text.
  */
 function string( object, key ) {
 	const value = object[ key ];
@@ -99,6 +102,7 @@ function string( object, key ) {
  * @param {number}                  min    Smallest allowed value.
  * @param {number}                  max    Largest allowed value.
  * @return {number} The value.
+ * @throws {Error} If the field is not a whole number in the range.
  */
 function integer( object, key, min, max ) {
 	const value = object[ key ];
@@ -118,6 +122,7 @@ function integer( object, key, min, max ) {
  * @param {Record<string, unknown>} object Source object.
  * @param {string}                  key    Field name.
  * @return {boolean} The value.
+ * @throws {Error} If the field is not true or false.
  */
 function flag( object, key ) {
 	const value = object[ key ];
@@ -135,6 +140,7 @@ function flag( object, key ) {
  * @param {string}                  key     Field name.
  * @param {readonly T[]}            choices Allowed values.
  * @return {T} The value.
+ * @throws {Error} If the field is not one of the choices.
  */
 function oneOf( object, key, choices ) {
 	const value = object[ key ];
@@ -150,11 +156,53 @@ function oneOf( object, key, choices ) {
  * @param {Record<string, unknown>} object Source object.
  * @param {string}                  key    Field name.
  * @return {Record<string, unknown>} The nested object.
+ * @throws {Error} If the field is not an object.
  */
 function record( object, key ) {
 	const value = object[ key ];
 
 	return isRecord( value ) ? value : invalid( `${ key } must be an object` );
+}
+
+/**
+ * Reads and checks the tile providers.
+ *
+ * Shared with the GPX Files page, whose preview map uses the same providers
+ * (code review CR-27).
+ *
+ * @param {Record<string, unknown>} rawTiles Providers by key, as sent by the server.
+ * @return {Record<string, TileProvider>} The providers.
+ * @throws {Error} If any provider is invalid.
+ */
+export function readTileProviders( rawTiles ) {
+	/** @type {Record<string, TileProvider>} */
+	const tiles = {};
+
+	for ( const [ key, value ] of Object.entries( rawTiles ) ) {
+		const provider = isRecord( value )
+			? value
+			: invalid( `tile provider ${ key }` );
+		const url = string( provider, 'url' );
+
+		// The same rule as the server's: https, and {z}, {x} and {y} (CR-31).
+		if (
+			! /^https:\/\/[^\s"'<>]+$/.test( url ) ||
+			! [ '{z}', '{x}', '{y}' ].every( ( part ) => url.includes( part ) )
+		) {
+			invalid(
+				`tile provider ${ key } must use an https URL with {z}, {x} and {y}`
+			);
+		}
+
+		tiles[ key ] = {
+			label: string( provider, 'label' ),
+			url,
+			attribution: string( provider, 'attribution' ),
+			maxZoom: integer( provider, 'maxZoom', 1, 22 ),
+		};
+	}
+
+	return tiles;
 }
 
 /**
@@ -183,26 +231,7 @@ export function readConfig( json ) {
 	const rawTiles = record( raw, 'tiles' );
 	const rawStrings = record( raw, 'strings' );
 
-	/** @type {Record<string, TileProvider>} */
-	const tiles = {};
-
-	for ( const [ key, value ] of Object.entries( rawTiles ) ) {
-		const provider = isRecord( value )
-			? value
-			: invalid( `tile provider ${ key }` );
-		const url = string( provider, 'url' );
-
-		if ( ! /^https:\/\/[^\s"'<>]+\{z\}[^\s"'<>]*$/.test( url ) ) {
-			invalid( `tile provider ${ key } must use an https URL with {z}` );
-		}
-
-		tiles[ key ] = {
-			label: string( provider, 'label' ),
-			url,
-			attribution: string( provider, 'attribution' ),
-			maxZoom: integer( provider, 'maxZoom', 1, 22 ),
-		};
-	}
+	const tiles = readTileProviders( rawTiles );
 
 	/** @type {Record<string, string>} */
 	const strings = {};
@@ -263,8 +292,34 @@ export function readConfig( json ) {
 			unitSwitch: flag( settings, 'unitSwitch' ),
 		},
 		tiles,
-		locale: string( raw, 'locale' ),
+		locale: usableLocale( string( raw, 'locale' ) ),
 		isEditor: flag( raw, 'isEditor' ),
 		strings,
+	};
+}
+
+/**
+ * Applies the theme's adjustments to the track's colour and width.
+ *
+ * The server writes both as custom properties on each map, from the
+ * settings (CLAUDE.md, "Settings"), so a theme can change them with its own
+ * CSS. A value the theme sets is used only if it is valid; anything else
+ * leaves the setting as it is (code review CR-10).
+ *
+ * @param {ViewerSettings}           settings Settings from the server.
+ * @param {(name: string) => string} read     Reads a custom property of the map, e.g. from getComputedStyle().
+ * @return {ViewerSettings} The settings with any valid adjustments.
+ */
+export function withThemeOverrides( settings, read ) {
+	const color = read( '--spr-routes-track-color' ).trim().toLowerCase();
+	const width = /^(\d{1,2})px$/.exec(
+		read( '--spr-routes-track-width' ).trim()
+	);
+	const pixels = Number( width?.[ 1 ] );
+
+	return {
+		...settings,
+		color: /^#(?:[0-9a-f]{3}){1,2}$/.test( color ) ? color : settings.color,
+		width: pixels >= 1 && pixels <= 20 ? pixels : settings.width,
 	};
 }

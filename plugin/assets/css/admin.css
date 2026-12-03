@@ -1,5 +1,5 @@
 /**
- * Sprocketry Routes: GPX Files admin page.
+ * Sprocketry Routes: admin pages (GPX Files, shortcode check and settings).
  *
  * Builds on the front-end styles (chart and colours) loaded before it.
  */
@@ -13,6 +13,14 @@
 	--spr-routes-muted: #50575e;
 	--spr-routes-focus: #2271b1;
 	--spr-routes-position: #d63638;
+	--spr-routes-good: #1e7e34;
+	--spr-routes-bad: #b32d2e;
+	--spr-routes-caution: #8a6100;
+	--spr-routes-info: #2271b1;
+	--spr-routes-quiet-line: #a7aaad;
+	--spr-routes-notice-background: #fcf9e8;
+	--spr-routes-notice-border: #dba617;
+	--spr-routes-surface: #fff;
 }
 
 .spr-routes-admin__section {
@@ -23,7 +31,7 @@
 .spr-routes-admin__map {
 	height: 320px;
 	margin-bottom: 1em;
-	border: 1px solid #c3c4c7;
+	border: 1px solid var(--spr-routes-border);
 }
 
 .spr-routes-admin__chart {
@@ -37,7 +45,7 @@
 
 .spr-routes-admin__problem,
 .spr-routes-admin__field-problem {
-	color: #b32d2e;
+	color: var(--spr-routes-bad);
 }
 
 .spr-routes-admin__field-problem {
@@ -46,18 +54,18 @@
 }
 
 .spr-routes-admin__check--passed {
-	color: #1e7e34;
+	color: var(--spr-routes-good);
 }
 
 .spr-routes-admin__check--failed {
-	color: #b32d2e;
+	color: var(--spr-routes-bad);
 	font-weight: 600;
 }
 
 .spr-routes-admin__warnings {
 	padding: 0 1em;
-	border-left: 4px solid #dba617;
-	background: #fcf9e8;
+	border-left: 4px solid var(--spr-routes-notice-border);
+	background: var(--spr-routes-notice-background);
 }
 
 .spr-routes-admin__warnings:empty {
@@ -69,12 +77,12 @@
 }
 
 .spr-routes-admin__protection[data-state="protected"] {
-	color: #1e7e34;
+	color: var(--spr-routes-good);
 }
 
 .spr-routes-admin__protection[data-state="not-protected"],
 .spr-routes-admin__protection[data-state="broken"] {
-	color: #b32d2e;
+	color: var(--spr-routes-bad);
 }
 
 .spr-routes-admin__library {
@@ -84,27 +92,27 @@
 /* The original track drawn under the reduced one in the chart. */
 .spr-routes-chart__background {
 	fill: none;
-	stroke: #a7aaad;
+	stroke: var(--spr-routes-quiet-line);
 	stroke-width: 1;
 }
 
 /* Settings page. */
 .spr-routes-settings__error {
 	margin: 0.4em 0 0;
-	color: #b32d2e;
+	color: var(--spr-routes-bad);
 	font-weight: 600;
 }
 
 .spr-routes-settings [aria-invalid="true"] {
-	border-color: #b32d2e;
-	box-shadow: 0 0 0 1px #b32d2e;
+	border-color: var(--spr-routes-bad);
+	box-shadow: 0 0 0 1px var(--spr-routes-bad);
 }
 
 .spr-routes-settings__item {
 	margin: 1em 0;
 	padding: 0.5em 1em;
 	border: 1px solid var(--spr-routes-border);
-	background: #fff;
+	background: var(--spr-routes-surface);
 }
 
 .spr-routes-settings__item > summary {
@@ -162,15 +170,15 @@
 }
 
 .spr-routes-check__problem--error strong {
-	color: #b32d2e;
+	color: var(--spr-routes-bad);
 }
 
 .spr-routes-check__problem--warning strong {
-	color: #8a6100;
+	color: var(--spr-routes-caution);
 }
 
 .spr-routes-check__problem--data strong {
-	color: #2271b1;
+	color: var(--spr-routes-info);
 }
 
 .spr-routes-check__problem--note strong,

@@ -147,7 +147,7 @@ final class Store {
 		$providers = self::providers( $raw['providers'] ?? array(), $problems );
 		$settings  = SiteSettings::defaults()->with_providers( $providers );
 		$schema    = $settings->schema();
-		$display   = self::values( $raw['display'] ?? array(), $schema, __( 'site-wide display settings', 'sprocketry-routes' ), $problems );
+		$display   = self::values( $raw['display'] ?? array(), $schema, null, $problems );
 		$presets   = self::presets( $raw['presets'] ?? array(), $schema, $problems );
 
 		[ $lateral, $elevation ] = self::tolerances( $raw['tolerances'] ?? array(), $problems );
@@ -179,6 +179,15 @@ final class Store {
 
 		foreach ( Providers::keys() as $key ) {
 			$flag = is_array( $raw['builtin'] ?? null ) ? ( $raw['builtin'][ $key ] ?? true ) : true;
+
+			if ( ! is_bool( $flag ) ) {
+				// Never fixed silently (code review CR-19).
+				$problems[] = sprintf(
+					/* translators: %s: provider short name, e.g. "cyclosm". */
+					__( 'The saved setting for map provider "%s" is damaged, so it is enabled.', 'sprocketry-routes' ),
+					$key
+				);
+			}
 
 			$enabled[ $key ] = is_bool( $flag ) ? $flag : true;
 		}
@@ -231,13 +240,13 @@ final class Store {
 		$attribution = $entry['attribution'] ?? null;
 		$api_key     = $entry['apiKey'] ?? '';
 		$enabled     = $entry['enabled'] ?? null;
-		$max_zoom    = FieldRules::integer( $entry['maxZoom'] ?? null, 1, 22 );
+		$max_zoom    = FieldRules::integer( $entry['maxZoom'] ?? null, FieldRules::ZOOM_MIN, FieldRules::ZOOM_MAX );
 
 		if ( ! is_string( $label ) || ! is_string( $url ) || ! is_string( $attribution ) || ! is_string( $api_key ) || ! is_bool( $enabled ) || null === $max_zoom ) {
 			return null;
 		}
 
-		$valid = null === FieldRules::text_problem( $label, 60, true )
+		$valid = null === FieldRules::text_problem( $label, FieldRules::LABEL_MAX, true )
 			&& null === FieldRules::tile_url_problem( $url )
 			&& null === FieldRules::attribution_problem( $attribution )
 			&& null === FieldRules::api_key_problem( $api_key );
@@ -250,11 +259,11 @@ final class Store {
 	 *
 	 * @param mixed                  $raw      Stored values.
 	 * @param array<string, Setting> $schema   Display settings definitions.
-	 * @param string                 $where    Where the values came from, for messages.
+	 * @param string|null            $preset   The preset the values belong to, or null for the site-wide settings.
 	 * @param list<string>           $problems Problems found, appended to.
 	 * @return array<string, string|int|bool>
 	 */
-	private static function values( mixed $raw, array $schema, string $where, array &$problems ): array {
+	private static function values( mixed $raw, array $schema, ?string $preset, array &$problems ): array {
 		$values = array();
 
 		foreach ( is_array( $raw ) ? $raw : array() as $key => $value ) {
@@ -262,12 +271,20 @@ final class Store {
 			$normalised = $setting?->normalise( $value );
 
 			if ( null === $setting || null === $normalised ) {
-				$problems[] = sprintf(
-					/* translators: 1: setting name, 2: where it was saved. */
-					__( 'The saved value for "%1$s" in the %2$s is invalid, so it has been ignored.', 'sprocketry-routes' ),
-					is_string( $key ) ? mb_substr( $key, 0, 40 ) : '?',
-					$where
-				);
+				$setting_name = is_string( $key ) ? mb_substr( $key, 0, 40 ) : '?';
+				// Whole sentences, so translators never see fragments (code review CR-34).
+				$problems[] = null === $preset
+					? sprintf(
+						/* translators: %s: setting name. */
+						__( 'The saved value for "%s" in the site-wide display settings is invalid, so it has been ignored.', 'sprocketry-routes' ),
+						$setting_name
+					)
+					: sprintf(
+						/* translators: 1: setting name, 2: preset name. */
+						__( 'The saved value for "%1$s" in preset "%2$s" is invalid, so it has been ignored.', 'sprocketry-routes' ),
+						$setting_name,
+						$preset
+					);
 				continue;
 			}
 
@@ -291,7 +308,7 @@ final class Store {
 		foreach ( is_array( $raw ) ? $raw : array() as $name => $entry ) {
 			$description = is_array( $entry ) ? ( $entry['description'] ?? '' ) : null;
 
-			if ( ! is_string( $name ) || null !== FieldRules::identifier_problem( $name ) || ! is_string( $description ) || null !== FieldRules::text_problem( $description, 200, false ) ) {
+			if ( ! is_string( $name ) || null !== FieldRules::identifier_problem( $name ) || ! is_string( $description ) || null !== FieldRules::text_problem( $description, FieldRules::DESCRIPTION_MAX, false ) ) {
 				$problems[] = sprintf(
 					/* translators: %s: preset name. */
 					__( 'The saved preset "%s" is damaged and has been ignored.', 'sprocketry-routes' ),
@@ -300,16 +317,7 @@ final class Store {
 				continue;
 			}
 
-			$values = self::values(
-				$entry['values'] ?? array(),
-				$schema,
-				sprintf(
-					/* translators: %s: preset name. */
-					__( 'preset "%s"', 'sprocketry-routes' ),
-					$name
-				),
-				$problems
-			);
+			$values = self::values( $entry['values'] ?? array(), $schema, $name, $problems );
 
 			$presets[ $name ] = new Preset( $name, $description, $values );
 		}

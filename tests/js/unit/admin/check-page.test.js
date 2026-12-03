@@ -24,7 +24,7 @@ const PAGE_STRINGS = {
 		'Errors: {errors}. Warnings: {warnings}. Data problems: {data}.',
 	summaryNone: 'No problems found.',
 	summaryNotes: 'Notes: {notes}.',
-	checkingFiles: 'Checking the contents of {count} GPX file(s)…',
+	checkingFiles: 'Checking the contents of the GPX files ({count})…',
 	filesChecked: 'The contents of every GPX file used have been checked.',
 };
 
@@ -250,7 +250,7 @@ describe( 'initCheckPage', () => {
 		} );
 
 		expect( status?.textContent ).toBe(
-			'Checking the contents of 3 GPX file(s)…'
+			'Checking the contents of the GPX files (3)…'
 		);
 		await done;
 

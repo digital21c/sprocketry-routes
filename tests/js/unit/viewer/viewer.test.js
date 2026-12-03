@@ -62,6 +62,24 @@ afterEach( () => {
 } );
 
 describe( 'initViewer', () => {
+	it( 'uses the track colour and width the theme sets (code review CR-10)', async () => {
+		const root = viewerRoot( config() );
+		const map = fakeMap();
+
+		root.style.setProperty( '--spr-routes-track-color', '#123456' );
+		root.style.setProperty( '--spr-routes-track-width', '9px' );
+		await initViewer( root, {
+			createMap: map.createMap,
+			fetchText: async () => RIDE,
+			now: () => NOW,
+		} );
+
+		expect( map.options().config.settings ).toMatchObject( {
+			color: '#123456',
+			width: 9,
+		} );
+	} );
+
 	it( 'fills in the statistics, map and chart', async () => {
 		const root = viewerRoot( config() );
 		const map = fakeMap();
@@ -79,9 +97,8 @@ describe( 'initViewer', () => {
 		);
 		expect( root.classList ).toContain( 'spr-routes-viewer--js' );
 		expect( root.classList ).toContain( 'spr-routes-viewer--ready' );
-		expect(
-			root.style.getPropertyValue( '--spr-routes-track-color' )
-		).toBe( '#00ff00' );
+		// Without theme adjustments the track uses the settings (CR-10).
+		expect( map.options().config.settings.color ).toBe( '#00ff00' );
 		expect( map.createMap ).toHaveBeenCalledWith(
 			root.querySelector( '.spr-routes-viewer__map' ),
 			root,
@@ -281,8 +298,8 @@ describe( 'initViewer', () => {
 		].map( ( li ) => li.textContent );
 
 		expect( items ).toEqual( [
-			'1 empty track segment(s) were ignored.',
-			'1 point(s) have missing or unreadable timestamps.',
+			'Empty track segments ignored: 1.',
+			'Points with missing or unreadable timestamps: 1.',
 		] );
 	} );
 

@@ -4,6 +4,34 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-03
+
+Fixes from the full code review (`docs/reviews/2026-12-code-review.md`). No new features.
+
+### Fixed
+
+- **Point reduction kept the elevation profile only when every point had an elevation (CR-01).** In a file where the first or last point of a stretch had no elevation, the hills in between could be flattened, and the check after reduction still said "passed". Such points are now always kept, and the check looks for this separately.
+- **Map provider names are shown as text (CR-02).** The layer switcher used to read a name such as `Topo <beta>` as HTML.
+- **Impossible times and odd numbers in GPX files (CR-03, CR-28).** Dates such as 30 February, and numbers written as `0x1A`, are now treated as unreadable, the same way the server treats them; a time without a time zone is read as UTC. Before, the viewer could show a wrong duration and the upload page could pass a file the server then refused.
+- **Files in other character encodings (CR-05).** A GPX file in ISO-8859-1 or Windows-1252 keeps its accented names; one whose bytes don't match its encoding is refused with a message. Files over the size limit are refused before they are read (CR-24).
+- **Unusual site languages (CR-07).** A WordPress language such as Portuguese (AO90) no longer stops a map partway through starting.
+- **Unused-files list (CR-06).** The shortcode check page no longer lists files that a list-mode post links.
+- **Saving on the GPX Files page.** Clicking Save just after changing a tolerance saves the new calculation (CR-25); a file someone else saved under the same name meanwhile is never replaced without confirmation (CR-17), and the replace option appears straight away (CR-26).
+- **Damaged settings (CR-19).** A damaged on/off setting for a built-in map provider now raises the administrator notice like every other damaged value.
+- **API keys (CR-23).** At most a quarter of a saved key is shown, so a short key is never shown in full.
+
+### Changed
+
+- **Data warnings (CR-04).** Two points with the same time that are more than 5 km apart now get the "jump" warning.
+- **File names (CR-20).** Names are limited to 255 bytes as well as 200 characters, so a long name in a non-Latin script gets a clear message instead of failing on save.
+- **Wording (CR-34).** An invalid shortcode attribute now says when a preset's value is used; counts read "Empty track segments ignored: 2."; two upload messages state their limits; the GPX Viewer import shows tolerances as stored (2.25, not 2.3); distance and elevation units follow the site's language.
+- **Accessibility (CR-11, CR-12, CR-35).** The units button's spoken name starts with its visible text ("km / mi: …") and its pressed state is clearly visible; the tolerance error on the upload page is announced; each Copy shortcode button is described by its file's name, copying failures are reported, and "Copied" is announced; Leaflet's zoom and layer buttons are translated; the chart slider and the full-screen chart button report their state.
+- **Theme styling (CR-10).** Each map carries its track colour and width as CSS custom properties (`--spr-routes-track-color`, `--spr-routes-track-width`), so a theme can adjust them; all colours come from custom properties.
+
+### Security
+
+- The settings form handler refuses requests over 128 KB (CR-15). Saved files are verified with a streaming reader, and temporary files left by a crashed save are cleared (CR-18). The release zip is built only from committed files, after checking the vendored files (CR-14).
+
 ## [0.7.0] - 2026-12-03
 
 ### Added

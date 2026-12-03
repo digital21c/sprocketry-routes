@@ -20,8 +20,8 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * The single admin-post handler for every settings form (CLAUDE.md,
  * "Smallest possible attack surface").
  *
- * Every request must be POST, from a user with manage_options, carrying the
- * nonce for its own operation. Any failed check stops the request with a
+ * Every request must be POST, no larger than MAX_BODY_BYTES, from a user
+ * with manage_options, carrying the nonce for its own operation. Any failed check stops the request with a
  * generic error and changes nothing. There is no handler for logged-out
  * users (no admin_post_nopriv_ hook), so WordPress refuses those itself.
  */
@@ -41,6 +41,13 @@ final class SettingsHandler {
 	 * Operations, each with its own nonce.
 	 */
 	public const OPERATIONS = array( 'display', 'restore-display', 'tolerances', 'providers', 'save-provider', 'delete-provider', 'save-preset', 'delete-preset', 'import' );
+
+	/**
+	 * Largest request accepted, in bytes. The biggest form (a preset with
+	 * every option, or a provider with a 1,000-character attribution) is a
+	 * few kilobytes; anything far larger is refused unread (code review CR-15).
+	 */
+	public const MAX_BODY_BYTES = 128 * 1024;
 
 	/**
 	 * Fields whose submitted text is never shown again or stored, even when rejected.
@@ -77,9 +84,11 @@ final class SettingsHandler {
 		$method    = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( $_SERVER['REQUEST_METHOD'] ) ) : '';
 		$operation = isset( $_POST['operation'] ) && is_string( $_POST['operation'] ) ? sanitize_key( $_POST['operation'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read only to choose which nonce to verify, on the next line.
 		$nonce     = isset( $_POST['_wpnonce'] ) && is_string( $_POST['_wpnonce'] ) ? sanitize_key( $_POST['_wpnonce'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- this is the nonce being verified.
+		$length    = isset( $_SERVER['CONTENT_LENGTH'] ) && is_string( $_SERVER['CONTENT_LENGTH'] ) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
 
 		if (
 			'POST' !== $method
+			|| $length > self::MAX_BODY_BYTES
 			|| ! current_user_can( self::CAPABILITY )
 			|| ! in_array( $operation, self::OPERATIONS, true )
 			|| false === wp_verify_nonce( $nonce, self::nonce_action( $operation ) )

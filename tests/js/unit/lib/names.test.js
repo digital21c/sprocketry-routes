@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	fileNameProblem,
-	minimalShortcode,
 	suggestFileName,
 	trackNameProblem,
 } from '../../../../plugin/assets/js/lib/names.js';
@@ -17,6 +16,7 @@ describe( 'fileNameProblem', () => {
 		'Kenting (day 8) é.GPX',
 		'a.gpx',
 		`${ 'a'.repeat( 196 ) }.gpx`,
+		`${ 'é'.repeat( 125 ) }a.gpx`, // 255 bytes (code review CR-20).
 	] )( 'allows %s', ( name ) => {
 		expect( fileNameProblem( name ) ).toBeNull();
 	} );
@@ -24,6 +24,7 @@ describe( 'fileNameProblem', () => {
 	it.each( [
 		[ '', 'empty' ],
 		[ `${ 'a'.repeat( 197 ) }.gpx`, 'too-long' ],
+		[ `${ 'é'.repeat( 126 ) }.gpx`, 'too-many-bytes' ],
 		[ 'ride.txt', 'extension' ],
 		[ '../ride.gpx', 'characters' ],
 		[ 'sub/ride.gpx', 'characters' ],
@@ -46,6 +47,7 @@ describe( 'suggestFileName', () => {
 		[ '...hidden.gpx', 'hidden.gpx' ],
 		[ '.gpx', 'track.gpx' ],
 		[ `${ 'x'.repeat( 300 ) }.gpx`, `${ 'x'.repeat( 196 ) }.gpx` ],
+		[ `${ '台'.repeat( 100 ) }.gpx`, `${ '台'.repeat( 83 ) }.gpx` ],
 	] )( 'turns %s into %s', ( original, suggested ) => {
 		expect( suggestFileName( original ) ).toBe( suggested );
 		expect( fileNameProblem( suggestFileName( original ) ) ).toBeNull();
@@ -61,20 +63,5 @@ describe( 'trackNameProblem', () => {
 	it( 'rejects long names and control characters', () => {
 		expect( trackNameProblem( 'x'.repeat( 201 ) ) ).toBe( 'too-long' );
 		expect( trackNameProblem( 'tab\there' ) ).toBe( 'characters' );
-	} );
-} );
-
-describe( 'minimalShortcode', () => {
-	it( 'uses the category name, or the slug when the name would break the shortcode', () => {
-		expect(
-			minimalShortcode(
-				'GPX Cycling Taiwan',
-				'gpx-cycling-taiwan',
-				'a.gpx'
-			)
-		).toBe( '[gpx-view category="GPX Cycling Taiwan" gpx-file="a.gpx"]' );
-		expect( minimalShortcode( 'Say "hi" [1]', 'say-hi-1', 'a.gpx' ) ).toBe(
-			'[gpx-view category="say-hi-1" gpx-file="a.gpx"]'
-		);
 	} );
 } );

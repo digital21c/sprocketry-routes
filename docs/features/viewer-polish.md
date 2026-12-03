@@ -134,7 +134,7 @@ Each criterion maps to at least one named test (U = unit test, E = end-to-end te
 13. The button changes that map's statistics, chart, readout, markers, scale bar and summary between metric and imperial, and only that map. *(U, E)*
 14. The button is keyboard-operable, has an accessible name and announces its state. *(E)*
 15. `unit-switch="no"` hides it; the map's own unit settings still decide where it starts. *(E)*
-16. (Q5 B only) The choice is remembered in this browser for later page views, and nothing is sent to the server. *(U, E)*
+16. *(Not applicable: the product manager chose Q5 A, so nothing is remembered.)* (Q5 B only) The choice is remembered in this browser for later page views, and nothing is sent to the server. *(U, E)*
 
 **E. Text summary**
 17. The summary states distance, start and finish elevation, lowest and highest points with where they are, total climb and descent, and the steepest section, in the map's units. *(U)*

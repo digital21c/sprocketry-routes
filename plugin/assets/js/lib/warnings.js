@@ -5,7 +5,7 @@
  * @module lib/warnings
  */
 
-import { fill } from './format.js';
+import { fill, usableLocale } from './format.js';
 
 /** @typedef {import('./checks.js').Warning} Warning */
 
@@ -30,14 +30,17 @@ const TEMPLATES = Object.freeze(
  *
  * @param {Warning[]}              warnings Warnings.
  * @param {Record<string, string>} strings  Translated templates.
+ * @param {string}                 [locale] BCP 47 language tag for the numbers (code review CR-34); English if absent.
  * @return {string[]} One message per warning.
  */
-export function warningMessages( warnings, strings ) {
-	const decimal = new Intl.NumberFormat( 'en', {
+export function warningMessages( warnings, strings, locale = 'en' ) {
+	const decimal = new Intl.NumberFormat( usableLocale( locale ), {
 		minimumFractionDigits: 1,
 		maximumFractionDigits: 1,
 	} );
-	const whole = new Intl.NumberFormat( 'en', { maximumFractionDigits: 0 } );
+	const whole = new Intl.NumberFormat( usableLocale( locale ), {
+		maximumFractionDigits: 0,
+	} );
 
 	return warnings.map( ( warning ) => {
 		const key = TEMPLATES[ warning.kind ];

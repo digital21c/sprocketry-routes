@@ -288,7 +288,7 @@ test.describe( 'units switch and text summary (criteria 13, 14, 15, 18)', () => 
 		const first = page.locator( '.spr-routes-viewer' ).first();
 		const second = page.locator( '.spr-routes-viewer' ).nth( 1 );
 		const button = first.getByRole( 'button', {
-			name: 'Show distances in miles and feet',
+			name: 'km / mi: show distances in miles and feet',
 		} );
 
 		await expect( button ).toHaveAttribute( 'aria-pressed', 'false' );
@@ -342,7 +342,7 @@ test.describe( 'units switch and text summary (criteria 13, 14, 15, 18)', () => 
 		await openPost( page, 'polish-off' );
 		await expect(
 			page.getByRole( 'button', {
-				name: 'Show distances in miles and feet',
+				name: 'km / mi: show distances in miles and feet',
 			} )
 		).toHaveCount( 0 );
 	} );

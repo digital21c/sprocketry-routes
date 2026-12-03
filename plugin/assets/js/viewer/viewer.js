@@ -10,11 +10,12 @@
  */
 
 import { checkRoute } from '../lib/checks.js';
-import { readConfig } from '../lib/config.js';
+import { readConfig, withThemeOverrides } from '../lib/config.js';
 import { createFormatter, fill } from '../lib/format.js';
-import { GpxError, parseGpx } from '../lib/gpx.js';
+import { parseGpx } from '../lib/gpx.js';
 import { adaptiveBands, computeGradients } from '../lib/gradient.js';
 import { buildProfile } from '../lib/profile.js';
+import { fetchText, reasonText } from '../lib/reasons.js';
 import { chartSummary } from '../lib/summary.js';
 import { warningMessages } from '../lib/warnings.js';
 import { createChart } from './chart.js';
@@ -43,25 +44,6 @@ const FALLBACK_UNAVAILABLE = 'This route map is unavailable.';
  * @property {'ready'|'failed'} status   Whether the viewer is working.
  * @property {Warning[]}        warnings Data warnings found in the file.
  */
-
-/**
- * Loads a file as text from the same site.
- *
- * @param {string} url File URL.
- * @return {Promise<string>} File contents.
- * @throws {Error} If the request fails.
- */
-async function fetchText( url ) {
-	const response = await fetch( url, { credentials: 'same-origin' } );
-
-	if ( ! response.ok ) {
-		throw new Error(
-			`the file could not be downloaded (HTTP ${ response.status })`
-		);
-	}
-
-	return response.text();
-}
 
 /**
  * Builds the editors-only notice block.
@@ -150,19 +132,26 @@ export async function initViewer( root, dependencies ) {
 		return { status: 'failed', warnings: [] };
 	}
 
-	const { settings, strings } = config;
+	// The theme may adjust the track through the custom properties the server
+	// sets on the map (code review CR-10).
+	const style = getComputedStyle( root );
 
-	root.style.setProperty( '--spr-routes-track-color', settings.color );
+	config = {
+		...config,
+		settings: withThemeOverrides( config.settings, ( name ) =>
+			style.getPropertyValue( name )
+		),
+	};
+
+	const { settings, strings } = config;
 
 	let track;
 
 	try {
 		track = parseGpx( await load( config.file.url ) );
 	} catch ( error ) {
-		const reason =
-			error instanceof GpxError || error instanceof Error
-				? error.message
-				: String( error );
+		// Explained in the site's language (code review CR-13).
+		const reason = reasonText( error, config.strings );
 
 		showFailure( root, config, reason );
 		return { status: 'failed', warnings: [] };
@@ -330,7 +319,7 @@ export async function initViewer( root, dependencies ) {
 		root.prepend(
 			noticeElement(
 				strings.editorsOnly ?? '',
-				warningMessages( warnings, strings )
+				warningMessages( warnings, strings, config.locale )
 			)
 		);
 	}

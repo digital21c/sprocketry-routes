@@ -61,15 +61,19 @@ final class UploadResult {
 	/**
 	 * A file of that name exists and replacing was not confirmed (409 Conflict).
 	 *
-	 * @param string $message Why, for the editor.
+	 * @param string $message  Why, for the editor.
+	 * @param string $size     The existing file's size, formatted.
+	 * @param string $modified When it was saved, formatted.
 	 * @return self
 	 */
-	public static function exists( string $message ): self {
+	public static function exists( string $message, string $size, string $modified ): self {
 		return new self(
 			409,
 			array(
-				'code'    => 'exists',
-				'message' => $message,
+				'code'     => 'exists',
+				'message'  => $message,
+				'size'     => $size,
+				'modified' => $modified,
 			)
 		);
 	}

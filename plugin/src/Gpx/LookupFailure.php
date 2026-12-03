@@ -22,18 +22,45 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  */
 final class LookupFailure {
 
-	public const CATEGORY_MISSING   = 'category-missing';
+	/**
+	 * The shortcode names no category.
+	 */
+	public const CATEGORY_MISSING = 'category-missing';
+
+	/**
+	 * No category has that name or slug.
+	 */
 	public const CATEGORY_NOT_FOUND = 'category-not-found';
-	public const FILE_MISSING       = 'file-missing';
-	public const FILE_NAME_INVALID  = 'file-name-invalid';
-	public const FILE_NOT_FOUND     = 'file-not-found';
-	public const FILE_EMPTY         = 'file-empty';
-	public const FILE_TOO_LARGE     = 'file-too-large';
+
+	/**
+	 * The shortcode names no file.
+	 */
+	public const FILE_MISSING = 'file-missing';
+
+	/**
+	 * The file name is not a plain .gpx name.
+	 */
+	public const FILE_NAME_INVALID = 'file-name-invalid';
+
+	/**
+	 * No such file in the category's folder.
+	 */
+	public const FILE_NOT_FOUND = 'file-not-found';
+
+	/**
+	 * The file is empty.
+	 */
+	public const FILE_EMPTY = 'file-empty';
+
+	/**
+	 * The file is over the size limit.
+	 */
+	public const FILE_TOO_LARGE = 'file-too-large';
 
 	/**
 	 * Creates the result.
 	 *
-	 * @param string $reason         One of the class constants.
+	 * @param string $reason         One of the class constants, so callers and tests can tell failures apart without parsing messages.
 	 * @param string $editor_message Translated plain-text explanation for editors.
 	 */
 	public function __construct(

@@ -8,6 +8,7 @@
 import { checkRoute } from './checks.js';
 import { parseGpx } from './gpx.js';
 import { buildProfile } from './profile.js';
+import { reasonText } from './reasons.js';
 
 /** @typedef {import('./checks.js').Warning} Warning */
 
@@ -22,20 +23,18 @@ import { buildProfile } from './profile.js';
 /**
  * Checks a GPX file's text.
  *
- * @param {string} text GPX text.
- * @param {number} now  Current time in milliseconds since 1970.
+ * @param {string}                 text      GPX text.
+ * @param {number}                 now       Current time in milliseconds since 1970.
+ * @param {Record<string, string>} [strings] Translated text, for the reason a file can't be read.
  * @return {FileCheck} The result.
  */
-export function checkGpxText( text, now ) {
+export function checkGpxText( text, now, strings = {} ) {
 	let track;
 
 	try {
 		track = parseGpx( text );
 	} catch ( error ) {
-		return {
-			error: error instanceof Error ? error.message : String( error ),
-			warnings: [],
-		};
+		return { error: reasonText( error, strings ), warnings: [] };
 	}
 
 	const profile = buildProfile( track );

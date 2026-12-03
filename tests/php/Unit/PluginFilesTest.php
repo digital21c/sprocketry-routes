@@ -82,6 +82,45 @@ final class PluginFilesTest extends TestCase {
 	}
 
 	/**
+	 * Every plugin folder has an empty index.php, and every PHP file declares
+	 * strict types and refuses direct access (code review CR-22).
+	 */
+	#[Test]
+	public function every_folder_has_an_index_and_every_php_file_its_guards(): void {
+		$folders = array( self::PLUGIN_DIR );
+		$files   = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( self::PLUGIN_DIR, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::SELF_FIRST
+		);
+
+		foreach ( $files as $path => $info ) {
+			self::assertInstanceOf( \SplFileInfo::class, $info );
+			self::assertIsString( $path );
+
+			if ( $info->isDir() ) {
+				$folders[] = $path;
+				continue;
+			}
+
+			if ( 'php' !== $info->getExtension() ) {
+				continue;
+			}
+
+			$code = (string) file_get_contents( $path );
+			self::assertStringContainsString( 'declare(strict_types=1);', $code, $path );
+
+			if ( 'index.php' !== $info->getFilename() ) {
+				self::assertMatchesRegularExpression( "/defined\\( '(ABSPATH|WP_UNINSTALL_PLUGIN)' \\) \\|\\| exit;/", $code, $path );
+			}
+		}
+
+		// Code review CR-22: CLAUDE.md asks for an empty index.php in every plugin folder.
+		foreach ( $folders as $folder ) {
+			self::assertFileExists( $folder . '/index.php', 'Missing index.php in ' . $folder );
+		}
+	}
+
+	/**
 	 * The header version and the Plugin::VERSION constant never drift apart.
 	 */
 	#[Test]

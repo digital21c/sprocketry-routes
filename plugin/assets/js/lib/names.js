@@ -13,6 +13,9 @@ export const MAX_FILE_NAME_LENGTH = 200;
 /** Longest track name. */
 export const MAX_TRACK_NAME_LENGTH = 200;
 
+/** Longest file name in bytes, as the server checks it (code review CR-20). */
+export const MAX_FILE_NAME_BYTES = 255;
+
 /**
  * A plain file name: starts with a letter or digit, then letters, digits,
  * spaces and ._()- only, ending ".gpx".
@@ -31,7 +34,7 @@ const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/;
 /**
  * Why a file name is not allowed.
  *
- * @typedef {'empty'|'too-long'|'characters'|'extension'|'script'} FileNameProblem
+ * @typedef {'empty'|'too-long'|'too-many-bytes'|'characters'|'extension'|'script'} FileNameProblem
  */
 
 /**
@@ -47,6 +50,10 @@ export function fileNameProblem( name ) {
 
 	if ( [ ...name ].length > MAX_FILE_NAME_LENGTH ) {
 		return 'too-long';
+	}
+
+	if ( new TextEncoder().encode( name ).length > MAX_FILE_NAME_BYTES ) {
+		return 'too-many-bytes';
 	}
 
 	if ( ! /\.gpx$/i.test( name ) ) {
@@ -73,10 +80,20 @@ export function suggestFileName( original ) {
 		.replace( /-{2,}/g, '-' )
 		.replace( /^[^\p{L}\p{N}]+/u, '' )
 		.trim();
-	const shortened = [ ...( base || 'track' ) ]
-		.slice( 0, MAX_FILE_NAME_LENGTH - 4 )
-		.join( '' )
-		.trim();
+	const letters = [ ...( base || 'track' ) ].slice(
+		0,
+		MAX_FILE_NAME_LENGTH - 4
+	);
+
+	// Long names in non-Latin scripts reach the byte limit first (CR-20).
+	while (
+		new TextEncoder().encode( letters.join( '' ) ).length >
+		MAX_FILE_NAME_BYTES - 4
+	) {
+		letters.pop();
+	}
+
+	const shortened = letters.join( '' ).trim();
 
 	return `${ shortened }.gpx`;
 }
@@ -99,21 +116,4 @@ export function trackNameProblem( name ) {
 	}
 
 	return CONTROL_PATTERN.test( name ) ? 'characters' : null;
-}
-
-/**
- * The minimal shortcode for a saved file (CLAUDE.md, "Settings": only
- * category and gpx-file, never the current defaults).
- *
- * @param {string} categoryName Category name (its slug is used if the name contains quotes or brackets).
- * @param {string} categorySlug Category slug.
- * @param {string} fileName     File name.
- * @return {string} Shortcode text.
- */
-export function minimalShortcode( categoryName, categorySlug, fileName ) {
-	const category = /["[\]]/.test( categoryName )
-		? categorySlug
-		: categoryName;
-
-	return `[gpx-view category="${ category }" gpx-file="${ fileName }"]`;
 }

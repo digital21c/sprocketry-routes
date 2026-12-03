@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Upload;
 
 use Sprocketry\Routes\Gpx\GpxWriter;
+use Sprocketry\Routes\Rendering\Format;
 
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
@@ -56,7 +57,7 @@ final class UploadService {
 			return UploadResult::invalid( __( 'The request is missing a category, file name, track name, replace choice or timestamp choice.', 'sprocketry-routes' ) );
 		}
 
-		$term = 1 === preg_match( '/^[a-z0-9%_-]{1,200}$/', $slug ) ? get_term_by( 'slug', $slug, 'category' ) : false;
+		$term = 1 === preg_match( NameRules::SLUG_PATTERN, $slug ) ? get_term_by( 'slug', $slug, 'category' ) : false;
 
 		if ( ! $term instanceof \WP_Term ) {
 			return UploadResult::invalid( __( 'Choose an existing category.', 'sprocketry-routes' ) );
@@ -81,12 +82,18 @@ final class UploadService {
 		$outcome = $this->store->save( $slug, $file_name, $this->writer->write( $track ), $track->point_count(), $replace, $no_times );
 
 		if ( SaveOutcome::EXISTS === $outcome->status ) {
+			// Its size and date let the upload page offer the replace
+			// confirmation for a file saved after the page opened (CR-26).
+			$existing = $this->store->existing( $slug, $file_name );
+
 			return UploadResult::exists(
 				sprintf(
 					/* translators: %s: file name. */
 					__( 'A file called "%s" already exists in this category. Confirm that you want to replace it.', 'sprocketry-routes' ),
 					$file_name
-				)
+				),
+				Format::size( $existing['bytes'] ?? 0 ),
+				Format::date_time( $existing['modified'] ?? 0 )
 			);
 		}
 

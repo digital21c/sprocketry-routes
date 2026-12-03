@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Upload;
 
+use Sprocketry\Routes\Gpx\Library;
+
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
@@ -18,8 +20,10 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * (CLAUDE.md, "Atomic, verified writes"):
  *
  * 1. write to a hidden temporary file in the same folder;
- * 2. read it back and check it is identical, well-formed, with the right point count;
- * 3. rename it into place, which replaces a file in one step.
+ * 2. check it by hash and by reading it back: well-formed, no DOCTYPE, the
+ *    right point count and, when removal was chosen, no timestamps;
+ * 3. move it into place in one step (see publish()), never over an existing
+ *    file unless replacing it was confirmed.
  *
  * Any failure removes the temporary file and leaves the library unchanged.
  *
@@ -44,9 +48,7 @@ final class TrackStore {
 	 * @return self
 	 */
 	public static function for_site(): self {
-		$uploads = wp_upload_dir( null, false );
-
-		return new self( rtrim( $uploads['basedir'], '/\\' ) . '/gpx' );
+		return new self( Library::site_folder() );
 	}
 
 	/**
@@ -103,14 +105,51 @@ final class TrackStore {
 			return SaveOutcome::exists();
 		}
 
+		self::remove_stale( $real );
+
 		$temporary = $real . DIRECTORY_SEPARATOR . '.sprocketry-routes-' . bin2hex( random_bytes( 8 ) ) . '.tmp';
 
-		if ( ! $this->write_verified( $temporary, $xml, $points, $no_times ) || ! rename( $temporary, $target ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder rename is the atomic step; see class comment.
+		$published = $this->write_verified( $temporary, $xml, $points, $no_times )
+			? self::publish( $temporary, $target, $replace )
+			: SaveOutcome::FAILED;
+
+		if ( SaveOutcome::SAVED !== $published ) {
 			self::remove( $temporary );
-			return SaveOutcome::failed();
+			return SaveOutcome::EXISTS === $published ? SaveOutcome::exists() : SaveOutcome::failed();
 		}
 
 		return SaveOutcome::saved( strlen( $xml ), $points );
+	}
+
+	/**
+	 * Moves a verified temporary file into place in one step.
+	 *
+	 * Without confirmation, link() creates the name only if nothing has it
+	 * yet, so a file someone else saved a moment after the existence check is
+	 * never replaced (code review CR-17). With confirmation, rename()
+	 * replaces the old file in one step. If the filesystem has no hard links,
+	 * the unconfirmed save falls back to rename() after checking again.
+	 *
+	 * @param string $temporary Verified temporary file in the target's folder.
+	 * @param string $target    Final path.
+	 * @param bool   $replace   Whether replacing an existing file was confirmed.
+	 * @return string SaveOutcome::SAVED, SaveOutcome::EXISTS or SaveOutcome::FAILED; the temporary file is gone only when saved.
+	 */
+	public static function publish( string $temporary, string $target, bool $replace ): string {
+		if ( ! $replace ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- link() warns when the name exists, which is an expected outcome here, not an error.
+			if ( @link( $temporary, $target ) ) {
+				self::remove( $temporary );
+				return SaveOutcome::SAVED;
+			}
+
+			if ( file_exists( $target ) ) {
+				return SaveOutcome::EXISTS;
+			}
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder rename is the atomic step; see class comment.
+		return rename( $temporary, $target ) ? SaveOutcome::SAVED : SaveOutcome::FAILED;
 	}
 
 	/**
@@ -127,23 +166,79 @@ final class TrackStore {
 			return false;
 		}
 
-		$written = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading back our own local file.
-
-		if ( $written !== $xml ) {
+		// Compared by hash, so a large file is not held in memory twice (code review CR-18).
+		if ( hash_file( 'sha256', $path ) !== hash( 'sha256', $xml ) ) {
 			return false;
 		}
 
-		// Our own output: parsed with network access off, and it never contains a DOCTYPE.
-		$document = new \DOMDocument();
+		$counts = self::count_elements( $path );
+
+		return null !== $counts
+			&& $points === $counts['trkpt']
+			&& ( ! $no_times || 0 === $counts['time'] );
+	}
+
+	/**
+	 * Reads a written file as a stream and counts its points and times.
+	 *
+	 * A streaming reader keeps memory flat however large the file is (code
+	 * review CR-18). Our own output: read with network access off, and a
+	 * DOCTYPE, which it never contains, fails the check.
+	 *
+	 * @param string $path File to read.
+	 * @return array{trkpt: int, time: int}|null The counts, or null if the file is not well-formed or has a DOCTYPE.
+	 */
+	private static function count_elements( string $path ): ?array {
 		$previous = libxml_use_internal_errors( true );
-		$loaded   = $document->loadXML( $written, LIBXML_NONET );
+		$reader   = \XMLReader::open( $path, null, LIBXML_NONET );
+		$counts   = array(
+			'trkpt' => 0,
+			'time'  => 0,
+		);
+		$valid    = $reader instanceof \XMLReader;
+
+		while ( $valid && $reader->read() ) {
+			$type = $reader->nodeType; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader's own property name.
+			$name = $reader->localName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader's own property name.
+
+			if ( \XMLReader::DOC_TYPE === $type ) {
+				$valid = false;
+			} elseif ( \XMLReader::ELEMENT === $type && isset( $counts[ $name ] ) ) {
+				++$counts[ $name ];
+			}
+		}
+
+		$valid = $valid && array() === libxml_get_errors();
+
+		if ( $reader instanceof \XMLReader ) {
+			$reader->close();
+		}
+
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 
-		return $loaded
-			&& null === $document->doctype
-			&& $points === $document->getElementsByTagName( 'trkpt' )->length
-			&& ( ! $no_times || 0 === $document->getElementsByTagName( 'time' )->length );
+		return $valid ? $counts : null;
+	}
+
+	/**
+	 * Seconds after which a temporary file is taken to be left over from a
+	 * save that crashed; no save takes anywhere near this long.
+	 */
+	public const STALE_AFTER = 3600;
+
+	/**
+	 * Removes temporary files that a crashed save left in a folder (code
+	 * review CR-18). Only the plugin's own names are touched, and only once
+	 * they are old enough that no save can still own them.
+	 *
+	 * @param string $folder Category folder, already confined to the library.
+	 */
+	private static function remove_stale( string $folder ): void {
+		foreach ( (array) glob( $folder . DIRECTORY_SEPARATOR . '.sprocketry-routes-*.tmp' ) as $file ) {
+			if ( is_string( $file ) && 1 === preg_match( '/\/\.sprocketry-routes-[0-9a-f]{16}\.tmp$/', $file ) && filemtime( $file ) < time() - self::STALE_AFTER ) {
+				self::remove( $file );
+			}
+		}
 	}
 
 	/**

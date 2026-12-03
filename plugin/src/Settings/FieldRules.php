@@ -24,10 +24,59 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 final class FieldRules {
 
 	/**
-	 * Smallest and largest point reduction tolerance, in metres.
+	 * Smallest point reduction tolerance, in metres.
 	 */
 	public const TOLERANCE_MIN = 0.5;
+
+	/**
+	 * Largest point reduction tolerance, in metres.
+	 */
 	public const TOLERANCE_MAX = 50.0;
+
+	/**
+	 * Longest provider label (shown in the layer switcher).
+	 */
+	public const LABEL_MAX = 60;
+
+	/**
+	 * Longest preset description.
+	 */
+	public const DESCRIPTION_MAX = 200;
+
+	/**
+	 * Longest provider or preset short name.
+	 */
+	public const IDENTIFIER_MAX = 40;
+
+	/**
+	 * Longest tile URL template.
+	 */
+	public const URL_MAX = 500;
+
+	/**
+	 * Longest attribution.
+	 */
+	public const ATTRIBUTION_MAX = 1000;
+
+	/**
+	 * Longest API key.
+	 */
+	public const API_KEY_MAX = 200;
+
+	/**
+	 * Smallest maximum zoom a provider may have.
+	 */
+	public const ZOOM_MIN = 1;
+
+	/**
+	 * Largest maximum zoom a provider may have.
+	 */
+	public const ZOOM_MAX = 22;
+
+	/**
+	 * Maximum zoom a new provider starts with.
+	 */
+	public const ZOOM_DEFAULT = 18;
 
 	/**
 	 * Placeholders a tile URL may contain.
@@ -41,7 +90,7 @@ final class FieldRules {
 	 * @return string|null Message, or null if allowed.
 	 */
 	public static function identifier_problem( string $name ): ?string {
-		return 1 === preg_match( '/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/', $name )
+		return 1 === preg_match( '/^[a-z0-9](?:[a-z0-9-]{0,' . ( self::IDENTIFIER_MAX - 2 ) . '}[a-z0-9])?$/', $name )
 			? null
 			: __( 'Use 1–40 lowercase letters, digits and hyphens, starting and ending with a letter or digit.', 'sprocketry-routes' );
 	}
@@ -79,13 +128,14 @@ final class FieldRules {
 	public static function tile_url_problem( string $url ): ?string {
 		$remainder = str_replace( self::URL_PLACEHOLDERS, '', $url );
 
-		$valid = strlen( $url ) <= 500
+		$valid = strlen( $url ) <= self::URL_MAX
 			&& 1 === preg_match( '#^https://[A-Za-z0-9.{}-]+(?::\d{1,5})?/#', $url )
 			&& str_contains( $url, '{z}' ) && str_contains( $url, '{x}' ) && str_contains( $url, '{y}' )
 			&& 1 === preg_match( '#^[A-Za-z0-9._~:/?&=%+,;@\-]+$#', $remainder );
 
 		return $valid
 			? null
+			/* translators: {z}, {x}, {y}, {s}, {r} and {apikey} are tile address placeholders; keep them exactly as written. */
 			: __( 'Enter an https:// address containing {z}, {x} and {y}. It may also contain {s}, {r} and {apikey}, and no spaces, quotes or angle brackets.', 'sprocketry-routes' );
 	}
 
@@ -105,9 +155,13 @@ final class FieldRules {
 
 		$allowed = wp_kses( $attribution, array( 'a' => array( 'href' => true ) ), array( 'http', 'https' ) );
 
-		return strlen( $attribution ) <= 1000 && $allowed === $attribution
+		return strlen( $attribution ) <= self::ATTRIBUTION_MAX && $allowed === $attribution
 			? null
-			: __( 'Use plain text and links (<a href="https://…">) only, at most 1,000 characters.', 'sprocketry-routes' );
+			: sprintf(
+				/* translators: %s: maximum number of characters. */
+				__( 'Use plain text and links (<a href="https://…">) only, at most %s characters.', 'sprocketry-routes' ),
+				number_format_i18n( self::ATTRIBUTION_MAX )
+			);
 	}
 
 	/**
@@ -117,9 +171,13 @@ final class FieldRules {
 	 * @return string|null Message, or null if allowed.
 	 */
 	public static function api_key_problem( string $key ): ?string {
-		return 1 === preg_match( '/^[A-Za-z0-9._~-]{0,200}$/', $key )
+		return 1 === preg_match( '/^[A-Za-z0-9._~-]{0,' . self::API_KEY_MAX . '}$/', $key )
 			? null
-			: __( 'An API key may contain only letters, digits, dots, underscores, tildes and hyphens (at most 200).', 'sprocketry-routes' );
+			: sprintf(
+				/* translators: %d: maximum number of characters. */
+				__( 'An API key may contain only letters, digits, dots, underscores, tildes and hyphens (at most %d).', 'sprocketry-routes' ),
+				self::API_KEY_MAX
+			);
 	}
 
 	/**
@@ -135,6 +193,29 @@ final class FieldRules {
 		$value   = $setting->normalise( $raw );
 
 		return is_int( $value ) ? $value : null;
+	}
+
+	/**
+	 * The tolerance limits as numbers for messages, e.g. array( "0.5", "50" ).
+	 *
+	 * @return array{string, string} Smallest and largest, formatted for the site's language.
+	 */
+	public static function tolerance_limits(): array {
+		return array( number_format_i18n( self::TOLERANCE_MIN, 1 ), number_format_i18n( self::TOLERANCE_MAX ) );
+	}
+
+	/**
+	 * Describes an acceptable tolerance, for messages: the one wording used
+	 * by the settings page and the GPX Viewer import (code review CR-08).
+	 *
+	 * @return string E.g. "a number of metres from 0.5 to 50, with at most two decimal places".
+	 */
+	public static function tolerance_allowed(): string {
+		return vsprintf(
+			/* translators: 1: smallest tolerance, 2: largest tolerance. */
+			__( 'a number of metres from %1$s to %2$s, with at most two decimal places', 'sprocketry-routes' ),
+			self::tolerance_limits()
+		);
 	}
 
 	/**

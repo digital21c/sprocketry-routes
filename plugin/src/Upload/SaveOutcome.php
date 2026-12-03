@@ -18,8 +18,19 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  */
 final class SaveOutcome {
 
-	public const SAVED  = 'saved';
+	/**
+	 * The file was written and verified.
+	 */
+	public const SAVED = 'saved';
+
+	/**
+	 * A file of that name exists and replacing it was not confirmed.
+	 */
 	public const EXISTS = 'exists';
+
+	/**
+	 * Writing or verifying failed; nothing changed.
+	 */
 	public const FAILED = 'failed';
 
 	/**

@@ -23,10 +23,25 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  */
 final class Setting {
 
-	public const TYPE_COLOUR  = 'colour';
+	/**
+	 * A colour, #rgb or #rrggbb.
+	 */
+	public const TYPE_COLOUR = 'colour';
+
+	/**
+	 * A whole number within a range.
+	 */
 	public const TYPE_INTEGER = 'integer';
-	public const TYPE_CHOICE  = 'choice';
-	public const TYPE_SWITCH  = 'switch';
+
+	/**
+	 * One value from a fixed list.
+	 */
+	public const TYPE_CHOICE = 'choice';
+
+	/**
+	 * On or off ("yes" or "no" in shortcodes).
+	 */
+	public const TYPE_SWITCH = 'switch';
 
 	/**
 	 * Creates a definition. Use the named constructors.
@@ -97,9 +112,10 @@ final class Setting {
 	/**
 	 * Validates and normalises a raw value from a shortcode or stored settings.
 	 *
-	 * Nothing is coerced loosely: "12px" is not 12, and "Yes " is not yes.
-	 * Surrounding whitespace is the only thing forgiven, because WordPress
-	 * shortcode parsing can leave it behind.
+	 * Nothing is coerced loosely: "12px" is not 12, and "1" is not yes.
+	 * Only surrounding whitespace, which WordPress shortcode parsing can
+	 * leave behind, and the case of colours, choices and yes/no are
+	 * forgiven, so "Yes " is yes.
 	 *
 	 * @param mixed $raw Raw value.
 	 * @return string|int|bool|null The normalised value, or null if invalid.

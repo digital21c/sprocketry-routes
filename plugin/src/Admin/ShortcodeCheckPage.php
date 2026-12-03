@@ -12,7 +12,9 @@ namespace Sprocketry\Routes\Admin;
 use Sprocketry\Routes\Assets;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Rendering\Strings;
+use Sprocketry\Routes\Rendering\ViewerRenderer;
 use Sprocketry\Routes\Shortcode\Inspection;
 
 // Refuse direct access: this file must only run inside WordPress.
@@ -38,11 +40,6 @@ final class ShortcodeCheckPage {
 	 * Capability needed (approved 2026-11-30).
 	 */
 	public const CAPABILITY = 'edit_others_posts';
-
-	/**
-	 * Flags that make JSON safe inside a <script type="application/json"> block.
-	 */
-	private const JSON_FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 
 	/**
 	 * Hook suffix WordPress assigned to the page, used to load assets only there.
@@ -136,10 +133,10 @@ final class ShortcodeCheckPage {
 			'<script type="application/json" class="spr-routes-check__config">%s</script>',
 			wp_json_encode(
 				array(
-					'locale'  => str_replace( '_', '-', get_user_locale() ),
+					'locale'  => Format::language_tag( get_user_locale() ),
 					'strings' => $strings,
 				),
-				self::JSON_FLAGS
+				ViewerRenderer::JSON_FLAGS
 			)
 		);
 		echo '</div>';
@@ -313,8 +310,8 @@ final class ShortcodeCheckPage {
 				esc_attr( $item['file']->file_name ),
 				esc_html( $item['file']->file_name ),
 				esc_html( $item['category'] ),
-				esc_html( (string) size_format( $item['file']->bytes, 1 ) ),
-				esc_html( self::date( $item['file'] ) )
+				esc_html( Format::size( $item['file']->bytes ) ),
+				esc_html( Format::date_time( $item['file']->modified ) )
 			);
 		}
 
@@ -335,18 +332,5 @@ final class ShortcodeCheckPage {
 			'pending' => __( 'Pending', 'sprocketry-routes' ),
 			default   => __( 'Private', 'sprocketry-routes' ),
 		};
-	}
-
-	/**
-	 * A file's modification time in the site's date and time format.
-	 *
-	 * @param GpxFile $file File.
-	 * @return string
-	 */
-	private static function date( GpxFile $file ): string {
-		$date = get_option( 'date_format' );
-		$time = get_option( 'time_format' );
-
-		return (string) wp_date( ( is_string( $date ) ? $date : 'Y-m-d' ) . ' ' . ( is_string( $time ) ? $time : 'H:i' ), $file->modified );
 	}
 }

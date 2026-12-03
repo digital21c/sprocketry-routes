@@ -53,6 +53,7 @@ final class SettingsForms {
 	 *
 	 * @param SiteSettings        $site   Current settings.
 	 * @param SettingsResult|null $result Outcome of the last submission.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function display( SiteSettings $site, ?SettingsResult $result ): void {
 		self::open_section( 'display', __( 'Map display defaults', 'sprocketry-routes' ) );
@@ -85,10 +86,12 @@ final class SettingsForms {
 			'<p>%s</p>',
 			esc_html(
 				sprintf(
-					/* translators: 1: smallest tolerance, 2: largest tolerance. */
-					__( 'The tolerances the upload page starts with, from %1$s to %2$s metres. Built-in: 8 m sideways, 4 m elevation.', 'sprocketry-routes' ),
-					number_format_i18n( FieldRules::TOLERANCE_MIN, 1 ),
-					number_format_i18n( FieldRules::TOLERANCE_MAX )
+					/* translators: 1: smallest tolerance, 2: largest tolerance, 3: built-in sideways tolerance, 4: built-in elevation tolerance. */
+					__( 'The tolerances the upload page starts with, from %1$s to %2$s metres. Built-in: %3$s m sideways, %4$s m elevation.', 'sprocketry-routes' ),
+					...array_merge(
+						FieldRules::tolerance_limits(),
+						array( number_format_i18n( SiteSettings::DEFAULT_LATERAL ), number_format_i18n( SiteSettings::DEFAULT_ELEVATION ) )
+					)
 				)
 			)
 		);
@@ -105,13 +108,15 @@ final class SettingsForms {
 			$id    = 'spr-routes-tolerances-' . $field;
 
 			printf(
-				'<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input type="number" id="%1$s" name="%3$s" value="%4$s" min="0.5" max="50" step="0.01" class="small-text"%5$s>%6$s</td></tr>',
+				'<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input type="number" id="%1$s" name="%3$s" value="%4$s" min="%7$s" max="%8$s" step="0.01" class="small-text"%5$s>%6$s</td></tr>',
 				esc_attr( $id ),
 				esc_html( $label ),
 				esc_attr( $field ),
 				esc_attr( $state['value'] ),
 				self::invalid_attributes( $id, $state['error'] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_attr() values.
-				self::error( $id, $state['error'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_html() values.
+				self::error( $id, $state['error'] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_html() values.
+				esc_attr( (string) FieldRules::TOLERANCE_MIN ),
+				esc_attr( (string) FieldRules::TOLERANCE_MAX )
 			);
 		}
 
@@ -125,6 +130,7 @@ final class SettingsForms {
 	 *
 	 * @param SiteSettings        $site   Current settings.
 	 * @param SettingsResult|null $result Outcome of the last submission.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function providers( SiteSettings $site, ?SettingsResult $result ): void {
 		self::open_section( 'providers', __( 'Map providers', 'sprocketry-routes' ) );
@@ -146,7 +152,7 @@ final class SettingsForms {
 
 		foreach ( $site->providers as $provider ) {
 			printf(
-				'<tr><th scope="row">%1$s</th><td><code>%2$s</code></td><td><input type="checkbox" name="enabled[%2$s]" value="1" id="spr-routes-enabled-%2$s" aria-label="%3$s"%4$s></td><td><input type="radio" name="default" value="%2$s" aria-label="%5$s"%6$s></td></tr>',
+				'<tr><th scope="row">%1$s</th><td><code>%2$s</code></td><td><input type="checkbox" name="enabled[%2$s]" value="1" id="spr-routes-enabled-%2$s" aria-label="%3$s"%4$s%7$s></td><td><input type="radio" name="default" value="%2$s" aria-label="%5$s"%6$s%7$s></td></tr>',
 				esc_html( $provider->label ),
 				esc_attr( $provider->key ),
 				/* translators: %s: provider name. */
@@ -154,7 +160,9 @@ final class SettingsForms {
 				checked( $provider->enabled, true, false ),
 				/* translators: %s: provider name. */
 				esc_attr( sprintf( __( 'Make %s the default', 'sprocketry-routes' ), $provider->label ) ),
-				checked( $provider->key, $default, false )
+				checked( $provider->key, $default, false ),
+				// The table's error is announced with each control (code review CR-35).
+				self::invalid_attributes( 'spr-routes-providers', $table_error ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_attr() values.
 			);
 		}
 
@@ -352,15 +360,30 @@ final class SettingsForms {
 		self::open_form( 'save-provider' );
 
 		if ( null === $provider ) {
-			$this->text_row( $result, 'save-provider', '', $prefix, 'key', __( 'Short name (lowercase letters, digits and hyphens; used in tiles="…")', 'sprocketry-routes' ), '', 40 );
+			$this->text_row( $result, 'save-provider', '', $prefix, 'key', __( 'Short name (lowercase letters, digits and hyphens; used in tiles="…")', 'sprocketry-routes' ), '', FieldRules::IDENTIFIER_MAX );
 		} else {
 			printf( '<input type="hidden" name="original" value="%s">', esc_attr( $provider->key ) );
 		}
 
-		$this->text_row( $result, 'save-provider', $target, $prefix, 'label', __( 'Name shown on maps', 'sprocketry-routes' ), $provider->label ?? '', 60 );
-		$this->text_row( $result, 'save-provider', $target, $prefix, 'url', __( 'Tile address, e.g. https://tile.thunderforest.com/cycle/{z}/{x}/{y}.png?apikey={apikey}', 'sprocketry-routes' ), $provider->url ?? '', 500 );
-		$this->text_row( $result, 'save-provider', $target, $prefix, 'attribution', __( 'Attribution (plain text and links)', 'sprocketry-routes' ), $provider->attribution ?? '', 1000 );
-		$this->text_row( $result, 'save-provider', $target, $prefix, 'max-zoom', __( 'Maximum zoom (1–22)', 'sprocketry-routes' ), (string) ( $provider->max_zoom ?? 18 ), 2 );
+		$this->text_row( $result, 'save-provider', $target, $prefix, 'label', __( 'Name shown on maps', 'sprocketry-routes' ), $provider->label ?? '', FieldRules::LABEL_MAX );
+		/* translators: {z}, {x}, {y} and {apikey} are tile address placeholders; keep them exactly as written. */
+		$this->text_row( $result, 'save-provider', $target, $prefix, 'url', __( 'Tile address, e.g. https://tile.thunderforest.com/cycle/{z}/{x}/{y}.png?apikey={apikey}', 'sprocketry-routes' ), $provider->url ?? '', FieldRules::URL_MAX );
+		$this->text_row( $result, 'save-provider', $target, $prefix, 'attribution', __( 'Attribution (plain text and links)', 'sprocketry-routes' ), $provider->attribution ?? '', FieldRules::ATTRIBUTION_MAX );
+		$this->text_row(
+			$result,
+			'save-provider',
+			$target,
+			$prefix,
+			'max-zoom',
+			sprintf(
+			/* translators: 1: smallest zoom, 2: largest zoom. */
+				__( 'Maximum zoom (%1$d–%2$d)', 'sprocketry-routes' ),
+				FieldRules::ZOOM_MIN,
+				FieldRules::ZOOM_MAX
+			),
+			(string) ( $provider->max_zoom ?? FieldRules::ZOOM_DEFAULT ),
+			2
+		);
 
 		$masked = $provider?->masked_key() ?? '';
 		$hint   = '' === $masked
@@ -369,7 +392,7 @@ final class SettingsForms {
 			: sprintf( __( 'Saved key: %s. Leave blank to keep it.', 'sprocketry-routes' ), $masked );
 		$hint .= ' ' . __( 'The key is visible in the source code of every page with a map. Restrict it to your blog\'s address in the provider\'s account.', 'sprocketry-routes' );
 
-		$this->text_row( $result, 'save-provider', $target, $prefix, 'api-key', __( 'API key', 'sprocketry-routes' ), '', 200, $hint );
+		$this->text_row( $result, 'save-provider', $target, $prefix, 'api-key', __( 'API key', 'sprocketry-routes' ), '', FieldRules::API_KEY_MAX, $hint );
 
 		if ( '' !== $masked ) {
 			printf(
@@ -404,6 +427,7 @@ final class SettingsForms {
 	 * @param SiteSettings        $site   Current settings.
 	 * @param Preset|null         $preset Preset to edit, or null to add.
 	 * @param SettingsResult|null $result Outcome of the last submission.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	private function preset_form( SiteSettings $site, ?Preset $preset, ?SettingsResult $result ): void {
 		$target = $preset->name ?? '';
@@ -416,18 +440,21 @@ final class SettingsForms {
 			esc_html(
 				null === $preset
 					? __( 'Add a preset', 'sprocketry-routes' )
-					: $preset->name . ( '' === $preset->description ? '' : ' — ' . $preset->description )
+					: ( '' === $preset->description
+						? $preset->name
+						/* translators: 1: preset name, 2: its description. */
+						: sprintf( __( '%1$s — %2$s', 'sprocketry-routes' ), $preset->name, $preset->description ) )
 			)
 		);
 		self::open_form( 'save-preset' );
 
 		if ( null === $preset ) {
-			$this->text_row( $result, 'save-preset', '', $prefix, 'name', __( 'Name (lowercase letters, digits and hyphens; used in preset="…")', 'sprocketry-routes' ), '', 40 );
+			$this->text_row( $result, 'save-preset', '', $prefix, 'name', __( 'Name (lowercase letters, digits and hyphens; used in preset="…")', 'sprocketry-routes' ), '', FieldRules::IDENTIFIER_MAX );
 		} else {
 			printf( '<input type="hidden" name="original" value="%s">', esc_attr( $preset->name ) );
 		}
 
-		$this->text_row( $result, 'save-preset', $target, $prefix, 'description', __( 'Description (optional)', 'sprocketry-routes' ), $preset->description ?? '', 200 );
+		$this->text_row( $result, 'save-preset', $target, $prefix, 'description', __( 'Description (optional)', 'sprocketry-routes' ), $preset->description ?? '', FieldRules::DESCRIPTION_MAX );
 
 		echo '<table class="form-table" role="presentation"><tbody>';
 
@@ -590,7 +617,7 @@ final class SettingsForms {
 	 * @param string $key Setting key.
 	 * @return string
 	 */
-	public static function label( string $key ): string {
+	private static function label( string $key ): string {
 		return match ( $key ) {
 			'color'              => __( 'Track colour', 'sprocketry-routes' ),
 			'width'              => __( 'Track width (px)', 'sprocketry-routes' ),

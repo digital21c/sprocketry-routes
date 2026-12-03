@@ -51,14 +51,24 @@ final class Resolver {
 				$from_shortcode = $setting->normalise( $attributes[ $key ] );
 
 				if ( null === $from_shortcode ) {
+					// The message names the layer actually used (code review CR-34).
 					$problems[] = new Problem(
-						sprintf(
-							/* translators: 1: attribute name, 2: value given, 3: description of allowed values. */
-							__( 'The shortcode attribute %1$s="%2$s" is not valid (expected %3$s), so the site-wide value is being used.', 'sprocketry-routes' ),
-							$key,
-							self::shorten( $attributes[ $key ] ),
-							$setting->allowed_values()
-						)
+						null !== $preset && array_key_exists( $key, $preset->values )
+							? sprintf(
+								/* translators: 1: attribute name, 2: value given, 3: description of allowed values, 4: preset name. */
+								__( 'The shortcode attribute %1$s="%2$s" is not valid (expected %3$s), so the value from preset "%4$s" is being used.', 'sprocketry-routes' ),
+								$key,
+								self::shorten( $attributes[ $key ] ),
+								$setting->allowed_values(),
+								$preset->name
+							)
+							: sprintf(
+								/* translators: 1: attribute name, 2: value given, 3: description of allowed values. */
+								__( 'The shortcode attribute %1$s="%2$s" is not valid (expected %3$s), so the site-wide value is being used.', 'sprocketry-routes' ),
+								$key,
+								self::shorten( $attributes[ $key ] ),
+								$setting->allowed_values()
+							)
 					);
 				} else {
 					$value = $from_shortcode;

@@ -24,9 +24,13 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 final class SiteSettings {
 
 	/**
-	 * Built-in point reduction tolerances, in metres, as in GPX Viewer.
+	 * Built-in sideways tolerance, in metres, as in GPX Viewer.
 	 */
-	public const DEFAULT_LATERAL   = 8.0;
+	public const DEFAULT_LATERAL = 8.0;
+
+	/**
+	 * Built-in elevation tolerance, in metres, as in GPX Viewer.
+	 */
 	public const DEFAULT_ELEVATION = 4.0;
 
 	/**
@@ -64,6 +68,23 @@ final class SiteSettings {
 	 */
 	public function enabled_providers(): array {
 		return array_values( array_filter( $this->providers, static fn ( Provider $provider ): bool => $provider->enabled ) );
+	}
+
+	/**
+	 * The providers maps offer, as the browser needs them, by key in
+	 * switcher order. Shared by the maps and the GPX Files page preview
+	 * (code review CR-29).
+	 *
+	 * @return array<string, array{label: string, url: string, attribution: string, maxZoom: int}>
+	 */
+	public function browser_tiles(): array {
+		$tiles = array();
+
+		foreach ( $this->enabled_providers() as $provider ) {
+			$tiles[ $provider->key ] = $provider->for_browser();
+		}
+
+		return $tiles;
 	}
 
 	/**

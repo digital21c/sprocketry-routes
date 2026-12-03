@@ -1,6 +1,6 @@
 {
 	"name": "sprocketry-routes",
-	"version": "0.7.0",
+	"version": "0.7.1",
 	"private": true,
 	"description": "Dev tooling for the Sprocketry Routes WordPress plugin. Nothing here ships: plugin/ has no npm runtime dependencies.",
 	"license": "GPL-2.0-or-later",

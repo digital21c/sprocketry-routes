@@ -30,7 +30,7 @@ export const STRINGS = {
 	gradientToggleHint: 'Show or hide gradient colours',
 	gradientNote: 'Gradients are worked out over {span} sections.',
 	markerLabel: '{distance} along the route',
-	unitSwitch: 'Show distances in miles and feet',
+	unitSwitch: 'km / mi: show distances in miles and feet',
 	unitSwitchText: 'km / mi',
 	summaryRoute: 'Elevation profile of {distance}.',
 	summaryEnds: 'Starts at {start} and finishes at {finish}.',
@@ -50,8 +50,8 @@ export const STRINGS = {
 	warnSpeed:
 		'Implausible speed of {speed} km/h at {km} km (possible GPS glitch).',
 	warnJump: 'Jump of {jump} m between consecutive points at {km} km.',
-	warnEmptySegment: '{count} empty track segment(s) were ignored.',
-	warnTimeMissing: '{count} point(s) have missing or unreadable timestamps.',
+	warnEmptySegment: 'Empty track segments ignored: {count}.',
+	warnTimeMissing: 'Points with missing or unreadable timestamps: {count}.',
 };
 
 /**

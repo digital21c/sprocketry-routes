@@ -17,11 +17,10 @@
  * @module lib/reduce
  */
 
+import { EARTH_RADIUS_M } from './geo.js';
+
 /** @typedef {import('./gpx.js').Track} Track */
 /** @typedef {import('./gpx.js').TrackPoint} TrackPoint */
-
-/** Mean Earth radius in metres, as in lib/geo.js. */
-const EARTH_RADIUS_M = 6371008.8;
 
 /**
  * Allowed range for both tolerances, in metres (approved in the design note).
@@ -66,7 +65,7 @@ export function isValidTolerance( value ) {
  * @param {TrackPoint} a          Start of the chord that would replace it.
  * @param {TrackPoint} b          End of the chord.
  * @param {Tolerances} tolerances Tolerances.
- * @return {number} The larger of (sideways distance ÷ sideways tolerance) and (elevation difference ÷ elevation tolerance).
+ * @return {number} The larger of (sideways distance ÷ sideways tolerance) and (elevation difference ÷ elevation tolerance); Infinity when the point has an elevation but a chord end has none.
  */
 export function deviationScore( point, a, b, tolerances ) {
 	const metresPerDegree = ( EARTH_RADIUS_M * Math.PI ) / 180;
@@ -98,11 +97,17 @@ export function deviationScore( point, a, b, tolerances ) {
 				);
 	const sideways = Math.hypot( at.x - t * end.x, at.y - t * end.y );
 
-	let vertical = 0;
-
-	if ( point.ele !== null && a.ele !== null && b.ele !== null ) {
-		vertical = Math.abs( point.ele - ( a.ele + t * ( b.ele - a.ele ) ) );
+	if ( point.ele === null ) {
+		return sideways / tolerances.lateral;
 	}
+
+	// Without an elevation at both ends, the chord has no elevation to
+	// compare with, so dropping the point would lose its elevation (CR-01).
+	if ( a.ele === null || b.ele === null ) {
+		return Infinity;
+	}
+
+	const vertical = Math.abs( point.ele - ( a.ele + t * ( b.ele - a.ele ) ) );
 
 	return Math.max(
 		sideways / tolerances.lateral,
@@ -207,10 +212,14 @@ export function reduceTrack( track, tolerances ) {
  */
 
 /**
- * Independently checks a reduction (design note, section 2, step 3).
+ * Checks a reduction after it has run (design note, section 2, step 3).
  *
- * This does not trust reduceSegment: it re-measures every removed point
- * against the reduced line between its kept neighbours.
+ * This does not trust reduceSegment's choices: it re-measures every removed
+ * point against the reduced line between its kept neighbours, using the same
+ * deviationScore, and separately checks that no removed point's elevation
+ * was left without an elevation on both sides to follow. The unit tests also
+ * check the tolerances with a measure of their own, so a fault shared by
+ * reduceSegment and this function would still be caught.
  *
  * @param {Track}      original   Original track.
  * @param {number[][]} kept       Kept indexes per segment.
@@ -247,15 +256,15 @@ export function verifyReduction( original, kept, tolerances ) {
 			const b = /** @type {TrackPoint} */ ( segment[ to ] );
 
 			for ( let index = from + 1; index < to; index++ ) {
+				const removed = /** @type {TrackPoint} */ ( segment[ index ] );
+				const elevationLost =
+					removed.ele !== null &&
+					( a.ele === null || b.ele === null );
+
 				// A tiny allowance absorbs floating-point rounding at the boundary.
 				if (
-					deviationScore(
-						/** @type {TrackPoint} */ ( segment[ index ] ),
-						a,
-						b,
-						tolerances
-					) >
-					1 + 1e-9
+					elevationLost ||
+					deviationScore( removed, a, b, tolerances ) > 1 + 1e-9
 				) {
 					withinTolerance = false;
 				}

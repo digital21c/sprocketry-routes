@@ -25,6 +25,13 @@ final class NameRules {
 	public const MAX_FILE_NAME_LENGTH = 200;
 
 	/**
+	 * Longest file name in bytes: the limit of the usual Linux filesystems,
+	 * which a long name in a non-Latin script reaches before 200 characters
+	 * (code review CR-20).
+	 */
+	public const MAX_FILE_NAME_BYTES = 255;
+
+	/**
 	 * Longest track name.
 	 */
 	public const MAX_TRACK_NAME_LENGTH = 200;
@@ -35,9 +42,32 @@ final class NameRules {
 	private const FILE_NAME_PATTERN = '/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]*\.gpx$/iu';
 
 	/**
+	 * A WordPress category slug, which names the category's folder (it may
+	 * contain percent-encoded UTF-8). The one definition for uploads and for
+	 * reading the library (code review CR-08).
+	 */
+	public const SLUG_PATTERN = '/^[a-z0-9%_-]{1,200}$/';
+
+	/**
 	 * Name parts some web servers would run as scripts, e.g. "ride.php.gpx".
 	 */
 	private const SCRIPT_PART_PATTERN = '/\.(php\d*|phtml|phar|pht|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|htaccess)\./i';
+
+	/**
+	 * Whether a name is a plain file name the library can serve: valid UTF-8,
+	 * within the length limits, and in the allowed form. The same rule as
+	 * uploads apart from the script-extension check, which only refuses new
+	 * names (code review CR-08).
+	 *
+	 * @param string $name File name, including ".gpx".
+	 * @return bool
+	 */
+	public static function is_plain_file_name( string $name ): bool {
+		return 1 === preg_match( '//u', $name )
+			&& mb_strlen( $name ) <= self::MAX_FILE_NAME_LENGTH
+			&& strlen( $name ) <= self::MAX_FILE_NAME_BYTES
+			&& 1 === preg_match( self::FILE_NAME_PATTERN, $name );
+	}
 
 	/**
 	 * Explains why a file name is not allowed.
@@ -56,6 +86,10 @@ final class NameRules {
 				__( 'The file name must be at most %d characters.', 'sprocketry-routes' ),
 				self::MAX_FILE_NAME_LENGTH
 			);
+		}
+
+		if ( strlen( $name ) > self::MAX_FILE_NAME_BYTES ) {
+			return __( 'The file name is too long for the server; shorten it.', 'sprocketry-routes' );
 		}
 
 		if ( 1 !== preg_match( self::FILE_NAME_PATTERN, $name ) ) {

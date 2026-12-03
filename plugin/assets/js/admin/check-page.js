@@ -10,6 +10,7 @@
  * @module admin/check-page
  */
 
+import { fetchText, reasonText } from '../lib/reasons.js';
 import { checkGpxText } from '../lib/file-check.js';
 import { fill } from '../lib/format.js';
 import { warningMessages } from '../lib/warnings.js';
@@ -35,25 +36,6 @@ export const RANKS = Object.freeze( {
  * @property {(url: string) => Promise<string>} [fetchText] Loads a file.
  * @property {() => number}                     [now]       Current time in ms.
  */
-
-/**
- * Loads a file as text from the same site.
- *
- * @param {string} url File URL.
- * @return {Promise<string>} File contents.
- * @throws {Error} If the request fails.
- */
-async function fetchText( url ) {
-	const response = await fetch( url, { credentials: 'same-origin' } );
-
-	if ( ! response.ok ) {
-		throw new Error(
-			`the file could not be downloaded (HTTP ${ response.status })`
-		);
-	}
-
-	return response.text();
-}
 
 /**
  * Reads the page's text from its JSON data block.
@@ -98,7 +80,9 @@ function problemItem( severity, message, strings ) {
 
 	item.className = `spr-routes-check__problem spr-routes-check__problem--${ severity }`;
 	item.dataset.severity = severity;
-	label.textContent = `${ strings[ key ] ?? severity }:`;
+	label.textContent = fill( strings.severityLabel ?? '{severity}:', {
+		severity: strings[ key ] ?? severity,
+	} );
 	item.append( label, ` ${ message }` );
 
 	return item;
@@ -283,15 +267,10 @@ export async function initCheckPage( root, dependencies = {} ) {
 			let check;
 
 			try {
-				check = checkGpxText( await load( url ), now() );
+				check = checkGpxText( await load( url ), now(), strings );
 			} catch ( error ) {
-				check = {
-					error:
-						error instanceof Error
-							? error.message
-							: String( error ),
-					warnings: [],
-				};
+				// Explained in the site's language (code review CR-13).
+				check = { error: reasonText( error, strings ), warnings: [] };
 			}
 
 			rows.forEach( ( row ) => addFileProblems( row, check, strings ) );

@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
 use Sprocketry\Routes\Assets;
@@ -27,6 +28,7 @@ use Sprocketry\Routes\Settings\Schema;
 use Sprocketry\Routes\Settings\Setting;
 use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Upload\NameRules;
+use Sprocketry\Routes\Settings\FieldRules;
 
 /**
  * Verifies access, the page's structure, its configuration and the library list
@@ -34,6 +36,7 @@ use Sprocketry\Routes\Upload\NameRules;
  */
 #[CoversClass( GpxFilesPage::class )]
 #[CoversClass( ClashNotice::class )]
+#[UsesClass( Format::class )]
 #[UsesClass( Assets::class )]
 #[UsesClass( Library::class )]
 #[UsesClass( GpxFile::class )]
@@ -45,6 +48,7 @@ use Sprocketry\Routes\Upload\NameRules;
 #[UsesClass( Setting::class )]
 #[UsesClass( SiteSettings::class )]
 #[UsesClass( NameRules::class )]
+#[UsesClass( FieldRules::class )]
 final class AdminTest extends TestCase {
 
 	/**
@@ -197,7 +201,8 @@ final class AdminTest extends TestCase {
 	}
 
 	/**
-	 * The page ensures the protection and shows the upload form, protection status and library (criterion 19).
+	 * The page ensures the protection and shows the upload form, protection status and library (criterion 19),
+	 * with a label for every control and a name for every button (criterion 27).
 	 */
 	#[Test]
 	public function the_page_shows_form_status_and_library(): void {
@@ -208,12 +213,18 @@ final class AdminTest extends TestCase {
 		self::assertTrue( $this->ensured );
 		self::assertStringContainsString( '<h1>GPX Files</h1>', $html );
 		self::assertStringContainsString( '<input type="file" id="spr-routes-file"', $html );
+		// Code review CR-11: the tolerance message is announced with both inputs.
+		self::assertMatchesRegularExpression( '/id="spr-routes-lateral"[^>]*aria-describedby="spr-routes-tolerance-problem"/', $html );
+		self::assertMatchesRegularExpression( '/id="spr-routes-elevation"[^>]*aria-describedby="spr-routes-tolerance-problem"/', $html );
+		self::assertStringContainsString( 'id="spr-routes-tolerance-problem"', $html );
 		self::assertStringContainsString( 'class="spr-routes-admin__protection" role="status">Checking…', $html );
 		self::assertStringContainsString( '<h3>Taiwan &quot;2026&quot;</h3>', $html );
 		self::assertStringContainsString( '>Kenting (Loop).gpx</a>', $html );
 		self::assertStringContainsString( '<td>2</td>', $html, 'Point count for the track file.' );
 		self::assertStringContainsString( '<td>3</td>', $html, 'Point count for the route file.' );
 		self::assertStringContainsString( 'data-shortcode="[gpx-view category=&quot;taiwan&quot; gpx-file=&quot;ok.gpx&quot;]"', $html );
+		// Code review CR-35: each Copy button is described by its file's name.
+		self::assertMatchesRegularExpression( '/download="ok\.gpx" id="(spr-routes-file-\d+)">.*aria-describedby="\1"/s', $html );
 		self::assertStringNotContainsString( '<h3>Empty</h3>', $html );
 	}
 

@@ -15,7 +15,7 @@ if ( root instanceof HTMLElement ) {
 	initUploadPage( root, {
 		createMap: createPreviewMap,
 		fetch: window.fetch.bind( window ),
-		copy: ( text ) => navigator.clipboard.writeText( text ),
+		copy: async ( text ) => navigator.clipboard.writeText( text ),
 		now: Date.now,
 	} );
 }

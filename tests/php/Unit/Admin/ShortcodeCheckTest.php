@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Admin\GpxFilesPage;
 use Sprocketry\Routes\Admin\ShortcodeCheck;
 use Sprocketry\Routes\Admin\ShortcodeCheckPage;
@@ -33,6 +34,7 @@ use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Tests\Unit\TestCase;
 use Sprocketry\Routes\Tiles\Provider;
 use Sprocketry\Routes\Tiles\Providers;
+use Sprocketry\Routes\Upload\NameRules;
 
 /**
  * The check finds every map the user may edit, reports it as the post does,
@@ -42,6 +44,7 @@ use Sprocketry\Routes\Tiles\Providers;
 #[CoversClass( ShortcodeCheck::class )]
 #[CoversClass( ShortcodeCheckPage::class )]
 #[CoversClass( Strings::class )]
+#[UsesClass( Format::class )]
 #[UsesClass( Assets::class )]
 #[UsesClass( GpxFile::class )]
 #[UsesClass( Library::class )]
@@ -57,6 +60,7 @@ use Sprocketry\Routes\Tiles\Providers;
 #[UsesClass( ShortcodeParser::class )]
 #[UsesClass( Provider::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( NameRules::class )]
 final class ShortcodeCheckTest extends TestCase {
 
 	/**
@@ -297,6 +301,38 @@ final class ShortcodeCheckTest extends TestCase {
 
 		self::assertSame( array( 'spare.gpx' ), array_map( static fn ( array $item ): string => $item['file']->file_name, $unused ) );
 		self::assertSame( 'Taiwan', self::at( $unused, 0 )['category'] );
+	}
+
+	/**
+	 * Files a list-mode post links are used too (code review CR-06; criterion 13).
+	 */
+	#[Test]
+	public function files_listed_by_list_mode_are_used(): void {
+		$listed = new GpxFile( 'https://example.test/gpx/taiwan/spare.gpx', 'spare.gpx', 'spare', 10 );
+		$other  = new GpxFile( 'https://example.test/gpx/taiwan/other.gpx', 'other.gpx', 'other', 10 );
+		$posts  = array(
+			array(
+				'maps' => array(
+					array(
+						'text'       => '[gpx-view category="Taiwan"]',
+						'inspection' => new Inspection( Inspection::KIND_LIST, files: array( $listed ) ),
+						'rank'       => 1,
+					),
+				),
+			),
+		);
+
+		$unused = ShortcodeCheck::unused_files(
+			array(
+				array(
+					'name'  => 'Taiwan',
+					'files' => array( $listed, $other ),
+				),
+			),
+			$posts
+		);
+
+		self::assertSame( array( 'other.gpx' ), array_map( static fn ( array $item ): string => $item['file']->file_name, $unused ) );
 	}
 
 	/**

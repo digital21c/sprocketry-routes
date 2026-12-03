@@ -16,6 +16,11 @@ export const ADMIN_STRINGS = {
 	zeroDistance:
 		'The track covers no distance: all its points are in the same place.',
 	unreadable: "This file can't be used: {reason}.",
+	encodingUnknown:
+		"This file can't be used: it is written in the {encoding} character encoding, which can't be read.",
+	encodingInvalid:
+		"This file can't be used: its text doesn't match its declared character encoding ({encoding}).",
+	readFailed: "The file couldn't be read. Choose it again.",
 	rowPoints: 'Points',
 	rowSize: 'File size',
 	rowDistance: 'Distance',
@@ -32,10 +37,14 @@ export const ADMIN_STRINGS = {
 	warnGainChange:
 		'The elevation gain changes by {change}. Acknowledge to save anyway.',
 	acknowledge: 'I have checked this',
+	copyFailed: 'Could not copy; select the shortcode and copy it yourself',
+	acknowledgeLine: '{warning} {acknowledge}',
+	checkResult: '{check}: {result}',
 	warningsHeading: 'Warnings to acknowledge',
 	replace: 'Replace the existing file of this name ({size}, saved {date})',
 	fileNameEmpty: 'Enter a file name.',
 	fileNameTooLong: 'The file name must be at most 200 characters.',
+	fileNameBytes: 'The file name is too long for the server; shorten it.',
 	fileNameExtension: 'The file name must end in .gpx.',
 	fileNameCharacters:
 		'Use only letters, digits, spaces and . _ ( ) -, starting with a letter or digit.',

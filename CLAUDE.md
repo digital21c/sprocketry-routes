@@ -18,11 +18,12 @@ Status (2026-12-03):
 - **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.6.0:** timestamp removal on upload (`docs/features/timestamp-removal.md`; ticked by default). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.7.0:** the viewer polish set: gradient colouring (#6), distance markers and arrows (#8), two-way hover (#9), the km/miles switch (#10) and the chart text summary (#11), chosen by the product manager on 2026-12-03 (`docs/features/viewer-polish.md`, approved on 2026-12-03, revised after the demo). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). **Deferred on 2026-12-03 until after the viewer polish set (0.7.0), which is now accepted, so it is next**; it covers everything up to then, its fixes go into a patch release, and no new features are built while it runs.
+- **0.7.1:** the fixes from the full code review (`docs/reviews/2026-12-code-review.md`): 1 High, 15 Medium and 23 Low findings fixed, CR-21 accepted. Built; awaiting the product manager's acceptance of the review phase.
+- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). Deferred until after the viewer polish set (0.7.0); **started on 2026-12-03** (report: `docs/reviews/2026-12-code-review.md`); it covers everything up to then, its fixes go into a patch release, and no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
 - **Roadmap** (scheduled by the product manager on 2026-12-03; each set still gets its own design note and approval):
   1. ~~**0.7.0, viewer polish** (#6, #8, #9, #10, #11)~~: accepted on 2026-12-03.
-  2. **The full code review** (`docs/features/code-review.md`): a separate phase; fixes in a patch release.
+  2. **The full code review** (`docs/features/code-review.md`): a separate phase; fixes in a patch release. **In progress** (started 2026-12-03).
   3. **File management** (#7): rename, move and delete files on the GPX Files page.
   4. **Drag to zoom on the chart** (moved up from the short-term deferred list).
   5. **The Trip overview map** (moved up from the long-term deferred list). It replaces list mode's download links.
@@ -447,7 +448,7 @@ These are requirements. "Zero warnings" means zero: no baselines and no blanket 
   - Semantic versioning.
   - `CHANGELOG.md` in Keep a Changelog format.
   - A `README.md` covering installation, shortcodes, attributes and settings. No WordPress.org `readme.txt` is needed, because the plugin is private.
-- **Internationalisation:** every user-visible string is translatable with the plugin's text domain. JS strings use `wp_set_script_translations`.
+- **Internationalisation:** every user-visible string is translatable with the plugin's text domain. Browser strings are translated on the server and passed to the scripts in their JSON data blocks, because WordPress script modules can't use `wp_set_script_translations` (product manager, 2026-12-03).
 - **Accessibility:** WCAG 2.2 AA for controls, text and contrast. All map controls are keyboard-operable with accessible names.
 
 ### PHP
@@ -576,9 +577,14 @@ tests/
   php/Unit/               PHPUnit + Brain Monkey
   js/unit/                Vitest (+ fast-check)
   e2e/                    Playwright specs, helpers and the Playground blueprint
-  fixtures/uploads/gpx/   GPX library mounted into the test site: gpx-cycling-taiwan/ (the real Kenting Loop ride) and e2e-tests/ (synthetic edge cases)
+  fixtures/uploads/gpx/   GPX library copied into each test site (.playground/<port>/gpx/): gpx-cycling-taiwan/ (the real Kenting Loop ride), e2e-tests/ (synthetic edge cases), e2e-check/ and e2e-uploads/
+  fixtures/writer/        Expected output of the GPX writers (PHP and JS write identical files)
+  fixtures/upload-inputs/ Files for the upload page's end-to-end tests
+  php/Stubs, Support, Fixtures  Unit-test stand-ins for WordPress functions and shared helpers
+  js/helpers/             Shared builders for JS unit tests (viewer and admin page markup, GPX text)
+  js/unit/scripts/        Tests for the dev scripts
 scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, vendoring, release build
-docs/                decisions.md, security.md, dependencies.md, features/
+docs/                decisions.md, security.md, dependencies.md, features/, reviews/
 vendor.json          Version and SHA-256 of each vendored runtime file (verified by npm run check)
 ```
 
@@ -606,7 +612,7 @@ The first run of the end-to-end tests needs Playwright's Chromium (`npx playwrig
 - **PHP unit tests:**
   - Declare the class under test with `#[CoversClass]` and every collaborator they run with `#[UsesClass]`. Otherwise strict coverage metadata marks the test risky and discards its coverage.
   - Use `TestCase::at()` / `array_at()` for checked array access under PHPStan.
-- **JavaScript:** keep logic in `plugin/assets/js/lib/` (pure, unit-tested). Viewer DOM code is unit-tested with jsdom. Only `viewer/map.js` (Leaflet glue) and `viewer/index.js` are left to the end-to-end tests.
+- **JavaScript:** keep logic in `plugin/assets/js/lib/` (pure, unit-tested). Viewer DOM code is unit-tested with jsdom. Only the Leaflet glue (`viewer/map.js`, `admin/preview-map.js`) and the module entry points (`viewer/index.js`, `admin/index.js`, `admin/settings-index.js`, `admin/check-index.js`) are left to the end-to-end tests.
 - **End-to-end tests:**
   - Import `test` from `tests/e2e/helpers/fixtures.js`, which answers all tile requests with a blank image.
   - Open posts with `openPost( page, slug )`.
@@ -642,39 +648,39 @@ The user asked for all of these to be considered at implementation time. Their f
 
 **Map**
 - **Trip overview map:** all GPX files in a category on one map, one colour per track, with the list of tracks beside it. Clicking a track highlights it and shows its elevation chart, and links to that day's post. It is shown by `[gpx-view category="…"]` with no file (see "List mode"). Deferred on 2026-11-30; **scheduled on 2026-12-03** after file management and drag-to-zoom (see the roadmap in "Status"). [moderate, 1–2 days]
-- Scroll-friendly maps: Ctrl+scroll to zoom, two-finger pan on touch. [small]
+- ~~Scroll-friendly maps: Ctrl+scroll to zoom, two-finger pan on touch.~~ (built in 0.2.0)
 - Lazy-initialise maps when scrolled into view. [small]
-- Kilometre markers and direction arrows along the track. [small]
+- ~~Kilometre markers and direction arrows along the track.~~ (built in 0.7.0)
 - Geotagged photo markers from the post's images (EXIF GPS). [moderate–large]
 
 **Elevation chart**
-- Hover readout: distance, elevation, gradient. [small]
-- Gradient colouring on the chart, and optionally on the track. [small–moderate]
-- Two-way hover: hovering the track moves the chart marker. [small]
+- ~~Hover readout: distance, elevation, gradient.~~ (built in 0.2.0; gradient added in 0.7.0)
+- ~~Gradient colouring on the chart, and optionally on the track.~~ (built in 0.7.0)
+- ~~Two-way hover: hovering the track moves the chart marker.~~ (built in 0.7.0)
 - Drag to zoom into a section of the chart and map. [moderate]
 - Automatic climb list: length, gain, average gradient. [moderate]
 
 **Statistics**
 - Moving time and average moving speed. [small]
-- Reader-selectable km/miles. [small]
+- ~~Reader-selectable km/miles.~~ (built in 0.7.0)
 - Optional sensor data (heart rate, cadence, power, temperature), off by default for privacy. [moderate]
 
 **Upload page**
 - Privacy trimming: cut the track within a set radius of chosen places, such as home. [small–moderate]
-- Optional removal of timestamps. [small]
-- Before/after preview of reduction, with point counts and file sizes. [small–moderate]
+- ~~Optional removal of timestamps.~~ (built in 0.6.0)
+- ~~Before/after preview of reduction, with point counts and file sizes.~~ (built in 0.3.0)
 - Merge several GPX files into one (no point editing). [small–moderate]
-- File management: rename, delete, move between categories, copy-shortcode button. [small]
+- File management: rename, delete, move between categories (the copy-shortcode button was built in 0.3.0). [small]
 
 **Settings**
-- Named style presets defined on the settings page (e.g. `preset="trip"`), sitting between the site-wide defaults and individual shortcode attributes, so a group of posts can share a look that is changed in one place. [small]
+- ~~Named style presets defined on the settings page (e.g. `preset="trip"`).~~ (built in 0.4.0)
 
 **Later**
 - Block editor block (needs React and a build step).
 - Static map image fallback for RSS and email.
-- Keyboard access and a text summary for the chart.
+- ~~Keyboard access and a text summary for the chart.~~ (keyboard access built in 0.2.0, text summary in 0.7.0)
 
-**Suggested first version:**
+**Suggested first version** (historical; the roadmap in "Status" now sets the order):
 - core scope;
 - scroll-friendly and lazy-loaded maps;
 - hover readout and gradient colouring;

@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 
 /**
  * Every display setting, with built-in defaults and allowed values, as
- * approved in docs/features/single-map-viewer.md (section 3).
+ * approved in the design notes: single-map viewer (section 3), the settings
+ * release and viewer polish (docs/features/).
  */
 final class Schema {
 

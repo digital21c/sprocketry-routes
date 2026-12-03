@@ -12,13 +12,16 @@ namespace Sprocketry\Routes\Tests\Unit\Protection;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Protection\HtaccessProtection;
 use Sprocketry\Routes\Tests\Unit\TestCase;
+use Sprocketry\Routes\Gpx\Library;
 
 /**
  * Verifies the block's content and how it is written (upload release criteria 20, 21).
  */
 #[CoversClass( HtaccessProtection::class )]
+#[UsesClass( Library::class )]
 final class HtaccessProtectionTest extends TestCase {
 
 	/**

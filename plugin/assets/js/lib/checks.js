@@ -102,9 +102,14 @@ export function checkRoute( points, emptySegments, now ) {
 
 		// Repeated points are not reported: they are harmless and point
 		// reduction removes them (fewer-warnings design note).
-		if ( previous.time === null || point.time === null ) {
-			// Without both timestamps, only a very long gap suggests a glitch;
-			// reduced files have long straight stretches between points.
+		if (
+			previous.time === null ||
+			point.time === null ||
+			previous.time === point.time
+		) {
+			// Without two different timestamps there is no speed, so only a
+			// very long gap suggests a glitch; reduced files have long
+			// straight stretches between points (code review CR-04).
 			if ( metres > LIMITS.maxJumpMetres ) {
 				add( { kind: 'jump', distance: point.distance, jump: metres } );
 			}
@@ -113,7 +118,7 @@ export function checkRoute( points, emptySegments, now ) {
 
 			if ( seconds < 0 ) {
 				add( { kind: 'timeBackward', distance: point.distance } );
-			} else if ( seconds > 0 ) {
+			} else {
 				const speed = ( metres / 1000 / seconds ) * 3600;
 
 				if ( speed > LIMITS.maxSpeedKmh ) {

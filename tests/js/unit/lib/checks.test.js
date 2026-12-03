@@ -75,7 +75,7 @@ describe( 'checkRoute', () => {
 		expect( warnings.map( ( w ) => w.kind ) ).toContain( 'timeFuture' );
 	} );
 
-	it( 'warns about implausible speeds and reports the speed', () => {
+	it( 'warns about implausible speeds and reports the speed (fewer-warnings 7)', () => {
 		// 500 m in 10 s is 180 km/h.
 		const warnings = checkRoute(
 			[ at( 0 ), at( 500, { time: START + 10000 } ) ],
@@ -129,6 +129,19 @@ describe( 'checkRoute', () => {
 		);
 		expect( gap( 5100, {}, untimed ) ).toHaveLength( 1 );
 		expect( gap( 5100, untimed, {} ) ).toHaveLength( 1 );
+	} );
+
+	// Code review CR-04 (product manager, 2026-12-03): with no time between
+	// them there is no speed, so the 5 km gap rule applies instead.
+	it( 'warns about a gap over 5 km between points with the same time', () => {
+		const same = { time: NOW - 60000 };
+		const jumps = ( /** @type {number} */ metres ) =>
+			checkRoute( [ at( 0, same ), at( metres, same ) ], 0, NOW ).filter(
+				( w ) => w.kind === 'jump'
+			);
+
+		expect( jumps( 4900 ) ).toEqual( [] );
+		expect( jumps( 111000 )[ 0 ]?.jump ).toBeCloseTo( 111000, 3 );
 	} );
 
 	it( 'does not warn about repeated consecutive points (fewer-warnings 4)', () => {

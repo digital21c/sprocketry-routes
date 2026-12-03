@@ -3,7 +3,7 @@
  * and its PHP files cannot be run directly from the web.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/fixtures.js';
 
 import { expectNoPhpErrors, logInAsAdmin } from './helpers/wordpress.js';
 
@@ -17,7 +17,7 @@ test.describe( 'plugin installation', () => {
 		const row = page.locator( 'tr[data-slug="sprocketry-routes"]' );
 
 		await expect( row ).toHaveClass( /\bactive\b/ );
-		await expect( row ).toContainText( 'Version 0.7.0' );
+		await expect( row ).toContainText( 'Version 0.7.1' );
 		await expectNoPhpErrors( page );
 	} );
 

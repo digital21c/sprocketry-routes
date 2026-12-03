@@ -36,8 +36,9 @@ export const LIMITS = Object.freeze( {
  * Why a file cannot be used at all.
  *
  * @typedef {Object} FileProblem
- * @property {'too-large'|'too-many-points'|'zero-distance'|'malformed'|'not-gpx'|'bad-coordinate'|'too-few-points'} code   What is wrong.
- * @property {string}                                                                                                detail Technical detail (e.g. which point).
+ * @property {'too-large'|'too-many-points'|'zero-distance'|'malformed'|'not-gpx'|'bad-coordinate'|'too-few-points'} code    What is wrong.
+ * @property {string}                                                                                                detail  Technical detail (e.g. which point).
+ * @property {unknown}                                                                                               [error] The reading error, for a translated explanation (code review CR-13).
  */
 
 /**
@@ -111,7 +112,9 @@ export function readUpload( text, bytes, limits = LIMITS ) {
 		track = parseGpx( text, { keepText: true } );
 	} catch ( error ) {
 		if ( error instanceof GpxError ) {
-			return { problem: { code: error.code, detail: error.message } };
+			return {
+				problem: { code: error.code, detail: error.message, error },
+			};
 		}
 
 		throw error;

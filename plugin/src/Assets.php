@@ -23,13 +23,40 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  */
 final class Assets {
 
-	public const LEAFLET_HANDLE  = 'sprocketry-routes-leaflet';
-	public const STYLE_HANDLE    = 'sprocketry-routes';
-	public const MODULE_ID       = 'sprocketry-routes-viewer';
-	public const ADMIN_STYLE     = 'sprocketry-routes-admin';
-	public const ADMIN_MODULE    = 'sprocketry-routes-admin';
+	/**
+	 * Handle of the vendored Leaflet script and style.
+	 */
+	public const LEAFLET_HANDLE = 'sprocketry-routes-leaflet';
+
+	/**
+	 * Handle of the viewer style sheet.
+	 */
+	public const STYLE_HANDLE = 'sprocketry-routes';
+
+	/**
+	 * Script module of the viewer.
+	 */
+	public const MODULE_ID = 'sprocketry-routes-viewer';
+
+	/**
+	 * Handle of the admin style sheet.
+	 */
+	public const ADMIN_STYLE = 'sprocketry-routes-admin';
+
+	/**
+	 * Script module of the GPX Files page.
+	 */
+	public const ADMIN_MODULE = 'sprocketry-routes-admin';
+
+	/**
+	 * Script module of the settings page.
+	 */
 	public const SETTINGS_MODULE = 'sprocketry-routes-settings';
-	public const CHECK_MODULE    = 'sprocketry-routes-check';
+
+	/**
+	 * Script module of the shortcode check page.
+	 */
+	public const CHECK_MODULE = 'sprocketry-routes-check';
 
 	/**
 	 * Version of the vendored Leaflet files (see vendor.json).

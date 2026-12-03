@@ -146,7 +146,7 @@ test.describe( 'access (criteria 1, 2)', () => {
 		}
 	} );
 
-	test( 'the save endpoint refuses anyone without permission, a valid nonce and POST', async ( {
+	test( 'the save endpoint refuses anyone without permission, a valid nonce and POST (timestamp removal criterion 11)', async ( {
 		page,
 		request,
 	} ) => {
@@ -178,18 +178,25 @@ test.describe( 'access (criteria 1, 2)', () => {
 			).status()
 		).toBe( 404 );
 
-		// An author with their own valid nonce.
-		await page.context().clearCookies();
-		await logIn( page, TEST_USERS.author );
-		// WordPress core hands any logged-in user a REST nonce here.
-		const authorNonce = await (
-			await api.get( '/wp-admin/admin-ajax.php?action=rest-nonce' )
-		).text();
-		const author = await api.post( ENDPOINT, {
-			data: BODY,
-			headers: { 'X-WP-Nonce': authorNonce },
-		} );
-		expect( author.status() ).toBe( 403 );
+		// Each role without edit_others_posts, with its own valid nonce
+		// (code review CR-15 added the contributor and subscriber).
+		for ( const user of [
+			TEST_USERS.author,
+			TEST_USERS.contributor,
+			TEST_USERS.subscriber,
+		] ) {
+			await page.context().clearCookies();
+			await logIn( page, user );
+			// WordPress core hands any logged-in user a REST nonce here.
+			const ownNonce = await (
+				await api.get( '/wp-admin/admin-ajax.php?action=rest-nonce' )
+			).text();
+			const refused = await api.post( ENDPOINT, {
+				data: BODY,
+				headers: { 'X-WP-Nonce': ownNonce },
+			} );
+			expect( refused.status(), user ).toBe( 403 );
+		}
 
 		expect(
 			( await libraryFile( request, 'e2e-uploads/endpoint-test.gpx' ) )

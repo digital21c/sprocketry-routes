@@ -16,6 +16,7 @@
 
 import { bandRuns } from '../lib/gradient.js';
 import { METRES_PER_MILE, fill } from '../lib/format.js';
+import { escapeHtml } from '../lib/html.js';
 import {
 	directionArrows,
 	distanceMarkers,
@@ -124,6 +125,7 @@ function buttonControl( position, name, icon, onClick ) {
  * @param {HTMLElement} root    The whole viewer (made full screen).
  * @param {MapOptions}  options Map options.
  * @return {ViewerMap} The map.
+ * @throws {Error} If Leaflet cannot create the map in its host element.
  */
 export function createLeafletMap(
 	host,
@@ -152,7 +154,16 @@ export function createLeafletMap(
 		scrollWheelZoom: direct,
 		dragging: direct || ! touch,
 		zoomSnap: 0.5,
+		zoomControl: false,
 	} );
+
+	// Leaflet's own controls in the site's language (code review CR-35).
+	L.control
+		.zoom( {
+			zoomInTitle: strings.zoomIn ?? 'Zoom in',
+			zoomOutTitle: strings.zoomOut ?? 'Zoom out',
+		} )
+		.addTo( map );
 
 	/** @type {Record<string, L.TileLayer>} */
 	const baseLayers = {};
@@ -166,7 +177,8 @@ export function createLeafletMap(
 			subdomains: 'abc',
 		} );
 
-		baseLayers[ provider.label ] = layer;
+		// Leaflet inserts layer names as HTML; labels are plain text (CR-02).
+		baseLayers[ escapeHtml( provider.label ) ] = layer;
 
 		if ( key === settings.tiles ) {
 			initialLayer = layer;
@@ -174,9 +186,17 @@ export function createLeafletMap(
 	}
 
 	initialLayer?.addTo( map );
-	L.control
+	const layers = L.control
 		.layers( baseLayers, undefined, { position: 'topright' } )
 		.addTo( map );
+	const layersToggle = layers
+		.getContainer()
+		?.querySelector( '.leaflet-control-layers-toggle' );
+
+	if ( layersToggle instanceof HTMLElement ) {
+		layersToggle.title = strings.mapLayers ?? 'Layers';
+		layersToggle.setAttribute( 'aria-label', layersToggle.title );
+	}
 	/** @type {L.Control.Scale | undefined} */
 	let scale;
 
@@ -344,13 +364,22 @@ export function createLeafletMap(
 			strings.toggleChart ?? 'Chart',
 			'chart',
 			() => {
-				root.classList.toggle( 'spr-routes-viewer--chart-hidden' );
+				const hidden = root.classList.toggle(
+					'spr-routes-viewer--chart-hidden'
+				);
+
+				// Pressed while the chart shows (code review CR-35).
+				chartToggle.button.setAttribute(
+					'aria-pressed',
+					String( ! hidden )
+				);
 			}
 		);
 
 		fullscreen.control.addTo( map );
 		chartToggle.control.addTo( map );
 		fullscreen.button.setAttribute( 'aria-pressed', 'false' );
+		chartToggle.button.setAttribute( 'aria-pressed', 'true' );
 
 		document.addEventListener( 'fullscreenchange', () => {
 			const active = document.fullscreenElement === root;
@@ -365,6 +394,7 @@ export function createLeafletMap(
 
 			if ( ! active ) {
 				root.classList.remove( 'spr-routes-viewer--chart-hidden' );
+				chartToggle.button.setAttribute( 'aria-pressed', 'true' );
 			}
 
 			map.invalidateSize();
@@ -599,7 +629,9 @@ export function createLeafletMap(
 		);
 		unitsButton.type = 'button';
 		unitsButton.textContent = strings.unitSwitchText ?? 'km / mi';
-		unitsButton.title = strings.unitSwitch ?? 'Miles and feet';
+		// The name starts with the visible text, so speech input reaches it (WCAG 2.5.3, CR-12).
+		unitsButton.title =
+			strings.unitSwitch ?? 'km / mi: show distances in miles and feet';
 		unitsButton.setAttribute( 'aria-label', unitsButton.title );
 		unitsButton.setAttribute( 'aria-pressed', String( unit === 'mi' ) );
 		L.DomEvent.disableClickPropagation( bar );

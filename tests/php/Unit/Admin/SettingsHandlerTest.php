@@ -139,7 +139,7 @@ final class SettingsHandlerTest extends TestCase {
 	 */
 	protected function tearDown(): void {
 		$_POST = array();
-		unset( $_SERVER['REQUEST_METHOD'] );
+		unset( $_SERVER['REQUEST_METHOD'], $_SERVER['CONTENT_LENGTH'] );
 		parent::tearDown();
 	}
 
@@ -209,6 +209,10 @@ final class SettingsHandlerTest extends TestCase {
 			'no method'    => $_SERVER['REQUEST_METHOD'] = array( 'POST' ),
 			'logged out'   => Functions\when( 'current_user_can' )->justReturn( false ),
 			'editor'       => Functions\when( 'current_user_can' )->alias( static fn ( string $capability ): bool => in_array( $capability, array( 'edit_others_posts', 'edit_posts' ), true ) ),
+			'author'       => Functions\when( 'current_user_can' )->alias( static fn ( string $capability ): bool => in_array( $capability, array( 'publish_posts', 'edit_published_posts', 'upload_files', 'edit_posts', 'read' ), true ) ),
+			'contributor'  => Functions\when( 'current_user_can' )->alias( static fn ( string $capability ): bool => in_array( $capability, array( 'edit_posts', 'read' ), true ) ),
+			'subscriber'   => Functions\when( 'current_user_can' )->alias( static fn ( string $capability ): bool => 'read' === $capability ),
+			'oversized'    => $_SERVER['CONTENT_LENGTH'] = (string) ( SettingsHandler::MAX_BODY_BYTES + 1 ),
 			'no operation' => $_POST['operation']        = array( 'display' ),
 			default        => null,
 		};
@@ -237,6 +241,10 @@ final class SettingsHandlerTest extends TestCase {
 			'method missing'             => array( 'no method', null, 'display' ),
 			'logged out'                 => array( 'logged out', null, 'display' ),
 			'editor (no manage_options)' => array( 'editor', null, 'display' ),
+			'author'                     => array( 'author', null, 'display' ),
+			'contributor'                => array( 'contributor', null, 'display' ),
+			'subscriber'                 => array( 'subscriber', null, 'display' ),
+			'oversized request'          => array( 'oversized', null, 'display' ),
 			'missing nonce'              => array( 'nonce', '', 'display' ),
 			'wrong nonce'                => array( 'nonce', 'forged', 'display' ),
 			'expired nonce'              => array( 'nonce', 'expired-nonce', 'display' ),
@@ -244,6 +252,49 @@ final class SettingsHandlerTest extends TestCase {
 			'unknown operation'          => array( 'nonce', 'good-sprocketry_routes_settings_drop', 'drop' ),
 			'operation not text'         => array( 'no operation', null, 'display' ),
 		);
+	}
+
+	/**
+	 * Nonce expiry is WordPress's decision: wp_verify_nonce() returns false
+	 * for an expired nonce, which is refused above, and 2 for one that is
+	 * older than half its life but still valid, which is accepted (code
+	 * review CR-15).
+	 */
+	#[Test]
+	public function a_nonce_in_its_second_half_life_is_accepted(): void {
+		Functions\when( 'wp_verify_nonce' )->justReturn( 2 );
+		self::post(
+			'tolerances',
+			array(
+				'lateral'   => '9',
+				'elevation' => '4',
+			),
+			'older-but-valid'
+		);
+
+		$this->handler()->handle();
+
+		self::assertSame( 9.0, Store::from_stored( $this->stored )->lateral );
+	}
+
+	/**
+	 * A provider key or preset name written as a path is rejected as a
+	 * value and stored nowhere (code review CR-15).
+	 */
+	#[Test]
+	public function a_path_as_a_name_is_rejected(): void {
+		self::post(
+			'save-preset',
+			array(
+				'name'   => '../../wp-config',
+				'values' => array( 'width' => '9' ),
+			)
+		);
+
+		$this->handler()->handle();
+
+		self::assertSame( array(), Store::from_stored( $this->stored )->presets );
+		self::assertSame( array( 'name' ), array_keys( self::array_at( $this->remembered(), 'errors' ) ) );
 	}
 
 	/**

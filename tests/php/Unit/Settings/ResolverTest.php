@@ -213,6 +213,25 @@ final class ResolverTest extends TestCase {
 		self::assertSame( array(), $with_preset->problems );
 		self::assertSame( '#00ff00', $overridden->string( 'color' ) );
 		self::assertSame( 'pins', $overridden->string( 'markers' ) );
+
+		// Code review CR-34: an invalid attribute names the layer actually used.
+		$invalid = $resolver->resolve(
+			$site,
+			array(
+				'preset' => 'trip',
+				'color'  => 'blue',
+				'width'  => '99',
+			)
+		);
+
+		self::assertSame( '#0000ff', $invalid->string( 'color' ) );
+		self::assertSame(
+			array(
+				'The shortcode attribute color="blue" is not valid (expected a colour such as #00ff00), so the value from preset "trip" is being used.',
+				'The shortcode attribute width="99" is not valid (expected a whole number from 1 to 20), so the site-wide value is being used.',
+			),
+			array_map( static fn ( Problem $problem ): string => $problem->message, $invalid->problems )
+		);
 	}
 
 	/**

@@ -18,11 +18,21 @@
  * @property {(original: Track, reduced: Track) => void} show Draws both tracks and fits them in view.
  */
 
-/** Colour of the reduced track; matches the viewer's default. */
-const REDUCED_COLOR = '#00ff00';
-
-/** Colour of the original track underneath. */
-const ORIGINAL_COLOR = '#50575e';
+/**
+ * A colour from the page's custom properties (admin.css), so the preview
+ * takes its colours from the style sheet like the rest of the page (code
+ * review CR-10).
+ *
+ * @param {HTMLElement} host     Element inside the page.
+ * @param {string}      property Custom property name.
+ * @param {string}      fallback Colour if the property is not set.
+ * @return {string} The colour.
+ */
+function colour( host, property, fallback ) {
+	return (
+		getComputedStyle( host ).getPropertyValue( property ).trim() || fallback
+	);
+}
 
 /**
  * Creates the preview map.
@@ -61,13 +71,13 @@ export function createPreviewMap( host, provider ) {
 			const before = lines( original );
 
 			L.polyline( before, {
-				color: ORIGINAL_COLOR,
+				color: colour( host, '--spr-routes-muted', '#50575e' ),
 				weight: 2,
 				interactive: false,
 				className: 'spr-routes-preview__original',
 			} ).addTo( layers );
 			L.polyline( lines( reduced ), {
-				color: REDUCED_COLOR,
+				color: colour( host, '--spr-routes-track-color', '#0f0' ),
 				weight: 4,
 				opacity: 0.8,
 				interactive: false,

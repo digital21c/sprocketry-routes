@@ -28,8 +28,8 @@ describe( 'warningMessages', () => {
 			'Timestamp in the future at 0.0 km.',
 			'Implausible speed of 801 km/h at 12.3 km (possible GPS glitch).',
 			'Jump of 5,124 m between consecutive points at 5.0 km.',
-			'2 empty track segment(s) were ignored.',
-			'1,234 point(s) have missing or unreadable timestamps.',
+			'Empty track segments ignored: 2.',
+			'Points with missing or unreadable timestamps: 1,234.',
 		] );
 	} );
 

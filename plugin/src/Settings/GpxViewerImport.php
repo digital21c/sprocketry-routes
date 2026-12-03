@@ -89,12 +89,7 @@ final class GpxViewerImport {
 
 		$lateral   = $site->lateral;
 		$elevation = $site->elevation;
-		$range     = sprintf(
-			/* translators: 1: smallest tolerance, 2: largest tolerance. */
-			__( 'a number of metres from %1$s to %2$s', 'sprocketry-routes' ),
-			number_format_i18n( FieldRules::TOLERANCE_MIN, 1 ),
-			number_format_i18n( FieldRules::TOLERANCE_MAX )
-		);
+		$range     = FieldRules::tolerance_allowed();
 
 		if ( array_key_exists( 'min_xy_derivation', $old ) ) {
 			$value   = FieldRules::tolerance( $old['min_xy_derivation'] );
@@ -136,7 +131,20 @@ final class GpxViewerImport {
 			);
 		}
 
-		return new ImportItem( $label, $shown, is_float( $value ) ? number_format_i18n( $value, 1 ) : (string) $value, null );
+		return new ImportItem( $label, $shown, is_float( $value ) ? self::metres( $value ) : (string) $value, null );
+	}
+
+	/**
+	 * A tolerance as stored, with only the decimals it has (8, 8.5 or 8.25).
+	 *
+	 * @param float $value Metres.
+	 * @return string Formatted for the site's language.
+	 */
+	private static function metres( float $value ): string {
+		$hundredths = (int) round( $value * 100 );
+		$decimals   = 0 !== $hundredths % 10 ? 2 : ( 0 !== $hundredths % 100 ? 1 : 0 );
+
+		return number_format_i18n( $value, $decimals );
 	}
 
 	/**
