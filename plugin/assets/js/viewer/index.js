@@ -9,17 +9,14 @@
  * @module viewer/index
  */
 
-import { readSharedStrings } from '../lib/config.js';
+import { sharedStringsIn } from '../lib/config.js';
 import { createLeafletMap, createOverviewMap } from './map.js';
 import { initOverview } from './overview.js';
 import { initViewer } from './viewer.js';
 
 // The translated strings come once per page, as this module's data, which
 // WordPress prints (security review SR-31).
-const strings = readSharedStrings(
-	document.getElementById( 'wp-script-module-data-sprocketry-routes-viewer' )
-		?.textContent ?? ''
-);
+const strings = sharedStringsIn( document );
 
 for ( const root of document.querySelectorAll(
 	'.spr-routes-viewer:not(.spr-routes-viewer--unavailable)'

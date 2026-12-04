@@ -299,6 +299,23 @@ export function readSharedStrings( json ) {
 }
 
 /**
+ * The viewer module's translated strings, from the data block WordPress
+ * prints once per page (security review SR-31). Only a JSON script element
+ * with the block's id counts, so an element with the same id in a post's
+ * content can't stand in for it.
+ *
+ * @param {Document} doc The page.
+ * @return {Record<string, string>} The strings, or none if the block is missing or broken.
+ */
+export function sharedStringsIn( doc ) {
+	return readSharedStrings(
+		doc.querySelector(
+			'script[type="application/json"]#wp-script-module-data-sprocketry-routes-viewer'
+		)?.textContent ?? ''
+	);
+}
+
+/**
  * Reads the parts every viewer and Trip overview map share.
  *
  * @param {Record<string, unknown>} raw    The parsed configuration.

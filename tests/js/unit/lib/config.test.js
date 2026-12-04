@@ -9,6 +9,7 @@ import {
 	readConfig,
 	readOverviewConfig,
 	readSharedStrings,
+	sharedStringsIn,
 	withThemeOverrides,
 } from '../../../../plugin/assets/js/lib/config.js';
 
@@ -95,6 +96,25 @@ describe( 'readSharedStrings', () => {
 			readConfig( JSON.stringify( rest ), { chartLabel: 'Chart' } )
 				.strings
 		).toEqual( { chartLabel: 'Chart' } );
+	} );
+} );
+
+describe( 'sharedStringsIn', () => {
+	it( 'reads the data block WordPress prints, not a post element with its id', () => {
+		const doc = document.implementation.createHTMLDocument( 'test' );
+
+		// An author can give an element in post content the same id; it comes
+		// first on a page that lists several posts.
+		doc.body.innerHTML = `<div id="wp-script-module-data-sprocketry-routes-viewer">{"strings":{"chartLabel":"Planted"}}</div>
+			<script type="application/json" id="wp-script-module-data-sprocketry-routes-viewer">{"strings":{"chartLabel":"Chart"}}</script>`;
+
+		expect( sharedStringsIn( doc ) ).toEqual( { chartLabel: 'Chart' } );
+	} );
+
+	it( 'gives no strings when the block is missing', () => {
+		expect(
+			sharedStringsIn( document.implementation.createHTMLDocument( '' ) )
+		).toEqual( {} );
 	} );
 } );
 

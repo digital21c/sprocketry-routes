@@ -33,7 +33,7 @@ Fixes from the coding standards and security review (`docs/reviews/2026-12-secur
 - **Each page carries the browser's text once (SR-31)**, instead of once per map.
 - **Theme styling (SR-46):** ride numbers, distance markers and the units button use the theme's font; their sizes come from custom properties.
 - **Translations (SR-45, SR-54):** the chart's axis titles, gain/loss figures, the shortcode reference's example and the "Used by" list are whole translatable strings.
-- **"Used by" on the GPX Files page** lists a post the editor can't edit as "A post you can't edit", without its title (SR-15).
+- **"Used by" on the GPX Files page**, the refusal messages of file management and the unfinished-action notice list a post the editor can't edit as "A post you can't edit", without its title (SR-15).
 
 ### Security
 
@@ -41,6 +41,7 @@ Fixes from the coding standards and security review (`docs/reviews/2026-12-secur
 - The release zip is built from the commit, not the working folder, and is refused if a tracked file is a link or on the forbidden list (SR-47). Every `index.php` is checked to be the empty guard file (SR-48).
 - One definition per setting again: labels and browser names come from the settings definition, with tests (SR-11).
 - `docs/security.md` corrected and brought up to date (SR-16).
+- Maps read their shared text only from the JSON block WordPress prints, so an element with the same id in a post's content can't replace it.
 
 ## [0.10.0] - 2026-12-04
 

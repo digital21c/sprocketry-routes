@@ -376,6 +376,25 @@ final class FileManagerTest extends FilesTestCase {
 	}
 
 	/**
+	 * The refusal for shortcodes that can't be changed safely names only the
+	 * posts the user can edit; the others are counted but not named (SR-15).
+	 */
+	#[Test]
+	public function an_unsafe_shortcode_refusal_hides_posts_the_user_cannot_edit(): void {
+		$this->locked = array( 2 );
+		Functions\when( 'shortcode_parse_atts' )->alias(
+			static fn ( string $text ): array|string => str_contains( $text, 'new.gpx' ) ? array() : WordPressShortcodes::parse_atts( $text )
+		);
+
+		$outcome = $this->manager()->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' );
+
+		self::assertSame( FileOutcome::REFUSED, $outcome->status );
+		self::assertSame( array( 1, 2 ), array_column( $outcome->posts, 'id' ) );
+		self::assertNotSame( FileUsage::hidden_title(), $outcome->posts[0]['title'] ?? null );
+		self::assertSame( FileUsage::hidden_title(), $outcome->posts[1]['title'] ?? null );
+	}
+
+	/**
 	 * A post open elsewhere, overdue or changed by WordPress's filters
 	 * refuses the whole action, naming it, before anything changes (SR-02,
 	 * SR-05, SR-17).

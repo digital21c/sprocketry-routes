@@ -438,7 +438,17 @@ final class FileManager {
 		}
 
 		if ( array() !== $unsafe ) {
-			return FileOutcome::refused( __( 'Some posts show this file in a shortcode that can\'t be changed safely, so nothing was changed. Change the shortcode in these posts by hand:', 'sprocketry-routes' ), self::summaries( $unsafe ) );
+			// Posts the user can't edit are counted but not named (SR-15).
+			return FileOutcome::refused(
+				__( 'Some posts show this file in a shortcode that can\'t be changed safely, so nothing was changed. Change the shortcode in these posts by hand:', 'sprocketry-routes' ),
+				array_map(
+					fn ( array $post ): array => ( $this->can_edit )( $post['id'] ) ? $post : array(
+						'id'    => $post['id'],
+						'title' => FileUsage::hidden_title(),
+					),
+					self::summaries( $unsafe )
+				)
+			);
 		}
 
 		$refusal = self::obstacle_refusal( $this->updater->obstacles( $changes ), $titles );

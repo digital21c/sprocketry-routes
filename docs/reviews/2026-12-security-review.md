@@ -4,7 +4,7 @@
 **Code reviewed:** 0.10.0, commit `bf36cfc`
 **Started:** 2026-12-04
 **Fixes go into:** 0.10.1
-**Status:** findings complete; product-manager decisions made on 2026-12-04 (section 3: all recommendations accepted except SR-13, which is rejected: nothing is compressed); fixes in progress for 0.10.1.
+**Status:** findings complete; product-manager decisions made on 2026-12-04 (section 3: all recommendations accepted except SR-13, which is rejected: nothing is compressed); fixes done and re-checked in 0.10.1; awaiting the demo and acceptance.
 
 ## 1. Summary
 
@@ -356,16 +356,27 @@ Each cell gives the result for the four concerns and the standards: "OK" or the 
 
 ## 5. Fixes and re-check
 
-**Not started.**
+**Done** on 2026-12-04. The fixes are in 0.10.1 (`main`, commit `34e17c5` and the follow-up commit that records this section). Each bug fix started with a failing test, except SR-55 (see its status).
 
-Planned steps (plan, sections 6 and 7), on the branch `review/0.10.1`:
+1. **Fixes:** every finding's outcome is in its "Status" column. 53 of the 55 findings that needed a change are fixed; SR-07 is a deployment checklist step and SR-13 was rejected.
+2. **`npm run check`**, run alone on a quiet machine: all 11 checks pass. PHP 578 tests, 98.2 % lines; JavaScript 600 tests, 99.4 % lines and 91.5 % branches; end-to-end 100 tests.
+3. **WordPress.org Plugin Check** (WordPress 7.1, PHP 8.3, all categories): only the two directory-only rules already listed (SR-73).
+4. **The `/security-review` skill**, by hand on the uncommitted fixes and then as the skill on commit `34e17c5` (against `bf36cfc`): **no vulnerabilities** at its bar (a concrete exploit, confidence 8 of 10 or more). It traced and found safe:
+   - the post rewriting (value checks, read-back with WordPress's parser);
+   - the save checks (lock, overdue post, the current user's HTML filter);
+   - path confinement, link refusal and deleted-file ids;
+   - the real-POST check;
+   - the unfinished-action record and its notice;
+   - `?v=` and the shared strings block;
+   - the ride post search;
+   - the release build from the commit.
+   
+   Three lesser points from these passes were fixed in 0.10.1:
+   - the unfinished-action notice named posts the viewing editor can't edit (hand pass);
+   - so did the "can't be changed safely" refusal (skill, confidence 3). Both now show "A post you can't edit", as SR-15 decided;
+   - an element in a post with the id of WordPress's strings block could replace the maps' labels on a page listing several posts (skill, confidence 2; text only, never HTML). The viewer now reads only the JSON script element (`sharedStringsIn`).
+5. **Measurements** repeated after the fixes: see "Availability measurements" in section 1.
+6. **Threat model:** a pass through every entry point in `docs/security.md`, updated for 0.10.1. It now covers the lock and unfinished-action options, the real-POST check, the shared strings block and the autoloader exception (SR-72), and says "declared size" for the settings limit (SR-58). `README.md`, `CHANGELOG.md` and `CLAUDE.md` agree with 0.10.1.
+7. **Release zip:** `sprocketry-routes-0.10.1.zip` is built from the commit. Its file list and content are identical to `plugin/`, and the vendored files match `vendor.json`.
 
-1. Fix the two High findings first (SR-01, SR-02), then the Medium ones, then the Low ones. Each bug fix starts with a failing test that reproduces it.
-2. Fix the PM items once decided (section 3).
-3. Run `npm run check` on its own, with nothing else running, with coverage at or above the targets.
-4. Run WordPress.org Plugin Check again.
-5. Run the `/security-review` skill on the 0.10.1 fixes.
-6. Repeat the measurements where a fix changed them (SR-12, SR-29, SR-30, SR-35, SR-36).
-7. A pass through the `docs/security.md` threat model, updated to match 0.10.1 (SR-14, SR-16, SR-58, SR-72); `README.md`, `CHANGELOG.md` and `CLAUDE.md` brought into line.
-
-**Acceptance criteria so far** (plan, section 8): 1, 2, 3, 7, 9 and 11 are met. 6 is met for "before"; "after" follows the fixes. 8 waits for the `/security-review` results. 4, 5, 10 (the 0.10.1 zip), 12, 13 and 14 follow the fixes.
+**Acceptance criteria** (plan, section 8): 1–13 are met. 14, the demo, follows.
