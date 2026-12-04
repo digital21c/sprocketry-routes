@@ -13,6 +13,8 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Admin\ShortcodeReference;
+use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
@@ -47,6 +49,8 @@ use Sprocketry\Routes\Settings\FieldRules;
  * (upload release criteria 1, 19, 25).
  */
 #[CoversClass( GpxFilesPage::class )]
+#[UsesClass( ShortcodeReference::class )]
+#[UsesClass( Labels::class )]
 #[CoversClass( ClashNotice::class )]
 #[CoversClass( LibraryTable::class )]
 #[UsesClass( Format::class )]
@@ -138,6 +142,7 @@ final class AdminTest extends TestCase {
 		Functions\when( 'get_user_locale' )->justReturn( 'en_AU' );
 		Functions\when( 'get_transient' )->justReturn( false );
 		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'admin_url' )->alias( static fn ( string $path ): string => 'https://example.test/wp-admin/' . $path );
 		Functions\when( 'get_edit_post_link' )->alias( static fn ( int $id ): string => 'https://example.test/wp-admin/post.php?post=' . $id . '&action=edit' );
 		Functions\when( 'wp_get_list_item_separator' )->justReturn( ', ' );
 		Functions\when( 'get_term_by' )->alias(
@@ -259,8 +264,11 @@ final class AdminTest extends TestCase {
 
 		$html = self::render( $this->page() );
 
-		// Used by: the map counts, the list-mode post is marked.
-		self::assertMatchesRegularExpression( '/data-file="ok\.gpx".*?<summary>2 posts<\/summary>.*?post=1&(?:amp;)?action=edit">Day &lt;1&gt;<\/a> \(Draft\).*?\(no title\)<\/a> \(Published, list of the category&#039;s files\)/s', $html );
+		// Used by: the map counts, the trip overview post is marked.
+		self::assertMatchesRegularExpression( '/data-file="ok\.gpx".*?<summary>2 posts<\/summary>.*?post=1&(?:amp;)?action=edit">Day &lt;1&gt;<\/a> \(Draft\).*?\(no title\)<\/a> \(Published, trip overview\)/s', $html );
+
+		// Each category has a button copying its trip overview's shortcode, which uses the slug when the name has quotes (trip overview criterion 12).
+		self::assertMatchesRegularExpression( '/<h3 id="spr-routes-category-taiwan">Taiwan &quot;2026&quot;<\/h3><p><button type="button" class="button spr-routes-admin__copy" data-shortcode="\[gpx-view category=&quot;taiwan&quot;\]" aria-describedby="spr-routes-category-taiwan">Copy overview shortcode<\/button><\/p>/', $html );
 		self::assertStringContainsString( 'data-stamp="', $html );
 
 		// Each file has three buttons opening its own form row, described by the file's name.
@@ -269,8 +277,8 @@ final class AdminTest extends TestCase {
 		// ok.gpx is shown by a map: no delete button, and the post is named; the rename will update it.
 		self::assertMatchesRegularExpression( '/data-file="ok\.gpx"[^>]*hidden>.*?These posts show this file and will be updated.*?data-panel="delete" hidden><p>Posts show this file, so it can&#039;t be deleted.*?<button type="button" class="button spr-routes-admin__cancel">Cancel<\/button><\/p><div class="spr-routes-admin__panel-message" role="alert"><\/div><\/div><\/td><\/tr>/s', $html );
 
-		// Kenting (Loop).gpx is only listed: it can be deleted, naming the list-mode post.
-		self::assertMatchesRegularExpression( '/data-file="Kenting \(Loop\)\.gpx"[^>]*hidden>.*?No post shows this file in a map\..*?Delete Kenting \(Loop\)\.gpx\?.*?will stop listing it.*?data-action="delete">Delete<\/button>/s', $html );
+		// Kenting (Loop).gpx is only in a trip overview: it can be deleted, naming the overview's post.
+		self::assertMatchesRegularExpression( '/data-file="Kenting \(Loop\)\.gpx"[^>]*hidden>.*?No post shows this file in a map\..*?Delete Kenting \(Loop\)\.gpx\?.*?trip overview, which will no longer include it.*?data-action="delete">Delete<\/button>/s', $html );
 
 		// The move form offers the other category.
 		self::assertStringContainsString( '<option value="empty">Empty</option>', $html );
@@ -357,7 +365,7 @@ final class AdminTest extends TestCase {
 		self::assertMatchesRegularExpression( '/id="spr-routes-elevation"[^>]*aria-describedby="spr-routes-tolerance-problem"/', $html );
 		self::assertStringContainsString( 'id="spr-routes-tolerance-problem"', $html );
 		self::assertStringContainsString( 'class="spr-routes-admin__protection" role="status">Checking…', $html );
-		self::assertStringContainsString( '<h3>Taiwan &quot;2026&quot;</h3>', $html );
+		self::assertStringContainsString( '<h3 id="spr-routes-category-taiwan">Taiwan &quot;2026&quot;</h3>', $html );
 		self::assertStringContainsString( '>Kenting (Loop).gpx</a>', $html );
 		self::assertStringContainsString( '<td>2</td>', $html, 'Point count for the track file.' );
 		self::assertStringContainsString( '<td>3</td>', $html, 'Point count for the route file.' );
@@ -365,6 +373,9 @@ final class AdminTest extends TestCase {
 		// Code review CR-35: each Copy button is described by its file's name.
 		self::assertMatchesRegularExpression( '/download="ok\.gpx" id="(spr-routes-file-\d+)">.*aria-describedby="\1"/s', $html );
 		self::assertStringNotContainsString( '<h3>Empty</h3>', $html );
+		// The shortcode reference follows the library (shortcode reference, criterion 1).
+		self::assertMatchesRegularExpression( '#spr-routes-library-heading.*<h2 id="spr-routes-reference-heading">Shortcode reference</h2>#s', $html );
+		self::assertStringContainsString( 'options-general.php?page=sprocketry-routes', $html, 'Administrators get the settings link.' );
 	}
 
 	/**

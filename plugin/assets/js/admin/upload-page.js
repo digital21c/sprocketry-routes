@@ -607,7 +607,7 @@ export function initUploadPage( root, dependencies ) {
 				profile: analysis.reducedProfile,
 				background: analysis.originalProfile,
 				settings: {
-					color: '#00ff00',
+					color: '#8b008b',
 					width: 4,
 					mapHeight: 300,
 					tiles: config.tile,

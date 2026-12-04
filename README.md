@@ -2,7 +2,7 @@
 
 A private WordPress plugin for <https://sprocketry.wilsonconnect.com/>. It displays GPX cycling routes on maps with an elevation profile, statistics and a download link, and simplifies GPX files on upload. It replaces the GPX Viewer plugin and keeps its `[gpx-view]` shortcodes working.
 
-**Status:** version 0.8.0 (file management on the GPX Files page). The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, list mode, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
+**Status:** version 0.10.0 (the Trip overview map). The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, the Trip overview map, drag to zoom on the chart, file management, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
 
 ## For development
 
@@ -36,7 +36,7 @@ Optional attributes override the site-wide settings for that map only. A shortco
 
 | Attribute | Built-in default | Allowed values |
 |---|---|---|
-| `color` | `#00ff00` | `#rgb` or `#rrggbb` |
+| `color` | `#8b008b` (dark magenta) | `#rgb` or `#rrggbb` |
 | `width` | `5` | 1–20 (px) |
 | `map-height` | `400` | 150–1200 (px) |
 | `tiles` | `osm` | any enabled provider's short name: `osm`, `opentopomap`, `cyclosm`, or one you added |
@@ -55,7 +55,9 @@ Optional attributes override the site-wide settings for that map only. A shortco
 
 Settings are worked out each time a page is shown, in this order (later wins): built-in default, site-wide setting, preset, shortcode attribute. An invalid value falls back to the layer below, and editors see a notice explaining why. Readers never see technical messages.
 
-`[gpx-view category="…"]` without `gpx-file` shows a list of download links for that category's files.
+`[gpx-view category="…"]` without `gpx-file` shows the **Trip overview map**: every GPX file in the category, one ride each, on one map in its own colour and numbered, with a list of the rides, their distance and climbing, and the trip's totals. Each ride links to the oldest published, public post that shows it as a single map. Picking a ride from the list or the map shows its chart and statistics; "All rides", picking it again or Escape goes back. The display attributes above apply, except `color`, as each ride has its own colour. The **Copy overview shortcode** button on the GPX Files page copies the shortcode for a category.
+
+The **Shortcode reference** at the bottom of the GPX Files page lists all of this for editors, with each option's current site-wide value.
 
 **Zooming the chart:** readers can drag across the elevation chart with a mouse, use the "Zoom in" and "Zoom out" buttons above it, or press `+` and `−` with the chart focused. The chart and the map then show that stretch of the route (at least 500 m), with its distance, climbing and descent under the chart; "Whole route" goes back. Routes under 1 km have no zoom. Zoom is never saved and needs no setting.
 

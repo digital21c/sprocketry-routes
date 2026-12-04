@@ -30,7 +30,7 @@ final class Inspection {
 	public const KIND_BARE = 'bare';
 
 	/**
-	 * `[gpx-view category="…"]`: list mode.
+	 * `[gpx-view category="…"]`: the Trip overview map (formerly list mode).
 	 */
 	public const KIND_LIST = 'list';
 
@@ -52,9 +52,9 @@ final class Inspection {
 	 * @param list<string>      $warnings Values that fell back to another layer.
 	 * @param list<string>      $notes    Information for editors; nothing is broken.
 	 * @param GpxFile|null      $file     The file, for a map.
-	 * @param Resolved|null     $settings Effective settings, for a map.
-	 * @param SiteSettings|null $site     Site-wide settings used, for a map.
-	 * @param list<GpxFile>     $files    The category's files, for list mode.
+	 * @param Resolved|null     $settings Effective settings, for a map or a trip overview.
+	 * @param SiteSettings|null $site     Site-wide settings used, for a map or a trip overview.
+	 * @param list<GpxFile>     $files    The rides a trip overview shows, in order.
 	 */
 	public function __construct(
 		public readonly string $kind,

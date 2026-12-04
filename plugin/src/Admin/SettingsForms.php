@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Admin;
 
+use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\ImportPlan;
 use Sprocketry\Routes\Settings\Preset;
@@ -250,14 +251,14 @@ final class SettingsForms {
 	 */
 	private function display_row( SiteSettings $site, Setting $setting, string|int|bool $value, ?SettingsResult $result ): void {
 		$id    = 'spr-routes-display-' . $setting->key;
-		$state = self::state( $result, 'display', '', $setting->key, self::as_text( $value ) );
+		$state = self::state( $result, 'display', '', $setting->key, Labels::as_text( $value ) );
 		$hint  = sprintf(
 			/* translators: %s: built-in default value. */
 			__( 'Built-in default: %s', 'sprocketry-routes' ),
-			self::value_label( $site, $setting, $setting->default_value )
+			Labels::value_label( $site, $setting, $setting->default_value )
 		);
 
-		printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td>', esc_attr( $id ), esc_html( self::label( $setting->key ) ) );
+		printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td>', esc_attr( $id ), esc_html( Labels::label( $setting->key ) ) );
 		$this->control( $site, $setting, $id, $setting->key, $state['value'], $state['error'], false );
 		printf( '<p class="description" id="%1$s-hint">%2$s</p>', esc_attr( $id ), esc_html( $hint ) );
 		echo self::error( $id, $state['error'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_html() values.
@@ -329,7 +330,7 @@ final class SettingsForms {
 				'<option value="%1$s"%2$s>%3$s</option>',
 				esc_attr( $choice ),
 				selected( $choice, $value, false ),
-				esc_html( self::value_label( $site, $setting, $shown ) )
+				esc_html( Labels::value_label( $site, $setting, $shown ) )
 			);
 		}
 
@@ -460,22 +461,22 @@ final class SettingsForms {
 
 		foreach ( $site->schema() as $key => $setting ) {
 			$id    = $prefix . '-' . $key;
-			$saved = isset( $preset->values[ $key ] ) ? self::as_text( $preset->values[ $key ] ) : '';
+			$saved = isset( $preset->values[ $key ] ) ? Labels::as_text( $preset->values[ $key ] ) : '';
 			$state = self::state( $result, 'save-preset', $target, 'values-' . $key, $saved );
 			$hint  = sprintf(
 				/* translators: %s: the site-wide value. */
 				__( 'Leave empty to use the site-wide setting (now %s).', 'sprocketry-routes' ),
-				self::value_label( $site, $setting, $site->value( $key ) )
+				Labels::value_label( $site, $setting, $site->value( $key ) )
 			);
 
-			printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td>', esc_attr( $id ), esc_html( self::label( $key ) ) );
+			printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td>', esc_attr( $id ), esc_html( Labels::label( $key ) ) );
 
 			$this->control( $site, $setting, $id, 'values[' . $key . ']', $state['value'], $state['error'], true );
 
 			if ( Setting::TYPE_COLOUR === $setting->type || Setting::TYPE_INTEGER === $setting->type ) {
 				printf( '<p class="description" id="%1$s-hint">%2$s</p>', esc_attr( $id ), esc_html( $hint ) );
 			} else {
-				printf( '<p class="description" id="%1$s-hint">%2$s</p>', esc_attr( $id ), esc_html( sprintf( /* translators: %s: the site-wide value. */ __( 'Site-wide setting: %s.', 'sprocketry-routes' ), self::value_label( $site, $setting, $site->value( $key ) ) ) ) );
+				printf( '<p class="description" id="%1$s-hint">%2$s</p>', esc_attr( $id ), esc_html( sprintf( /* translators: %s: the site-wide value. */ __( 'Site-wide setting: %s.', 'sprocketry-routes' ), Labels::value_label( $site, $setting, $site->value( $key ) ) ) ) );
 			}
 
 			echo self::error( $id, $state['error'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_html() values.
@@ -599,72 +600,5 @@ final class SettingsForms {
 	 */
 	private static function error( string $id, string $error ): string {
 		return '' === $error ? '' : '<p class="spr-routes-settings__error" id="' . esc_attr( $id ) . '-error">' . esc_html( $error ) . '</p>';
-	}
-
-	/**
-	 * A setting value as form text.
-	 *
-	 * @param string|int|bool $value Value.
-	 * @return string
-	 */
-	private static function as_text( string|int|bool $value ): string {
-		return is_bool( $value ) ? ( $value ? 'yes' : 'no' ) : (string) $value;
-	}
-
-	/**
-	 * Human name of a display setting.
-	 *
-	 * @param string $key Setting key.
-	 * @return string
-	 */
-	private static function label( string $key ): string {
-		return match ( $key ) {
-			'color'              => __( 'Track colour', 'sprocketry-routes' ),
-			'width'              => __( 'Track width (px)', 'sprocketry-routes' ),
-			'map-height'         => __( 'Map height (px)', 'sprocketry-routes' ),
-			'tiles'              => __( 'Default map provider', 'sprocketry-routes' ),
-			'distance-unit'      => __( 'Distance unit', 'sprocketry-routes' ),
-			'elevation-unit'     => __( 'Elevation unit', 'sprocketry-routes' ),
-			'min-elevation-span' => __( 'Smallest elevation range on the chart', 'sprocketry-routes' ),
-			'chart'              => __( 'Show the elevation chart', 'sprocketry-routes' ),
-			'stats'              => __( 'Show the statistics', 'sprocketry-routes' ),
-			'download'           => __( 'Show the download button', 'sprocketry-routes' ),
-			'markers'            => __( 'Marker style', 'sprocketry-routes' ),
-			'scroll'             => __( 'Scrolling over maps', 'sprocketry-routes' ),
-			'gradient'           => __( 'Start with gradient colours shown on charts', 'sprocketry-routes' ),
-			'gradient-track'     => __( 'Colour the track on the map by gradient', 'sprocketry-routes' ),
-			'distance-markers'   => __( 'Show distance markers on the track', 'sprocketry-routes' ),
-			'arrows'             => __( 'Show direction arrows on the track', 'sprocketry-routes' ),
-			'unit-switch'        => __( 'Show the km / mi button on maps', 'sprocketry-routes' ),
-			default              => $key,
-		};
-	}
-
-	/**
-	 * Human name of a setting's value.
-	 *
-	 * @param SiteSettings    $site    Current settings (for provider names).
-	 * @param Setting         $setting The setting.
-	 * @param string|int|bool $value   Value.
-	 * @return string
-	 */
-	private static function value_label( SiteSettings $site, Setting $setting, string|int|bool $value ): string {
-		if ( is_bool( $value ) ) {
-			return $value ? __( 'Yes', 'sprocketry-routes' ) : __( 'No', 'sprocketry-routes' );
-		}
-
-		$text = (string) $value;
-
-		return match ( $setting->key . ':' . $text ) {
-			'distance-unit:km' => __( 'Kilometres', 'sprocketry-routes' ),
-			'distance-unit:mi' => __( 'Miles', 'sprocketry-routes' ),
-			'elevation-unit:m' => __( 'Metres', 'sprocketry-routes' ),
-			'elevation-unit:ft' => __( 'Feet', 'sprocketry-routes' ),
-			'markers:dots'     => __( 'Dots', 'sprocketry-routes' ),
-			'markers:pins'     => __( 'Pins', 'sprocketry-routes' ),
-			'scroll:modifier'  => __( 'Ctrl + scroll to zoom, two fingers to move (recommended)', 'sprocketry-routes' ),
-			'scroll:direct'    => __( 'Scroll wheel zooms, one finger moves', 'sprocketry-routes' ),
-			default            => 'tiles' === $setting->key ? ( $site->provider( $text )->label ?? $text ) : $text,
-		};
 	}
 }

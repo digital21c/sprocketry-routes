@@ -75,6 +75,17 @@
 			"step": "wp-cli",
 			"command": [
 				"wp",
+				"term",
+				"create",
+				"category",
+				"E2E Trip",
+				"--slug=e2e-trip"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
 				"user",
 				"create",
 				"test-editor",
@@ -492,6 +503,103 @@
 				"--post_title=File management: list",
 				"--post_name=files-list",
 				"--post_content=[gpx-view category=\"E2E Files\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=West coast (password)",
+				"--post_name=trip-ride-a-secret",
+				"--post_content=[gpx-view category=\"E2E Trip\" gpx-file=\"2026-04-23_a_West_Coast.gpx\"]",
+				"--post_date=2026-04-01 08:00:00",
+				"--post_password=secret"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=West coast",
+				"--post_name=trip-ride-a",
+				"--post_content=[gpx-view category=\"E2E Trip\" gpx-file=\"2026-04-23_a_West_Coast.gpx\"]",
+				"--post_date=2026-04-23 18:00:00"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=draft",
+				"--post_title=South cape (draft)",
+				"--post_name=trip-ride-b-draft",
+				"--post_content=[gpx-view category=\"E2E Trip\" gpx-file=\"2026-04-23_b_South_Cape.gpx\"]"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=East coast",
+				"--post_name=trip-ride-c",
+				"--post_content=[gpx-view category=\"E2E Trip\" gpx-file=\"2026-04-24_East_Coast.gpx\"]",
+				"--post_date=2026-04-24 18:00:00"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Best of the trip",
+				"--post_name=trip-ride-c-summary",
+				"--post_content=[gpx-view category=\"E2E Trip\" gpx-file=\"2026-04-24_East_Coast.gpx\"]",
+				"--post_date=2026-05-01 18:00:00"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=The whole trip",
+				"--post_name=trip",
+				"--post_content=[gpx-view category=\"E2E Trip\"]\n\nAnd the south cape on its own:\n\n[gpx-view category=\"E2E Trip\" gpx-file=\"2026-04-23_b_South_Cape.gpx\"]",
+				"--post_date=2026-05-02 18:00:00"
+			]
+		},
+		{
+			"step": "wp-cli",
+			"command": [
+				"wp",
+				"post",
+				"create",
+				"--post_type=post",
+				"--post_status=publish",
+				"--post_title=Trip beside a map",
+				"--post_name=trip-two",
+				"--post_content=[gpx-view category=\"E2E Trip\" map-height=\"300\" color=\"#ff0000\"]\n\n[gpx-view category=\"GPX Cycling Taiwan\" gpx-file=\"2026-04-23_Kenting_Loop.gpx\"]"
 			]
 		},
 		{

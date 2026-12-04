@@ -4,6 +4,31 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
+### Added
+
+The Trip overview map (`docs/features/trip-overview.md`). `[gpx-view category="…"]` with no file, the old list mode, now shows a whole trip.
+
+- **Every ride on one map:** each GPX file in the category is a ride, drawn in its own colour from a fixed palette of eight and numbered on the map, with the trip's start and finish.
+- **The list of rides,** beside the map where there is room and below it on phones: each ride's colour, number, name, distance and climbing, a link to its post, and its download link, with the trip's totals above.
+- **Each ride links to its post:** the oldest published, public post that shows the file as a single map. Drafts, scheduled, private and password-protected posts are never linked, and neither is the overview's own post.
+- **Picking a ride** from the list or the map fits the map to it, draws the others fainter, and shows its chart and statistics, which work as on a single map (hover, two-way hover, gradient, zoom, km/mi), with distance markers and arrows on that ride only. **All rides**, picking the same ride again, or Escape in the list goes back to the whole trip. Picks are announced to screen readers.
+- **Copy overview shortcode** button for each category on the GPX Files page.
+- **Shortcode reference** on the GPX Files page (`docs/features/shortcode-reference.md`): a section, closed until opened, that explains the three forms of `[gpx-view]`, the `category`, `gpx-file` and `preset` attributes with this site's presets, and every display option with what it does, its allowed values, its built-in default and this site's current value, plus how mistakes are handled. It is generated from the settings definition, so new options appear in it automatically.
+- A ride whose file can't be read shows "Route not available", and editors see why. An empty category shows readers nothing and editors a note. An overview shows at most 100 rides, with a notice for editors.
+- Site-wide settings, presets and shortcode attributes apply as on a single map; `color` has no effect on an overview, and editors are told so.
+- Without JavaScript, readers still get each ride's name, post link and download link.
+
+### Changed
+
+- **Default track colour** is now dark magenta, `#8b008b`, instead of bright green, `#00ff00`. It stands out on OpenStreetMap's land, sea, forest and farmland, and has at least 3:1 contrast against all of them and against motorways and tracks, as WCAG 1.4.11 asks; bright green had 1.0–2.0:1. Posts without a `color` attribute follow the new default; posts that set one keep their colour.
+- List-mode posts show the Trip overview map instead of a list of download links. The GPX Files page and the shortcode check page say "trip overview" where they used to say "list of the category's files".
+
+### Security
+
+- No new settings, endpoints or request parameters. The overview's page reads only published posts that anyone can view, to find each ride's post, so nothing unpublished is revealed.
+
 ## [0.9.0] - 2026-12-04
 
 ### Added

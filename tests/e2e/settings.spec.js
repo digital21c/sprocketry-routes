@@ -222,7 +222,7 @@ test.describe( 'settings page', () => {
 
 		await openPost( page, 'compat' );
 		expect( ( await viewerConfig( page ) ).settings.color ).toBe(
-			'#00ff00'
+			'#8b008b'
 		);
 	} );
 
@@ -285,14 +285,14 @@ test.describe( 'settings page', () => {
 			.click();
 		await expect(
 			page.locator( '#spr-routes-display' ).getByLabel( 'Track colour' )
-		).toHaveValue( '#00ff00' );
+		).toHaveValue( '#8b008b' );
 		await expect( page.getByLabel( 'Sideways tolerance (m)' ) ).toHaveValue(
 			'9'
 		);
 
 		await openPost( page, 'compat' );
 		expect( ( await viewerConfig( page ) ).settings.color ).toBe(
-			'#00ff00'
+			'#8b008b'
 		);
 	} );
 
@@ -479,7 +479,7 @@ test.describe( 'settings page', () => {
 
 		await openPost( page, 'compat' );
 		expect( ( await viewerConfig( page ) ).settings.color ).toBe(
-			'#00ff00'
+			'#8b008b'
 		);
 
 		await openSettings( page );
@@ -495,7 +495,7 @@ test.describe( 'settings page', () => {
 
 		await openPost( page, 'preset-trip' );
 		expect( ( await viewerConfig( page ) ).settings.color ).toBe(
-			'#00ff00'
+			'#8b008b'
 		);
 		await expect( page.locator( '.spr-routes-notice' ) ).toContainText(
 			'The preset "trip" does not exist'

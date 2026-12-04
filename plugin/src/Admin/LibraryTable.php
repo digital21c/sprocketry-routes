@@ -62,7 +62,16 @@ final class LibraryTable {
 			$shown = true;
 			$term  = $category['term'];
 
-			printf( '<h3>%s</h3>', esc_html( $term->name ) );
+			$heading_id = 'spr-routes-category-' . $term->slug;
+
+			printf( '<h3 id="%1$s">%2$s</h3>', esc_attr( $heading_id ), esc_html( $term->name ) );
+			// The category's Trip overview map (trip overview design note, Q6).
+			printf(
+				'<p><button type="button" class="button spr-routes-admin__copy" data-shortcode="%1$s" aria-describedby="%2$s">%3$s</button></p>',
+				esc_attr( NameRules::overview_shortcode( $term->name, $term->slug ) ),
+				esc_attr( $heading_id ),
+				esc_html__( 'Copy overview shortcode', 'sprocketry-routes' )
+			);
 			echo '<table class="widefat spr-routes-admin__library"><thead><tr>';
 
 			foreach ( array( __( 'File', 'sprocketry-routes' ), __( 'Size', 'sprocketry-routes' ), __( 'Modified', 'sprocketry-routes' ), __( 'Points', 'sprocketry-routes' ), __( 'Used by', 'sprocketry-routes' ), __( 'Actions', 'sprocketry-routes' ) ) as $heading ) {
@@ -192,7 +201,7 @@ final class LibraryTable {
 			$parts = array( ShortcodeCheckPage::status_label( $post['status'] ) );
 
 			if ( $post['list'] ) {
-				$parts[] = __( 'list of the category\'s files', 'sprocketry-routes' );
+				$parts[] = __( 'trip overview', 'sprocketry-routes' );
 			}
 
 			printf(
@@ -277,7 +286,7 @@ final class LibraryTable {
 		self::updated_posts( $maps );
 
 		if ( array() !== $lists ) {
-			printf( '<p>%s</p>', esc_html__( 'These posts list the files of this category, and will stop listing it:', 'sprocketry-routes' ) );
+			printf( '<p>%s</p>', esc_html__( 'These posts show this category\'s trip overview, which will no longer include it:', 'sprocketry-routes' ) );
 			self::post_list( $lists );
 		}
 
@@ -315,7 +324,7 @@ final class LibraryTable {
 		);
 
 		if ( array() !== $lists ) {
-			printf( '<p>%s</p>', esc_html__( 'These posts list the files of this category, and will stop listing it:', 'sprocketry-routes' ) );
+			printf( '<p>%s</p>', esc_html__( 'These posts show this category\'s trip overview, which will no longer include it:', 'sprocketry-routes' ) );
 			self::post_list( $lists );
 		}
 

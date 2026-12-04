@@ -56,6 +56,22 @@ import { usableLocale } from './format.js';
  */
 
 /**
+ * Everything a Trip overview map needs from the server: the same as a
+ * viewer, with its rides in place of one file (trip overview design note).
+ *
+ * @typedef {Object} OverviewConfig
+ * @property {Array<{url: string, title: string}>} rides    The rides, in order.
+ * @property {ViewerSettings}                      settings Display settings.
+ * @property {Record<string, TileProvider>}        tiles    Tile providers by key.
+ * @property {string}                              locale   BCP 47 language tag.
+ * @property {boolean}                             isEditor Whether to show editor notices.
+ * @property {Record<string, string>}              strings  Translated text.
+ */
+
+/** Most rides a Trip overview map shows; the server's MapInspector::MAX_RIDES. */
+export const MAX_RIDES = 100;
+
+/**
  * Whether a value is a plain object.
  *
  * @param {unknown} value Value to test.
@@ -206,13 +222,13 @@ export function readTileProviders( rawTiles ) {
 }
 
 /**
- * Parses and validates a configuration.
+ * Parses a configuration's JSON into an object.
  *
- * @param {string} json Contents of the viewer's JSON data block.
- * @return {ViewerConfig} The configuration.
- * @throws {Error} If the JSON is malformed or any field is missing or invalid.
+ * @param {string} json Contents of a JSON data block.
+ * @return {Record<string, unknown>} The object.
+ * @throws {Error} If the JSON is malformed or not an object.
  */
-export function readConfig( json ) {
+function parseObject( json ) {
 	/** @type {unknown} */
 	let raw;
 
@@ -222,28 +238,42 @@ export function readConfig( json ) {
 		invalid( 'not valid JSON' );
 	}
 
-	if ( ! isRecord( raw ) ) {
-		return invalid( 'not an object' );
-	}
+	return isRecord( raw ) ? raw : invalid( 'not an object' );
+}
 
-	const file = record( raw, 'file' );
+/**
+ * Reads a GPX file's web address.
+ *
+ * @param {Record<string, unknown>} object Source object.
+ * @param {string}                  what   What the address is of, for the error message.
+ * @return {string} The address.
+ * @throws {Error} If it is not a web address.
+ */
+function fileUrl( object, what ) {
+	const url = string( object, 'url' );
+
+	return /^(https?:)?\/\//.test( url )
+		? url
+		: invalid( `${ what } url must be a web address` );
+}
+
+/**
+ * Reads the parts every viewer and Trip overview map share.
+ *
+ * @param {Record<string, unknown>} raw The parsed configuration.
+ * @return {Omit<ViewerConfig, 'file'>} The shared parts.
+ * @throws {Error} If any of them is missing or invalid.
+ */
+function readShared( raw ) {
 	const settings = record( raw, 'settings' );
-	const rawTiles = record( raw, 'tiles' );
 	const rawStrings = record( raw, 'strings' );
-
-	const tiles = readTileProviders( rawTiles );
+	const tiles = readTileProviders( record( raw, 'tiles' ) );
 
 	/** @type {Record<string, string>} */
 	const strings = {};
 
 	for ( const key of Object.keys( rawStrings ) ) {
 		strings[ key ] = string( rawStrings, key );
-	}
-
-	const fileUrl = string( file, 'url' );
-
-	if ( ! /^(https?:)?\/\//.test( fileUrl ) ) {
-		invalid( 'file url must be a web address' );
 	}
 
 	const color = string( settings, 'color' );
@@ -255,7 +285,6 @@ export function readConfig( json ) {
 	const tilesKey = oneOf( settings, 'tiles', Object.keys( tiles ) );
 
 	return {
-		file: { url: fileUrl, title: string( file, 'title' ) },
 		settings: {
 			color,
 			width: integer( settings, 'width', 1, 20 ),
@@ -295,6 +324,60 @@ export function readConfig( json ) {
 		locale: usableLocale( string( raw, 'locale' ) ),
 		isEditor: flag( raw, 'isEditor' ),
 		strings,
+	};
+}
+
+/**
+ * Parses and validates a viewer's configuration.
+ *
+ * @param {string} json Contents of the viewer's JSON data block.
+ * @return {ViewerConfig} The configuration.
+ * @throws {Error} If the JSON is malformed or any field is missing or invalid.
+ */
+export function readConfig( json ) {
+	const raw = parseObject( json );
+	const file = record( raw, 'file' );
+	const shared = readShared( raw );
+
+	return {
+		file: { url: fileUrl( file, 'file' ), title: string( file, 'title' ) },
+		...shared,
+	};
+}
+
+/**
+ * Parses and validates a Trip overview map's configuration.
+ *
+ * @param {string} json Contents of the overview's JSON data block.
+ * @return {OverviewConfig} The configuration.
+ * @throws {Error} If the JSON is malformed, there are no rides or too many, or any field is missing or invalid.
+ */
+export function readOverviewConfig( json ) {
+	const raw = parseObject( json );
+	const rides = raw.rides;
+
+	if (
+		! Array.isArray( rides ) ||
+		rides.length < 1 ||
+		rides.length > MAX_RIDES
+	) {
+		invalid( `rides must list 1 to ${ MAX_RIDES } rides` );
+	}
+
+	const shared = readShared( raw );
+
+	return {
+		rides: /** @type {unknown[]} */ ( rides ).map( ( value, index ) => {
+			const ride = isRecord( value )
+				? value
+				: invalid( `ride ${ index }` );
+
+			return {
+				url: fileUrl( ride, `ride ${ index }` ),
+				title: string( ride, 'title' ),
+			};
+		} ),
+		...shared,
 	};
 }
 

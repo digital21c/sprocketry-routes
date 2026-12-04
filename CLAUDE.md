@@ -10,7 +10,7 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status (2026-12-04): 0.9.0 (drag to zoom) accepted. Next on the roadmap: the Trip overview map, which needs a design note first.
+Status (2026-12-04): 0.10.0 (the Trip overview map, the shortcode reference and the dark magenta default colour) accepted. Next: the coding standards and security review (roadmap item 6), then the deployment checklist.
 - **0.1.0:** tooling and skeleton. Done.
 - **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
@@ -20,6 +20,7 @@ Status (2026-12-04): 0.9.0 (drag to zoom) accepted. Next on the roadmap: the Tri
 - **0.7.0:** the viewer polish set: gradient colouring (#6), distance markers and arrows (#8), two-way hover (#9), the km/miles switch (#10) and the chart text summary (#11), chosen by the product manager on 2026-12-03 (`docs/features/viewer-polish.md`, approved on 2026-12-03, revised after the demo). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
 - **0.8.0:** file management on the GPX Files page (`docs/features/file-management.md`). **Accepted** by the product manager on 2026-12-04. Not yet installed on the live site.
 - **0.9.0:** drag to zoom on the chart (`docs/features/drag-to-zoom.md`). **Accepted** by the product manager on 2026-12-04. Not yet installed on the live site.
+- **0.10.0:** the Trip overview map (`docs/features/trip-overview.md`), the shortcode reference on the GPX Files page (`docs/features/shortcode-reference.md`) and the dark magenta default track colour (`docs/track-colour.md`). **Accepted** by the product manager on 2026-12-04. Not yet installed on the live site.
 - **0.7.1:** the fixes from the full code review (`docs/reviews/2026-12-code-review.md`): 1 High, 15 Medium and 23 Low findings fixed, CR-21 accepted. **Accepted** by the product manager on 2026-12-03, with the code review phase. Not yet installed on the live site.
 - **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). Deferred until after the viewer polish set (0.7.0); ran and was **accepted** on 2026-12-03 (report: `docs/reviews/2026-12-code-review.md`; fixes in 0.7.1); it covered everything up to then, its fixes go into a patch release, and no new features are built while it runs.
 - **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
@@ -28,7 +29,9 @@ Status (2026-12-04): 0.9.0 (drag to zoom) accepted. Next on the roadmap: the Tri
   2. ~~**The full code review**~~ (`docs/features/code-review.md`): a separate phase; fixes in a patch release. ~~Done~~: accepted on 2026-12-03 with 0.7.1.
   3. ~~**File management** (#7)~~: rename, move and delete files on the GPX Files page (`docs/features/file-management.md`). **Accepted as 0.8.0** by the product manager on 2026-12-04, after two demo-found fixes: restore wrongly refused on Playground (`TrackStore::name_taken`), and the chart in full screen not following the pointer (`toDrawingX`). Not yet installed on the live site.
   4. ~~**Drag to zoom on the chart**~~ (moved up from the short-term deferred list; `docs/features/drag-to-zoom.md`). **Accepted as 0.9.0** by the product manager on 2026-12-04.
-  5. **The Trip overview map** (moved up from the long-term deferred list). It replaces list mode's download links.
+  5. ~~**The Trip overview map**~~ (moved up from the long-term deferred list). It replaces list mode's download links (`docs/features/trip-overview.md`). **Accepted as 0.10.0** by the product manager on 2026-12-04, with the shortcode reference and the new default colour.
+  6. **A coding standards and security review** of the whole code base (scheduled by the product manager on 2026-12-04, after 0.10.0). A code review phase: a review plan for approval, a findings report in `docs/reviews/`, fixes in a patch release, and no new features while it runs.
+  7. **A detailed deployment checklist** for the product manager (scheduled on 2026-12-04, after the review): every step to install the plugin on the live site, switch from GPX Viewer and check the result. The product manager then deploys.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the roadmap above sets the order of the next releases):
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);
@@ -42,8 +45,8 @@ Status (2026-12-04): 0.9.0 (drag to zoom) accepted. Next on the roadmap: the Tri
     9. ~~two-way hover (hovering the track moves the chart marker)~~ (built in 0.7.0);
     10. ~~a km/miles switch for readers~~ (built in 0.7.0);
     11. ~~a text summary of the chart for screen-reader users~~ (built in 0.7.0).
-  - **Deferred, short term** (next to consider once the roadmap is done): lazy-loaded maps. (Drag to zoom was built in 0.9.0.)
-  - **Deferred, long term:** privacy trimming on upload; merging GPX files; moving time and average moving speed; the automatic climb list; photo markers; optional sensor data; a still map image for RSS and email; a block editor block.
+  - **Deferred, short term:** none. (Drag to zoom was built in 0.9.0; lazy-loaded maps moved to the long-term list on 2026-12-04.)
+  - **Deferred, long term:** lazy-loaded maps; privacy trimming on upload; merging GPX files; moving time and average moving speed; the automatic climb list; photo markers; optional sensor data; a still map image for RSS and email; a block editor block.
 
 ## Working agreement
 
@@ -177,7 +180,7 @@ Rules:
 
   Attribute names match the setting names. `color` and `width` keep their old names.
 - **Style-related values** (colours, widths, heights) are also emitted as CSS custom properties on each map container, so the theme's CSS can adjust them too.
-- **Old posts:** existing posts without `color`/`width` will follow the new site-wide defaults, because the old plugin's hard-coded `#00ff00`/`5` no longer applies. Posts that set them explicitly keep their values.
+- **Old posts:** existing posts without `color`/`width` will follow the new site-wide defaults, because the old plugin's hard-coded `#00ff00`/`5` no longer applies. The built-in default colour is dark magenta `#8b008b` since 0.10.0 (product manager, 2026-12-04). Posts that set them explicitly keep their values.
 - **Caching:** if the site uses a page-caching plugin, cached pages show the old settings until the cache is purged. After the settings are saved, show a reminder or trigger a purge where possible.
 
 ### Loading
@@ -586,7 +589,7 @@ tests/
   js/helpers/             Shared builders for JS unit tests (viewer and admin page markup, GPX text)
   js/unit/scripts/        Tests for the dev scripts
 scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, vendoring, release build
-docs/                decisions.md, security.md, dependencies.md, features/, reviews/
+docs/                decisions.md, security.md, dependencies.md, track-colour.md (default colour analysis), features/, reviews/
 vendor.json          Version and SHA-256 of each vendored runtime file (verified by npm run check)
 ```
 
@@ -655,7 +658,7 @@ The user asked for all of these to be considered at implementation time. Their f
 **Map**
 - **Trip overview map:** all GPX files in a category on one map, one colour per track, with the list of tracks beside it. Clicking a track highlights it and shows its elevation chart, and links to that day's post. It is shown by `[gpx-view category="…"]` with no file (see "List mode"). Deferred on 2026-11-30; **scheduled on 2026-12-03** after file management and drag-to-zoom (see the roadmap in "Status"). [moderate, 1–2 days]
 - ~~Scroll-friendly maps: Ctrl+scroll to zoom, two-finger pan on touch.~~ (built in 0.2.0)
-- Lazy-initialise maps when scrolled into view. [small]
+- Lazy-initialise maps when scrolled into view (deferred, long term, 2026-12-04). [small]
 - ~~Kilometre markers and direction arrows along the track.~~ (built in 0.7.0)
 - Geotagged photo markers from the post's images (EXIF GPS). [moderate–large]
 

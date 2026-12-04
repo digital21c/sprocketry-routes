@@ -1,6 +1,8 @@
 /**
- * Leaflet map for one viewer: track, markers, controls, scroll handling and
- * the position dot linked to the chart.
+ * Leaflet maps: a viewer's map with its one ride, and a Trip overview map
+ * with every ride of a trip. Both share the map frame (tiles, controls,
+ * scroll handling) and the drawing of one ride (track, markers, position dot
+ * linked to the chart).
  *
  * This is the only module that talks to Leaflet (the global `L` from the
  * vendored leaflet.js). It is thin glue, tested end to end rather than in
@@ -14,10 +16,20 @@
 /** @typedef {import('../lib/gradient.js').Gradients} Gradients */
 /** @typedef {import('../lib/gradient.js').BandScale} BandScale */
 /** @typedef {import('../lib/zoom.js').Section} Section */
+/** @typedef {import('../lib/config.js').ViewerSettings} ViewerSettings */
+/** @typedef {import('../lib/config.js').TileProvider} TileProvider */
+/** @typedef {import('../lib/config.js').OverviewConfig} OverviewConfig */
+/** @typedef {import('../lib/trip.js').RideAnalysis} RideAnalysis */
 
 import { bandRuns } from '../lib/gradient.js';
 import { METRES_PER_MILE, fill } from '../lib/format.js';
 import { escapeHtml } from '../lib/html.js';
+import {
+	OVERVIEW_POINTS,
+	colourSlot,
+	thinSegments,
+	tripEnds,
+} from '../lib/trip.js';
 import { sectionPieces } from '../lib/zoom.js';
 import {
 	directionArrows,
@@ -122,29 +134,27 @@ function buttonControl( position, name, icon, onClick ) {
 }
 
 /**
- * Creates the Leaflet map for a viewer.
+ * A Leaflet map with its tiles and controls, but nothing drawn on it yet.
  *
- * @param {HTMLElement} host    Element to draw the map into.
- * @param {HTMLElement} root    The whole viewer (made full screen).
- * @param {MapOptions}  options Map options.
- * @return {ViewerMap} The map.
+ * @typedef {Object} BaseMap
+ * @property {L.Map}                     map      The Leaflet map.
+ * @property {(unit: 'km'|'mi') => void} setUnits Shows the scale bar and units button in another unit.
+ */
+
+/**
+ * Creates a map with its tiles, layer switcher, zoom, reset, full screen and
+ * units controls, and the scroll and touch handling every map shares.
+ *
+ * @param {HTMLElement}                                                                                      host     Element to draw the map into.
+ * @param {HTMLElement}                                                                                      root     The whole viewer or overview (made full screen).
+ * @param {{settings: ViewerSettings, strings: Record<string, string>, tiles: Record<string, TileProvider>}} config   Settings, text and tile providers.
+ * @param {{onReset: () => void, onUnitsToggle?: (() => void)|undefined}}                                    handlers What the reset and units buttons do.
+ * @return {BaseMap} The map.
  * @throws {Error} If Leaflet cannot create the map in its host element.
  */
-export function createLeafletMap(
-	host,
-	root,
-	{
-		track,
-		config,
-		profile,
-		gradients,
-		bands,
-		showGradient = false,
-		onTrackPosition,
-		onUnitsToggle,
-	}
-) {
+export function createBaseMap( host, root, config, handlers ) {
 	const { settings, strings } = config;
+	const { onReset, onUnitsToggle } = handlers;
 	let unit = settings.distanceUnit;
 	const touch = L.Browser.mobile;
 	// "modifier" (the default): page scrolling must not zoom or pan the map,
@@ -217,245 +227,12 @@ export function createLeafletMap(
 
 	showScale();
 
-	// The track, one line per segment.
-	/** @type {L.LatLngExpression[]} */
-	const allPoints = [];
-
-	// The plain track, and (when the track is coloured) the gradient-coloured
-	// one; the gradient toggle shows one or the other.
-	const plainTrack = L.layerGroup();
-	const colouredTrack = L.layerGroup();
-	const colourTrack = settings.gradientTrack && gradients && bands && profile;
-	let offset = 0;
-
-	for ( const segment of track.segments ) {
-		const latLngs = segment.map( ( point ) =>
-			L.latLng( point.lat, point.lon )
-		);
-
-		// One at a time: spreading a long segment into push() overflows the call
-		// stack above about 120,000 points, and uploads allow 200,000.
-		for ( const latLng of latLngs ) {
-			allPoints.push( latLng );
-		}
-
-		L.polyline( latLngs, {
-			color: settings.color,
-			weight: settings.width,
-			interactive: false,
-			className: 'spr-routes-track-base',
-		} ).addTo( plainTrack );
-
-		if ( colourTrack ) {
-			// One line per run of the same gradient band, within this segment.
-			const indices = segment.map( ( _point, index ) => offset + index );
-
-			for ( const run of bandRuns(
-				gradients.perPoint,
-				indices,
-				bands.bandOf
-			) ) {
-				L.polyline(
-					run.indices.map(
-						( index ) =>
-							/** @type {L.LatLng} */ (
-								latLngs[ index - offset ]
-							)
-					),
-					{
-						weight: settings.width,
-						interactive: false,
-						className: `spr-routes-track spr-routes-track--${ run.band } spr-routes-track-base`,
-					}
-				).addTo( colouredTrack );
-			}
-		}
-
-		offset += segment.length;
-	}
-
-	// While zoomed, the section is drawn again on top of the track, which CSS
-	// makes fainter (drag to zoom, decision Q2).
-	const sectionTrack = L.layerGroup();
-	/** @type {Section|null} */
-	let shownSection = null;
-	/** @type {L.LatLngBounds|null} */
-	let sectionBounds = null;
-	let gradientOn = showGradient;
-	/** @type {L.CircleMarker | undefined} */
-	let dot;
-
-	/** Draws the section shown, if any, over the track. */
-	const drawSection = () => {
-		sectionTrack.clearLayers();
-		sectionTrack.remove();
-		sectionBounds = null;
-		host.classList.toggle(
-			'spr-routes-viewer__map--section',
-			Boolean( shownSection )
-		);
-
-		if ( ! shownSection || ! profile ) {
-			return;
-		}
-
-		/** @type {L.LatLng[]} */
-		const covered = [];
-
-		for ( const piece of sectionPieces( profile.points, shownSection ) ) {
-			/**
-			 * The piece's positions for some of its points, with its exact
-			 * start and end added where they belong.
-			 *
-			 * @param {number[]} indices Points of the piece.
-			 * @param {boolean}  first   Whether to start at the piece's start.
-			 * @param {boolean}  last    Whether to end at the piece's end.
-			 * @return {L.LatLng[]} Positions.
-			 */
-			const line = ( indices, first, last ) => {
-				const positions = indices.map( ( index ) => {
-					const point = /** @type {{lat: number, lon: number}} */ (
-						profile.points[ index ]
-					);
-
-					return L.latLng( point.lat, point.lon );
-				} );
-
-				if ( first ) {
-					positions.unshift(
-						L.latLng( piece.start.lat, piece.start.lon )
-					);
-				}
-
-				if ( last ) {
-					positions.push( L.latLng( piece.end.lat, piece.end.lon ) );
-				}
-
-				return positions;
-			};
-
-			const runs =
-				colourTrack && gradientOn && piece.indices.length > 0
-					? [
-							...bandRuns(
-								gradients.perPoint,
-								piece.indices,
-								bands.bandOf
-							),
-						]
-					: [];
-
-			if ( runs.length > 0 ) {
-				runs.forEach( ( run, position ) =>
-					L.polyline(
-						line(
-							run.indices,
-							position === 0,
-							position === runs.length - 1
-						),
-						{
-							weight: settings.width,
-							interactive: false,
-							className: `spr-routes-track spr-routes-track--${ run.band } spr-routes-track-section`,
-						}
-					).addTo( sectionTrack )
-				);
-			} else {
-				L.polyline( line( piece.indices, true, true ), {
-					color: settings.color,
-					weight: settings.width,
-					interactive: false,
-					className: 'spr-routes-track-section',
-				} ).addTo( sectionTrack );
-			}
-
-			for ( const position of line( piece.indices, true, true ) ) {
-				covered.push( position );
-			}
-		}
-
-		sectionBounds = covered.length > 0 ? L.latLngBounds( covered ) : null;
-		sectionTrack.addTo( map );
-		// The position dot stays on top of the redrawn section.
-		dot?.bringToFront();
-	};
-
-	/**
-	 * Shows the coloured track when gradient display is on and the track is coloured.
-	 *
-	 * @param {boolean} on Whether gradient display is on.
-	 */
-	const showTrack = ( on ) => {
-		const coloured = Boolean( colourTrack ) && on;
-
-		gradientOn = on;
-		( coloured ? plainTrack : colouredTrack ).remove();
-		( coloured ? colouredTrack : plainTrack ).addTo( map );
-		drawSection();
-	};
-
-	showTrack( showGradient );
-
-	const bounds = L.latLngBounds( allPoints );
-
-	/** Fits the section shown, or the whole track, in view. */
-	const fit = () =>
-		map.fitBounds( sectionBounds ?? bounds, { padding: [ 16, 16 ] } );
-
-	fit();
-
-	/**
-	 * Adds a marker with an accessible name.
-	 *
-	 * @param {L.LatLngExpression} at   Position.
-	 * @param {string}             kind CSS modifier: start, finish or waypoint.
-	 * @param {string}             name Accessible name.
-	 * @return {L.Marker} The marker.
-	 */
-	const addMarker = ( at, kind, name ) =>
-		L.marker( at, {
-			icon:
-				settings.markers === 'pins'
-					? L.divIcon( {
-							className: `spr-routes-pin spr-routes-pin--${ kind }`,
-							iconSize: [ 24, 32 ],
-							iconAnchor: [ 12, 32 ],
-							popupAnchor: [ 0, -30 ],
-						} )
-					: L.divIcon( {
-							className: `spr-routes-marker spr-routes-marker--${ kind }`,
-							iconSize: [ 18, 18 ],
-						} ),
-			title: name,
-			alt: name,
-			keyboard: kind === 'waypoint',
-		} ).addTo( map );
-
-	const first = allPoints[ 0 ];
-	const last = allPoints[ allPoints.length - 1 ];
-
-	if ( first && last ) {
-		addMarker( first, 'start', strings.start ?? 'Start' );
-		addMarker( last, 'finish', strings.finish ?? 'Finish' );
-	}
-
-	for ( const waypoint of track.waypoints ) {
-		const name = waypoint.name || ( strings.waypoint ?? 'Waypoint' );
-		// The popup is a text node, so names from the file are never read as HTML.
-		const content = document.createElement( 'span' );
-
-		content.textContent = name;
-		addMarker( [ waypoint.lat, waypoint.lon ], 'waypoint', name ).bindPopup(
-			content
-		);
-	}
-
 	// Reset view.
 	buttonControl(
 		'topleft',
 		strings.resetView ?? 'Reset map view',
 		'reset',
-		fit
+		onReset
 	).control.addTo( map );
 
 	// Full screen and, inside it, a button to show or hide the chart panel.
@@ -580,6 +357,353 @@ export function createLeafletMap(
 		);
 	}
 
+	// Units button: switches this map between metric and imperial.
+	/** @type {HTMLButtonElement | undefined} */
+	let unitsButton;
+
+	if ( settings.unitSwitch && onUnitsToggle ) {
+		const bar = L.DomUtil.create( 'div', 'leaflet-bar spr-routes-control' );
+
+		unitsButton = L.DomUtil.create(
+			'button',
+			'spr-routes-control__button spr-routes-control__button--units',
+			bar
+		);
+		unitsButton.type = 'button';
+		unitsButton.textContent = strings.unitSwitchText ?? 'km / mi';
+		// The name starts with the visible text, so speech input reaches it (WCAG 2.5.3, CR-12).
+		unitsButton.title =
+			strings.unitSwitch ?? 'km / mi: show distances in miles and feet';
+		unitsButton.setAttribute( 'aria-label', unitsButton.title );
+		unitsButton.setAttribute( 'aria-pressed', String( unit === 'mi' ) );
+		L.DomEvent.disableClickPropagation( bar );
+		L.DomEvent.on( unitsButton, 'click', onUnitsToggle );
+
+		const Control = L.Control.extend( { onAdd: () => bar } );
+
+		new Control( { position: 'topleft' } ).addTo( map );
+	}
+
+	return {
+		map,
+		setUnits: ( next ) => {
+			unit = next;
+			unitsButton?.setAttribute(
+				'aria-pressed',
+				String( unit === 'mi' )
+			);
+			showScale();
+		},
+	};
+}
+
+/**
+ * Adds a start, finish or waypoint marker with an accessible name.
+ *
+ * @param {L.Map|L.LayerGroup} layer Where to add it.
+ * @param {'dots'|'pins'}      style Marker style setting.
+ * @param {L.LatLngExpression} at    Position.
+ * @param {string}             kind  CSS modifier: start, finish or waypoint.
+ * @param {string}             name  Accessible name.
+ * @return {L.Marker} The marker.
+ */
+function addMarker( layer, style, at, kind, name ) {
+	return L.marker( at, {
+		icon:
+			style === 'pins'
+				? L.divIcon( {
+						className: `spr-routes-pin spr-routes-pin--${ kind }`,
+						iconSize: [ 24, 32 ],
+						iconAnchor: [ 12, 32 ],
+						popupAnchor: [ 0, -30 ],
+					} )
+				: L.divIcon( {
+						className: `spr-routes-marker spr-routes-marker--${ kind }`,
+						iconSize: [ 18, 18 ],
+					} ),
+		title: name,
+		alt: name,
+		keyboard: kind === 'waypoint',
+	} ).addTo( layer );
+}
+
+/**
+ * Options for drawing one ride.
+ *
+ * @typedef {Object} RideLayerOptions
+ * @property {Track}                                                                       track             Parsed track (segments and waypoints).
+ * @property {{settings: ViewerSettings, strings: Record<string, string>, locale: string}} config            Settings, text and language.
+ * @property {Profile}                                                                     [profile]         Route profile, for distance markers, arrows and track hover.
+ * @property {Gradients|null}                                                              [gradients]       Gradients, for colouring the track.
+ * @property {BandScale|null}                                                              [bands]           The ride's bands, for colouring the track.
+ * @property {boolean}                                                                     [showGradient]    Whether gradient display starts on.
+ * @property {(index: number) => void}                                                     [onTrackPosition] Called with a point index when the pointer or a tap is on the track.
+ * @property {string}                                                                      [colourClass]     CSS class giving the ride its Trip overview colour; without it the track colour setting is used.
+ * @property {boolean}                                                                     [ends]            Whether to mark the ride's start and finish (default true).
+ */
+
+/**
+ * One ride drawn on a map.
+ *
+ * @typedef {Object} RideLayer
+ * @property {() => L.LatLngBounds}                        view         The section shown, or the whole ride.
+ * @property {(on: boolean) => void}                       setGradient  Switches the gradient colours on or off (when the track is coloured).
+ * @property {(section: Section|null) => void}             showSection  Draws a stretch of the ride over the rest, drawn fainter; null shows the whole ride.
+ * @property {(unit: 'km'|'mi') => void}                   setUnits     Redraws the distance markers in another unit.
+ * @property {(point: {lat: number, lon: number}) => void} showPosition Moves the position dot.
+ * @property {() => void}                                  remove       Takes the ride off the map.
+ */
+
+/**
+ * Draws one ride: its track, markers, distance markers and arrows, the
+ * position dot, the zoomed section and two-way hover.
+ *
+ * @param {L.Map}            map     The map.
+ * @param {HTMLElement}      host    The map's element.
+ * @param {RideLayerOptions} options What to draw.
+ * @param {'km'|'mi'}        unit    Distance unit of the markers at first.
+ * @return {RideLayer} The ride on the map.
+ */
+export function drawRide(
+	map,
+	host,
+	{
+		track,
+		config,
+		profile,
+		gradients,
+		bands,
+		showGradient = false,
+		onTrackPosition,
+		colourClass,
+		ends = true,
+	},
+	unit
+) {
+	const { settings, strings } = config;
+	// A Trip overview ride gets its colour from CSS (design note, Q5).
+	const colour = colourClass
+		? { className: `spr-routes-ride-line ${ colourClass }` }
+		: { color: settings.color, className: '' };
+
+	// The track, one line per segment.
+	/** @type {L.LatLngExpression[]} */
+	const allPoints = [];
+
+	// The plain track, and (when the track is coloured) the gradient-coloured
+	// one; the gradient toggle shows one or the other.
+	const plainTrack = L.layerGroup();
+	const colouredTrack = L.layerGroup();
+	const colourTrack = settings.gradientTrack && gradients && bands && profile;
+	let offset = 0;
+
+	for ( const segment of track.segments ) {
+		const latLngs = segment.map( ( point ) =>
+			L.latLng( point.lat, point.lon )
+		);
+
+		// One at a time: spreading a long segment into push() overflows the call
+		// stack above about 120,000 points, and uploads allow 200,000.
+		for ( const latLng of latLngs ) {
+			allPoints.push( latLng );
+		}
+
+		L.polyline( latLngs, {
+			...colour,
+			weight: settings.width,
+			interactive: false,
+			className: `spr-routes-track-base ${ colour.className }`,
+		} ).addTo( plainTrack );
+
+		if ( colourTrack ) {
+			// One line per run of the same gradient band, within this segment.
+			const indices = segment.map( ( _point, index ) => offset + index );
+
+			for ( const run of bandRuns(
+				gradients.perPoint,
+				indices,
+				bands.bandOf
+			) ) {
+				L.polyline(
+					run.indices.map(
+						( index ) =>
+							/** @type {L.LatLng} */ (
+								latLngs[ index - offset ]
+							)
+					),
+					{
+						weight: settings.width,
+						interactive: false,
+						className: `spr-routes-track spr-routes-track--${ run.band } spr-routes-track-base`,
+					}
+				).addTo( colouredTrack );
+			}
+		}
+
+		offset += segment.length;
+	}
+
+	// While zoomed, the section is drawn again on top of the track, which CSS
+	// makes fainter (drag to zoom, decision Q2).
+	const sectionTrack = L.layerGroup();
+	/** @type {Section|null} */
+	let shownSection = null;
+	/** @type {L.LatLngBounds|null} */
+	let sectionBounds = null;
+	let gradientOn = showGradient;
+	/** @type {L.CircleMarker | undefined} */
+	let dot;
+
+	/** Draws the section shown, if any, over the track. */
+	const drawSection = () => {
+		sectionTrack.clearLayers();
+		sectionTrack.remove();
+		sectionBounds = null;
+		host.classList.toggle(
+			'spr-routes-viewer__map--section',
+			Boolean( shownSection )
+		);
+
+		if ( ! shownSection || ! profile ) {
+			return;
+		}
+
+		/** @type {L.LatLng[]} */
+		const covered = [];
+
+		for ( const piece of sectionPieces( profile.points, shownSection ) ) {
+			/**
+			 * The piece's positions for some of its points, with its exact
+			 * start and end added where they belong.
+			 *
+			 * @param {number[]} indices Points of the piece.
+			 * @param {boolean}  first   Whether to start at the piece's start.
+			 * @param {boolean}  last    Whether to end at the piece's end.
+			 * @return {L.LatLng[]} Positions.
+			 */
+			const line = ( indices, first, last ) => {
+				const positions = indices.map( ( index ) => {
+					const point = /** @type {{lat: number, lon: number}} */ (
+						profile.points[ index ]
+					);
+
+					return L.latLng( point.lat, point.lon );
+				} );
+
+				if ( first ) {
+					positions.unshift(
+						L.latLng( piece.start.lat, piece.start.lon )
+					);
+				}
+
+				if ( last ) {
+					positions.push( L.latLng( piece.end.lat, piece.end.lon ) );
+				}
+
+				return positions;
+			};
+
+			const runs =
+				colourTrack && gradientOn && piece.indices.length > 0
+					? [
+							...bandRuns(
+								gradients.perPoint,
+								piece.indices,
+								bands.bandOf
+							),
+						]
+					: [];
+
+			if ( runs.length > 0 ) {
+				runs.forEach( ( run, position ) =>
+					L.polyline(
+						line(
+							run.indices,
+							position === 0,
+							position === runs.length - 1
+						),
+						{
+							weight: settings.width,
+							interactive: false,
+							className: `spr-routes-track spr-routes-track--${ run.band } spr-routes-track-section`,
+						}
+					).addTo( sectionTrack )
+				);
+			} else {
+				L.polyline( line( piece.indices, true, true ), {
+					...colour,
+					weight: settings.width,
+					interactive: false,
+					className: `spr-routes-track-section ${ colour.className }`,
+				} ).addTo( sectionTrack );
+			}
+
+			for ( const position of line( piece.indices, true, true ) ) {
+				covered.push( position );
+			}
+		}
+
+		sectionBounds = covered.length > 0 ? L.latLngBounds( covered ) : null;
+		sectionTrack.addTo( map );
+		// The position dot stays on top of the redrawn section.
+		dot?.bringToFront();
+	};
+
+	/**
+	 * Shows the coloured track when gradient display is on and the track is coloured.
+	 *
+	 * @param {boolean} on Whether gradient display is on.
+	 */
+	const showTrack = ( on ) => {
+		const coloured = Boolean( colourTrack ) && on;
+
+		gradientOn = on;
+		( coloured ? plainTrack : colouredTrack ).remove();
+		( coloured ? colouredTrack : plainTrack ).addTo( map );
+		drawSection();
+	};
+
+	showTrack( showGradient );
+
+	const bounds = L.latLngBounds( allPoints );
+
+	// Start, finish and waypoints.
+	const pins = L.layerGroup().addTo( map );
+	const first = allPoints[ 0 ];
+	const last = allPoints[ allPoints.length - 1 ];
+
+	if ( ends && first && last ) {
+		addMarker(
+			pins,
+			settings.markers,
+			first,
+			'start',
+			strings.start ?? 'Start'
+		);
+		addMarker(
+			pins,
+			settings.markers,
+			last,
+			'finish',
+			strings.finish ?? 'Finish'
+		);
+	}
+
+	for ( const waypoint of track.waypoints ) {
+		const name = waypoint.name || ( strings.waypoint ?? 'Waypoint' );
+		// The popup is a text node, so names from the file are never read as HTML.
+		const content = document.createElement( 'span' );
+
+		content.textContent = name;
+		addMarker(
+			pins,
+			settings.markers,
+			[ waypoint.lat, waypoint.lon ],
+			'waypoint',
+			name
+		).bindPopup( content );
+	}
+
 	// Distance markers and direction arrows, redrawn for each zoom level and
 	// only where the map shows them.
 	const marks = L.layerGroup().addTo( map );
@@ -605,14 +729,14 @@ export function createLeafletMap(
 		const visible = map.getBounds().pad( 0.2 );
 		const unitMetres = unit === 'km' ? 1000 : METRES_PER_MILE;
 		// Places arrows must keep clear of: the start, the finish and every marker shown.
-		const ends = [
+		const endPoints = [
 			profile.points[ 0 ],
 			profile.points[ profile.points.length - 1 ],
 		].flatMap( ( point ) =>
 			point ? [ map.latLngToLayerPoint( [ point.lat, point.lon ] ) ] : []
 		);
 		/** @type {L.Point[]} */
-		const taken = [ ...ends ];
+		const taken = [ ...endPoints ];
 
 		if ( settings.distanceMarkers ) {
 			for ( const marker of distanceMarkers(
@@ -682,18 +806,18 @@ export function createLeafletMap(
 	};
 
 	map.on( 'zoomend moveend', drawMarks );
-	drawMarks();
+	// Now if the map already shows somewhere, or once it is first fitted.
+	map.whenReady( drawMarks );
 
 	// Two-way hover: the pointer (or a tap) near the track moves the chart.
+	/** @type {Array<[string, L.LeafletEventHandlerFn]>} */
+	const hoverHandlers = [];
+
 	if ( profile && onTrackPosition ) {
 		const segments = profile.points.map( ( point ) => point.segment );
 		/** @type {Array<{x: number, y: number}> | null} */
 		let pixels = null;
 		let pending = false;
-
-		map.on( 'zoomend viewreset', () => {
-			pixels = null;
-		} );
 
 		/**
 		 * Reports the route point nearest a map position, if it is near the track.
@@ -713,62 +837,56 @@ export function createLeafletMap(
 			}
 		};
 
-		map.on( 'mousemove', ( event ) => {
-			if ( pending ) {
-				return;
-			}
+		hoverHandlers.push(
+			[
+				'zoomend viewreset',
+				() => {
+					pixels = null;
+				},
+			],
+			[
+				'mousemove',
+				( event ) => {
+					if ( pending ) {
+						return;
+					}
 
-			// At most once per frame, however fast the mouse moves.
-			pending = true;
-			requestAnimationFrame( () => {
-				pending = false;
-				report( event.layerPoint, HOVER_PIXELS );
-			} );
-		} );
-		map.on( 'click', ( event ) => report( event.layerPoint, TAP_PIXELS ) );
-	}
-
-	// Units button: switches this map between metric and imperial.
-	/** @type {HTMLButtonElement | undefined} */
-	let unitsButton;
-
-	if ( settings.unitSwitch && onUnitsToggle ) {
-		const bar = L.DomUtil.create( 'div', 'leaflet-bar spr-routes-control' );
-
-		unitsButton = L.DomUtil.create(
-			'button',
-			'spr-routes-control__button spr-routes-control__button--units',
-			bar
+					// At most once per frame, however fast the mouse moves.
+					pending = true;
+					requestAnimationFrame( () => {
+						pending = false;
+						report(
+							/** @type {L.LeafletMouseEvent} */ ( event )
+								.layerPoint,
+							HOVER_PIXELS
+						);
+					} );
+				},
+			],
+			[
+				'click',
+				( event ) =>
+					report(
+						/** @type {L.LeafletMouseEvent} */ ( event ).layerPoint,
+						TAP_PIXELS
+					),
+			]
 		);
-		unitsButton.type = 'button';
-		unitsButton.textContent = strings.unitSwitchText ?? 'km / mi';
-		// The name starts with the visible text, so speech input reaches it (WCAG 2.5.3, CR-12).
-		unitsButton.title =
-			strings.unitSwitch ?? 'km / mi: show distances in miles and feet';
-		unitsButton.setAttribute( 'aria-label', unitsButton.title );
-		unitsButton.setAttribute( 'aria-pressed', String( unit === 'mi' ) );
-		L.DomEvent.disableClickPropagation( bar );
-		L.DomEvent.on( unitsButton, 'click', onUnitsToggle );
 
-		const Control = L.Control.extend( { onAdd: () => bar } );
-
-		new Control( { position: 'topleft' } ).addTo( map );
+		for ( const [ type, handler ] of hoverHandlers ) {
+			map.on( type, handler );
+		}
 	}
 
 	return {
+		view: () => sectionBounds ?? bounds,
 		setGradient: showTrack,
 		showSection: ( section ) => {
 			shownSection = section;
 			drawSection();
-			fit();
 		},
 		setUnits: ( next ) => {
 			unit = next;
-			unitsButton?.setAttribute(
-				'aria-pressed',
-				String( unit === 'mi' )
-			);
-			showScale();
 			drawMarks();
 		},
 		showPosition: ( point ) => {
@@ -786,8 +904,284 @@ export function createLeafletMap(
 				fillColor: settings.color,
 				fillOpacity: 1,
 				interactive: false,
-				className: 'spr-routes-position',
+				className: colourClass
+					? `spr-routes-position spr-routes-ride-dot ${ colourClass }`
+					: 'spr-routes-position',
 			} ).addTo( map );
+		},
+		remove: () => {
+			for ( const layer of [
+				plainTrack,
+				colouredTrack,
+				sectionTrack,
+				pins,
+				marks,
+			] ) {
+				layer.remove();
+			}
+
+			dot?.remove();
+			host.classList.remove( 'spr-routes-viewer__map--section' );
+			map.off( 'zoomend moveend', drawMarks );
+
+			for ( const [ type, handler ] of hoverHandlers ) {
+				map.off( type, handler );
+			}
+		},
+	};
+}
+
+/**
+ * Creates the Leaflet map for a viewer: the map with one ride on it.
+ *
+ * @param {HTMLElement} host    Element to draw the map into.
+ * @param {HTMLElement} root    The whole viewer (made full screen).
+ * @param {MapOptions}  options Map options.
+ * @return {ViewerMap} The map.
+ * @throws {Error} If Leaflet cannot create the map in its host element.
+ */
+export function createLeafletMap( host, root, options ) {
+	const { config } = options;
+	/** Fits the section shown, or the whole track, in view. */
+	const fit = () => map.fitBounds( ride.view(), { padding: [ 16, 16 ] } );
+	const base = createBaseMap( host, root, config, {
+		onReset: () => fit(),
+		onUnitsToggle: options.onUnitsToggle,
+	} );
+	const { map } = base;
+	const ride = drawRide( map, host, options, config.settings.distanceUnit );
+
+	fit();
+
+	return {
+		setGradient: ride.setGradient,
+		showSection: ( section ) => {
+			ride.showSection( section );
+			fit();
+		},
+		setUnits: ( unit ) => {
+			base.setUnits( unit );
+			ride.setUnits( unit );
+		},
+		showPosition: ride.showPosition,
+	};
+}
+
+/**
+ * A ride of a Trip overview map, as the map draws it.
+ *
+ * @typedef {Object} OverviewRide
+ * @property {Track}   track   Parsed track.
+ * @property {Profile} profile Its profile.
+ */
+
+/**
+ * Trip overview map options.
+ *
+ * @typedef {Object} OverviewMapOptions
+ * @property {OverviewConfig}           config          The overview's configuration.
+ * @property {Array<OverviewRide|null>} rides           Each ride, or null if it couldn't be read.
+ * @property {(index: number) => void}  onPick          Called when a reader clicks a ride's line or number.
+ * @property {() => void}               [onUnitsToggle] Called when the units button is pressed.
+ */
+
+/**
+ * What the picked ride needs drawn.
+ *
+ * @typedef {Object} PickedRide
+ * @property {Track}                   track           Parsed track.
+ * @property {RideAnalysis}            ride            Profile, gradients and bands.
+ * @property {boolean}                 showGradient    Whether gradient display starts on.
+ * @property {(index: number) => void} onTrackPosition Two-way hover.
+ */
+
+/**
+ * A Trip overview map.
+ *
+ * @typedef {Object} OverviewMap
+ * @property {(index: number, picked: PickedRide) => ViewerMap} pick     Shows one ride in full, the others fainter; returns the map as that ride's panel sees it.
+ * @property {() => void}                                       showAll  Shows every ride again.
+ * @property {(unit: 'km'|'mi') => void}                        setUnits Shows distances in another unit.
+ */
+
+/**
+ * Creates a Trip overview map: every ride in its own colour and numbered,
+ * the trip's start and finish, and the picked ride drawn in full
+ * (trip overview design note, sections 2 and 4).
+ *
+ * @param {HTMLElement}        host    Element to draw the map into.
+ * @param {HTMLElement}        root    The whole overview (made full screen).
+ * @param {OverviewMapOptions} options Map options.
+ * @return {OverviewMap} The map.
+ * @throws {Error} If Leaflet cannot create the map in its host element.
+ */
+export function createOverviewMap( host, root, options ) {
+	const { config, rides, onPick } = options;
+	const { settings, strings } = config;
+	let unit = settings.distanceUnit;
+	/** @type {{index: number, layer: RideLayer}|null} */
+	let picked = null;
+	/** Fits the picked ride (or its section), or the whole trip. */
+	const fit = () =>
+		map.fitBounds( picked ? picked.layer.view() : tripBounds, {
+			padding: [ 16, 16 ],
+		} );
+	const base = createBaseMap( host, root, config, {
+		onReset: () => fit(),
+		onUnitsToggle: options.onUnitsToggle,
+	} );
+	const { map } = base;
+	/** @type {L.LatLng[]} */
+	const tripPoints = [];
+	/** @type {Array<L.LayerGroup|null>} */
+	const lines = rides.map( ( ride, index ) => {
+		if ( ! ride ) {
+			return null;
+		}
+
+		const slot = `spr-routes-ride--${ colourSlot( index ) }`;
+		const group = L.layerGroup();
+		/**
+		 * Picks this ride, and keeps the click from reaching the map below.
+		 *
+		 * @param {L.LeafletEvent} event Leaflet's click event.
+		 */
+		const pick = ( event ) => {
+			L.DomEvent.stopPropagation( event );
+			onPick( index );
+		};
+
+		// Thinned while the whole trip is shown (design note, section 4).
+		for ( const segment of thinSegments(
+			ride.track.segments,
+			OVERVIEW_POINTS
+		) ) {
+			const latLngs = segment.map( ( point ) =>
+				L.latLng( point.lat, point.lon )
+			);
+
+			for ( const latLng of latLngs ) {
+				tripPoints.push( latLng );
+			}
+
+			L.polyline( latLngs, {
+				weight: settings.width,
+				className: `spr-routes-overview-line spr-routes-ride-line ${ slot }`,
+			} )
+				.on( 'click', pick )
+				.addTo( group );
+		}
+
+		// The ride's number at its start; the list holds the same number, so
+		// colour is never the only cue (WCAG 1.4.1).
+		const start = ride.profile.points[ 0 ];
+
+		if ( start ) {
+			const label = document.createElement( 'span' );
+			const name = fill( strings.rideNumber ?? '{number}', {
+				number: String( index + 1 ),
+			} );
+
+			label.textContent = String( index + 1 );
+			// Up and to the right of the start, so the trip's start marker
+			// stays visible; kept on the map while its ride is picked.
+			L.marker( [ start.lat, start.lon ], {
+				icon: L.divIcon( {
+					className: `spr-routes-ride-label ${ slot }`,
+					html: label,
+					iconSize: [ 22, 22 ],
+					iconAnchor: [ -4, 26 ],
+				} ),
+				title: name,
+				keyboard: false,
+				zIndexOffset: 1000,
+			} )
+				.on( 'click', pick )
+				.addTo( map );
+		}
+
+		return group.addTo( map );
+	} );
+	const tripBounds = L.latLngBounds( tripPoints );
+	const ends = tripEnds( rides.map( ( ride ) => ride?.profile ?? null ) );
+
+	// The trip's start and finish, not each ride's (design note, section 2).
+	if ( ends ) {
+		addMarker(
+			map,
+			settings.markers,
+			[ ends.start.lat, ends.start.lon ],
+			'start',
+			strings.start ?? 'Start'
+		);
+		addMarker(
+			map,
+			settings.markers,
+			[ ends.finish.lat, ends.finish.lon ],
+			'finish',
+			strings.finish ?? 'Finish'
+		);
+	}
+
+	fit();
+
+	/** Takes the picked ride off the map and shows its line again. */
+	const unpick = () => {
+		if ( picked ) {
+			picked.layer.remove();
+			lines[ picked.index ]?.addTo( map );
+			picked = null;
+		}
+
+		host.classList.remove( 'spr-routes-overview__map--picked' );
+	};
+
+	return {
+		pick: ( index, { track, ride, showGradient, onTrackPosition } ) => {
+			unpick();
+			// Its own line goes, so clicks near it reach the map for two-way hover.
+			lines[ index ]?.remove();
+			host.classList.add( 'spr-routes-overview__map--picked' );
+
+			const layer = drawRide(
+				map,
+				host,
+				{
+					track,
+					config,
+					profile: ride.profile,
+					gradients: ride.gradients,
+					bands: ride.bands,
+					showGradient,
+					onTrackPosition,
+					colourClass: `spr-routes-ride--${ colourSlot( index ) }`,
+					ends: false,
+				},
+				unit
+			);
+
+			picked = { index, layer };
+			fit();
+
+			return {
+				setGradient: layer.setGradient,
+				showSection: ( section ) => {
+					layer.showSection( section );
+					fit();
+				},
+				// The overview owns the units, so its panel never switches them.
+				setUnits: () => {},
+				showPosition: layer.showPosition,
+			};
+		},
+		showAll: () => {
+			unpick();
+			fit();
+		},
+		setUnits: ( next ) => {
+			unit = next;
+			base.setUnits( unit );
+			picked?.layer.setUnits( unit );
 		},
 	};
 }

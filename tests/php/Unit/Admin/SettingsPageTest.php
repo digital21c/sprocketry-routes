@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Admin\SettingsForms;
 use Sprocketry\Routes\Admin\SettingsHandler;
 use Sprocketry\Routes\Admin\SettingsPage;
@@ -36,6 +37,7 @@ use Sprocketry\Routes\Tiles\Providers;
  * settings page (settings release criteria 1, 11, 18, 20, 22 and 24).
  */
 #[CoversClass( SettingsPage::class )]
+#[UsesClass( Labels::class )]
 #[CoversClass( SettingsForms::class )]
 #[UsesClass( SettingsHandler::class )]
 #[UsesClass( SettingsResult::class )]
@@ -247,7 +249,7 @@ final class SettingsPageTest extends TestCase {
 			self::assertTrue( $labelled, "Control {$id} has a label." );
 		}
 
-		self::assertStringContainsString( 'Built-in default: #00ff00', $html );
+		self::assertStringContainsString( 'Built-in default: #8b008b', $html );
 		self::assertStringContainsString( 'Built-in default: Ctrl + scroll to zoom, two fingers to move (recommended)', $html );
 		self::assertStringContainsString( 'id="spr-routes-display-chart" name="chart" value="1"', $html, 'Chart is off site-wide, so its box is not ticked.' );
 		self::assertStringNotContainsString( 'id="spr-routes-display-chart" name="chart" value="1" checked', $html );

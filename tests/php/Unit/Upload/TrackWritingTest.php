@@ -237,6 +237,9 @@ final class TrackWritingTest extends TestCase {
 	public function the_minimal_shortcode_names_only_category_and_file(): void {
 		self::assertSame( '[gpx-view category="GPX Cycling Taiwan" gpx-file="a.gpx"]', NameRules::minimal_shortcode( 'GPX Cycling Taiwan', 'gpx-cycling-taiwan', 'a.gpx' ) );
 		self::assertSame( '[gpx-view category="say-hi" gpx-file="a.gpx"]', NameRules::minimal_shortcode( 'Say "hi"', 'say-hi', 'a.gpx' ) );
+		// The Trip overview's shortcode names only the category (trip overview criterion 12).
+		self::assertSame( '[gpx-view category="GPX Cycling Taiwan"]', NameRules::overview_shortcode( 'GPX Cycling Taiwan', 'gpx-cycling-taiwan' ) );
+		self::assertSame( '[gpx-view category="say-hi"]', NameRules::overview_shortcode( 'Say [hi]', 'say-hi' ) );
 	}
 
 	/**

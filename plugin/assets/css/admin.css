@@ -6,7 +6,7 @@
 
 /* The preview chart uses the viewer's colours, which are defined on the viewer itself. */
 .spr-routes-admin {
-	--spr-routes-track-color: #0f0;
+	--spr-routes-track-color: #8b008b;
 	--spr-routes-border: #c3c4c7;
 	--spr-routes-grid: #e5e5e5;
 	--spr-routes-text: #1e1e1e;
@@ -88,6 +88,23 @@
 
 .spr-routes-admin__library {
 	margin-bottom: 1.5em;
+}
+
+/* The shortcode reference: a heading that opens and closes the section. */
+.spr-routes-admin__reference summary {
+	cursor: pointer;
+}
+
+.spr-routes-admin__reference summary h2 {
+	display: inline;
+}
+
+.spr-routes-admin__reference-table {
+	margin-bottom: 1em;
+}
+
+.spr-routes-admin__reference-table th[scope="row"] {
+	white-space: nowrap;
 }
 
 /* The original track drawn under the reduced one in the chart. */

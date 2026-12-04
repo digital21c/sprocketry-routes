@@ -36,7 +36,7 @@ final class SchemaTest extends TestCase {
 
 		self::assertSame(
 			array(
-				'color'              => '#00ff00',
+				'color'              => '#8b008b',
 				'width'              => 5,
 				'map-height'         => 400,
 				'tiles'              => 'osm',

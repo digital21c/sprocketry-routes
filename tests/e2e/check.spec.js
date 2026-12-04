@@ -83,8 +83,9 @@ test.describe( 'shortcode check page', () => {
 		await expect( rowsOf( page, 'Bare shortcode' ) ).toContainText(
 			'Note: A [gpx-view] shortcode with no attributes'
 		);
-		await expect( rowsOf( page, 'List mode' ) ).toContainText(
-			'Note: This list of download links will be replaced'
+		// A Trip overview with a colour (trip overview, criterion 11).
+		await expect( rowsOf( page, 'Trip beside a map' ) ).toContainText(
+			'Warning: The color attribute has no effect on a trip overview'
 		);
 		await expect( rowsOf( page, 'Draft with a problem' ) ).toContainText(
 			'Warning: The shortcode attribute width="0" is not valid'

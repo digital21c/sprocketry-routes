@@ -43,8 +43,8 @@ final class Schema {
 		$default_tiles = in_array( Providers::DEFAULT, $provider_keys, true ) ? Providers::DEFAULT : (string) reset( $provider_keys );
 
 		$settings = array(
-			// Default colour and width keep existing posts looking the same (decision Q1).
-			Setting::colour( 'color', '#00ff00' ),
+			// Dark magenta stands out on OpenStreetMap and passes WCAG 1.4.11 (product manager, 2026-12-04).
+			Setting::colour( 'color', '#8b008b' ),
 			Setting::integer( 'width', 5, 1, 20 ),
 			Setting::integer( 'map-height', 400, 150, 1200 ),
 			Setting::choice( 'tiles', $default_tiles, $provider_keys ),

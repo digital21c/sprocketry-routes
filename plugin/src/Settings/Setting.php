@@ -136,7 +136,7 @@ final class Setting {
 	 */
 	public function allowed_values(): string {
 		return match ( $this->type ) {
-			self::TYPE_COLOUR  => __( 'a colour such as #00ff00', 'sprocketry-routes' ),
+			self::TYPE_COLOUR  => __( 'a colour such as #8b008b', 'sprocketry-routes' ),
 			self::TYPE_INTEGER => sprintf(
 				/* translators: 1: smallest allowed number, 2: largest allowed number. */
 				__( 'a whole number from %1$d to %2$d', 'sprocketry-routes' ),

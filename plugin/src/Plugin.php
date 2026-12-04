@@ -32,6 +32,7 @@ use Sprocketry\Routes\Settings\SiteSettings;
 use Sprocketry\Routes\Settings\Store;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Shortcode\MapInspector;
+use Sprocketry\Routes\Shortcode\RidePosts;
 use Sprocketry\Routes\Upload\TrackPayloadReader;
 use Sprocketry\Routes\Upload\TrackStore;
 use Sprocketry\Routes\Upload\UploadService;
@@ -55,7 +56,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.9.0';
+	public const VERSION = '0.10.0';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -111,7 +112,8 @@ final class Plugin {
 			new ViewerRenderer(),
 			$assets,
 			static fn (): bool => self::current_user_is_editor(),
-			static fn (): string => wp_unique_id( 'spr-routes-viewer-' )
+			static fn (): string => wp_unique_id( 'spr-routes-viewer-' ),
+			static fn (): RidePosts => RidePosts::for_site()
 		) )->register();
 
 		$controller = new UploadController(

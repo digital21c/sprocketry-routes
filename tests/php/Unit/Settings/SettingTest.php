@@ -238,7 +238,7 @@ final class SettingTest extends TestCase {
 	 */
 	#[Test]
 	public function it_describes_allowed_values(): void {
-		self::assertSame( 'a colour such as #00ff00', Setting::colour( 'color', '#00ff00' )->allowed_values() );
+		self::assertSame( 'a colour such as #8b008b', Setting::colour( 'color', '#00ff00' )->allowed_values() );
 		self::assertSame( 'a whole number from 1 to 20', Setting::integer( 'width', 5, 1, 20 )->allowed_values() );
 		self::assertSame( 'one of: km, mi', Setting::choice( 'distance-unit', 'km', array( 'km', 'mi' ) )->allowed_values() );
 		self::assertSame( 'yes or no', Setting::switch( 'chart', true )->allowed_values() );

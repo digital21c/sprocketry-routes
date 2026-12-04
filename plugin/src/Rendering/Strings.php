@@ -75,6 +75,23 @@ final class Strings {
 			'zoomShowing'         => __( 'Showing {from} to {to} of {total}.', 'sprocketry-routes' ),
 			/* translators: Announced to screen readers after zooming out to the whole route. */
 			'zoomWhole'           => __( 'Showing the whole route.', 'sprocketry-routes' ),
+			/* translators: Label of a ride on a Trip overview map, e.g. "Ride 3". {number} is the ride's number. */
+			'rideNumber'          => __( 'Ride {number}', 'sprocketry-routes' ),
+			/* translators: A ride's figures in a Trip overview's list. {distance} is a length; {gain} a height with unit, e.g. "42.8 km · +338 m". */
+			'rideFigures'         => __( '{distance} · +{gain}', 'sprocketry-routes' ),
+			/* translators: Totals of a Trip overview. {rides} is a number of rides; {distance} a length; {gain} a height with unit. */
+			'tripTotals'          => __( 'Rides: {rides} · Distance: {distance} · Climbing: {gain}', 'sprocketry-routes' ),
+			/* translators: Text of the button that shows every ride of a Trip overview again. */
+			'allRides'            => __( 'All rides', 'sprocketry-routes' ),
+			'allRidesHint'        => __( 'Show every ride on the map', 'sprocketry-routes' ),
+			'chooseRide'          => __( 'Choose a ride to see its elevation profile.', 'sprocketry-routes' ),
+			/* translators: Announced to screen readers when a ride is picked. {number} is its number; {name} its name. */
+			'ridePicked'          => __( 'Showing ride {number}: {name}.', 'sprocketry-routes' ),
+			/* translators: Announced to screen readers when every ride is shown again. */
+			'allRidesShown'       => __( 'Showing all rides.', 'sprocketry-routes' ),
+			'rideUnavailable'     => __( 'Route not available', 'sprocketry-routes' ),
+			/* translators: Shown to editors when one ride of a Trip overview can't be read. {name} is the ride's name; {reason} a technical explanation. */
+			'rideInvalidFile'     => __( 'The GPX file of {name} could not be read: {reason}', 'sprocketry-routes' ),
 			/* translators: Screen-reader name of a distance marker on the map, e.g. "10 km". */
 			'markerLabel'         => __( '{distance} along the route', 'sprocketry-routes' ),
 			/* translators: Accessible name of the units button; it must start with the button's visible text ("km / mi" below) so speech input can reach it (WCAG 2.5.3). */

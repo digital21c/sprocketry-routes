@@ -32,6 +32,8 @@ use Sprocketry\Routes\Settings\Setting;
 use Sprocketry\Routes\Shortcode\GpxViewShortcode;
 use Sprocketry\Routes\Shortcode\Inspection;
 use Sprocketry\Routes\Shortcode\MapInspector;
+use Sprocketry\Routes\Shortcode\RidePosts;
+use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Tests\Unit\TestCase;
 use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Upload\NameRules;
@@ -59,6 +61,8 @@ use Sprocketry\Routes\Upload\NameRules;
 #[UsesClass( SiteSettings::class )]
 #[UsesClass( Format::class )]
 #[UsesClass( NameRules::class )]
+#[UsesClass( RidePosts::class )]
+#[UsesClass( ShortcodeParser::class )]
 final class GpxViewShortcodeTest extends TestCase {
 
 	/**
@@ -83,6 +87,13 @@ final class GpxViewShortcodeTest extends TestCase {
 	private ?SiteSettings $site = null;
 
 	/**
+	 * Published posts the Trip overview's post finder sees.
+	 *
+	 * @var list<array{id: int, title: string, url: string, content: string}>
+	 */
+	private array $posts = array();
+
+	/**
 	 * Creates a library with one file and stubs WordPress lookups.
 	 */
 	protected function setUp(): void {
@@ -94,14 +105,16 @@ final class GpxViewShortcodeTest extends TestCase {
 
 		Functions\when( 'get_term_by' )->alias(
 			static function ( string $field, string $value ): \WP_Term|false {
-				if ( 'taiwan' !== strtolower( $value ) ) {
+				if ( ! in_array( strtolower( $value ), array( 'taiwan', 'empty', 'big' ), true ) ) {
 					return false;
 				}
 
-				return new \WP_Term( (object) array( 'slug' => 'taiwan' ) );
+				return new \WP_Term( (object) array( 'slug' => strtolower( $value ) ) );
 			}
 		);
 		Functions\when( 'get_locale' )->justReturn( 'en_AU' );
+		Functions\when( 'get_the_ID' )->justReturn( 7 );
+		self::stub_shortcode_parser();
 		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );
 		Functions\when( 'wp_enqueue_script' )->justReturn( null );
@@ -130,6 +143,7 @@ final class GpxViewShortcodeTest extends TestCase {
 	 */
 	private function shortcode( bool $is_editor = false ): GpxViewShortcode {
 		$counter = 0;
+		$library = fn (): Library => new Library( $this->base, 'https://example.test/gpx' );
 
 		return new GpxViewShortcode(
 			new MapInspector(
@@ -143,7 +157,8 @@ final class GpxViewShortcodeTest extends TestCase {
 			static function () use ( &$counter ): string {
 				++$counter;
 				return 'spr-routes-viewer-' . $counter;
-			}
+			},
+			fn (): RidePosts => new RidePosts( fn (): array => $this->posts, $library )
 		);
 	}
 
@@ -303,20 +318,105 @@ final class GpxViewShortcodeTest extends TestCase {
 	}
 
 	/**
-	 * List mode shows readers download links, and editors a notice too (upload release criteria 23, 24).
+	 * A category without a file shows the Trip overview map, with the
+	 * viewer's scripts, and each ride's post (trip overview criteria 1, 9).
 	 */
 	#[Test]
-	public function list_mode_shows_download_links(): void {
+	public function a_category_without_a_file_shows_the_trip_overview(): void {
+		$this->posts = array(
+			array(
+				'id'      => 5,
+				'title'   => 'The loop',
+				'url'     => 'https://example.test/loop/',
+				'content' => '[gpx-view category="Taiwan" gpx-file="loop.gpx"]',
+			),
+		);
+
 		$for_reader = $this->shortcode( false )->render( array( 'category' => 'Taiwan' ) );
 		$for_editor = $this->shortcode( true )->render( array( 'category' => 'Taiwan' ) );
 
-		self::assertSame(
-			'<ul class="spr-routes-list"><li class="spr-routes-list__item"><a class="spr-routes-list__link" href="https://example.test/gpx/taiwan/loop.gpx" download="loop.gpx">loop</a></li></ul>',
-			$for_reader
+		self::assertStringStartsWith( '<div class="spr-routes-viewer spr-routes-overview" id="spr-routes-viewer-1"', $for_reader );
+		self::assertStringContainsString( '<span class="spr-routes-overview__name" id="spr-routes-viewer-1-ride-1">loop</span>', $for_reader );
+		self::assertStringContainsString( '<a class="spr-routes-overview__post" href="https://example.test/loop/">The loop</a>', $for_reader );
+		self::assertStringNotContainsString( 'spr-routes-notice', $for_editor, 'Nothing to tell editors.' );
+		self::assertSame( array( Assets::MODULE_ID, Assets::MODULE_ID ), $this->enqueued_modules );
+	}
+
+	/**
+	 * The overview's own post is never linked (trip overview section 4).
+	 */
+	#[Test]
+	public function the_overviews_own_post_is_not_linked(): void {
+		$this->posts = array(
+			array(
+				'id'      => 7,
+				'title'   => 'This trip',
+				'url'     => 'https://example.test/trip/',
+				'content' => '[gpx-view category="Taiwan"] [gpx-view category="Taiwan" gpx-file="loop.gpx"]',
+			),
 		);
-		self::assertStringContainsString( 'replaced by the Trip overview map', $for_editor );
-		self::assertStringContainsString( 'spr-routes-list__link', $for_editor );
-		self::assertSame( array(), $this->enqueued_modules, 'List mode loads no scripts.' );
+
+		self::assertStringNotContainsString( 'spr-routes-overview__post', $this->shortcode()->render( array( 'category' => 'Taiwan' ) ) );
+	}
+
+	/**
+	 * The colour attribute and invalid overrides are reported to editors,
+	 * and readers still see the overview (trip overview criterion 11).
+	 */
+	#[Test]
+	public function overview_problems_are_reported_to_editors_only(): void {
+		$attributes = array(
+			'category'   => 'Taiwan',
+			'color'      => '#ff0000',
+			'map-height' => '5',
+		);
+		$for_reader = $this->shortcode( false )->render( $attributes );
+		$for_editor = $this->shortcode( true )->render( $attributes );
+
+		self::assertStringNotContainsString( 'spr-routes-notice', $for_reader );
+		self::assertStringContainsString( 'spr-routes-overview__list', $for_reader );
+		self::assertStringContainsString( 'The color attribute has no effect on a trip overview', $for_editor );
+		self::assertStringContainsString( 'map-height', $for_editor );
+		self::assertStringContainsString( '--spr-routes-map-height:400px', $for_reader, 'An invalid override falls back.' );
+	}
+
+	/**
+	 * An empty category shows readers nothing and tells editors why, and
+	 * loads no scripts (trip overview criterion 13).
+	 */
+	#[Test]
+	public function an_empty_category_shows_readers_nothing(): void {
+		self::assertSame( '', $this->shortcode( false )->render( array( 'category' => 'Empty' ) ) );
+		self::assertStringContainsString( 'This category has no GPX files yet', $this->shortcode( true )->render( array( 'category' => 'Empty' ) ) );
+		self::assertSame( array(), $this->enqueued_modules );
+	}
+
+	/**
+	 * At most 100 rides are shown, and editors are told (trip overview criterion 13).
+	 */
+	#[Test]
+	public function an_overview_shows_at_most_100_rides(): void {
+		mkdir( $this->base . '/big' );
+
+		try {
+			for ( $ride = 1; $ride <= 101; $ride++ ) {
+				file_put_contents( sprintf( '%s/big/ride-%03d.gpx', $this->base, $ride ), '<gpx/>' );
+			}
+
+			$for_reader = $this->shortcode( false )->render( array( 'category' => 'Big' ) );
+			$for_editor = $this->shortcode( true )->render( array( 'category' => 'Big' ) );
+
+			self::assertSame( 100, substr_count( $for_reader, 'class="spr-routes-overview__ride ' ) );
+			self::assertStringContainsString( 'ride-100', $for_reader );
+			self::assertStringNotContainsString( 'ride-101', $for_reader );
+			self::assertStringContainsString( 'This category has 101 GPX files. A trip overview shows at most 100, so only the first 100 are shown.', $for_editor );
+		} finally {
+			foreach ( (array) glob( $this->base . '/big/*.gpx' ) as $file ) {
+				unlink( (string) $file );
+			}
+
+			rmdir( $this->base . '/big' );
+		}
 	}
 
 	/**

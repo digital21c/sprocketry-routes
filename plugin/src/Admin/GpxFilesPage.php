@@ -133,6 +133,7 @@ final class GpxFilesPage {
 		$this->render_upload();
 		$this->render_protection();
 		( new LibraryTable( $library ) )->render( $categories, ( $this->usage )()->by_file(), ( $this->files )()->deleted() );
+		( new ShortcodeReference() )->render( ( $this->site )(), current_user_can( 'manage_options' ) );
 		printf(
 			'<script type="application/json" class="spr-routes-admin__config">%s</script>',
 			wp_json_encode( $this->config( $categories, $library, $first_file ), ViewerRenderer::JSON_FLAGS )

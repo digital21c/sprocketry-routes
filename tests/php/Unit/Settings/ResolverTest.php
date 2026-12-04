@@ -73,7 +73,7 @@ final class ResolverTest extends TestCase {
 	public function it_uses_built_in_defaults_when_nothing_is_set( mixed $stored ): void {
 		$resolved = self::resolve( $stored, array() );
 
-		self::assertSame( '#00ff00', $resolved->string( 'color' ) );
+		self::assertSame( '#8b008b', $resolved->string( 'color' ) );
 		self::assertSame( 5, $resolved->integer( 'width' ) );
 		self::assertTrue( $resolved->switch( 'chart' ) );
 		self::assertSame( array(), $resolved->problems );
@@ -164,7 +164,7 @@ final class ResolverTest extends TestCase {
 			)
 		);
 
-		self::assertSame( '#00ff00', $resolved->string( 'color' ) );
+		self::assertSame( '#8b008b', $resolved->string( 'color' ) );
 		self::assertSame(
 			array( 'The shortcode attribute "colour" is not recognised and has been ignored. Check its spelling.' ),
 			self::messages( $resolved )
@@ -227,7 +227,7 @@ final class ResolverTest extends TestCase {
 		self::assertSame( '#0000ff', $invalid->string( 'color' ) );
 		self::assertSame(
 			array(
-				'The shortcode attribute color="blue" is not valid (expected a colour such as #00ff00), so the value from preset "trip" is being used.',
+				'The shortcode attribute color="blue" is not valid (expected a colour such as #8b008b), so the value from preset "trip" is being used.',
 				'The shortcode attribute width="99" is not valid (expected a whole number from 1 to 20), so the site-wide value is being used.',
 			),
 			array_map( static fn ( Problem $problem ): string => $problem->message, $invalid->problems )

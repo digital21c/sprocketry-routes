@@ -134,8 +134,30 @@ final class NameRules {
 	 * @return string Shortcode text.
 	 */
 	public static function minimal_shortcode( string $category_name, string $category_slug, string $file_name ): string {
-		$category = 1 === preg_match( '/["\[\]]/', $category_name ) ? $category_slug : $category_name;
+		return sprintf( '[gpx-view category="%s" gpx-file="%s"]', self::category_value( $category_name, $category_slug ), $file_name );
+	}
 
-		return sprintf( '[gpx-view category="%s" gpx-file="%s"]', $category, $file_name );
+	/**
+	 * The minimal shortcode for a category's Trip overview map: category only
+	 * (trip overview design note, Q6).
+	 *
+	 * @param string $category_name Category name (the slug is used if the name contains quotes or brackets).
+	 * @param string $category_slug Category slug.
+	 * @return string Shortcode text.
+	 */
+	public static function overview_shortcode( string $category_name, string $category_slug ): string {
+		return sprintf( '[gpx-view category="%s"]', self::category_value( $category_name, $category_slug ) );
+	}
+
+	/**
+	 * The category as a shortcode writes it: its name, or its slug when the
+	 * name contains characters that would end the attribute or the shortcode.
+	 *
+	 * @param string $category_name Category name.
+	 * @param string $category_slug Category slug.
+	 * @return string The value.
+	 */
+	private static function category_value( string $category_name, string $category_slug ): string {
+		return 1 === preg_match( '/["\[\]]/', $category_name ) ? $category_slug : $category_name;
 	}
 }

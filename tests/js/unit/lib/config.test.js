@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	MAX_RIDES,
 	readConfig,
+	readOverviewConfig,
 	withThemeOverrides,
 } from '../../../../plugin/assets/js/lib/config.js';
 
@@ -215,6 +217,97 @@ describe( 'readConfig', () => {
 
 // Code review CR-10: the theme may adjust the track's colour and width
 // through the custom properties the server sets on each map.
+describe( 'readOverviewConfig (trip overview design note)', () => {
+	/**
+	 * A valid overview configuration: the viewer's, with rides for the file.
+	 *
+	 * @param {unknown} rides The rides.
+	 * @return {string} JSON.
+	 */
+	const overview = ( rides ) => {
+		const { file, ...shared } = validConfig();
+
+		void file;
+
+		return JSON.stringify( { ...shared, rides } );
+	};
+
+	it( 'reads the rides and the shared settings', () => {
+		const config = readOverviewConfig(
+			overview( [
+				{ url: 'https://example.test/gpx/t/a.gpx', title: 'a' },
+				{ url: '//example.test/gpx/t/b.gpx', title: 'b <i>' },
+			] )
+		);
+
+		expect( config.rides ).toEqual( [
+			{ url: 'https://example.test/gpx/t/a.gpx', title: 'a' },
+			{ url: '//example.test/gpx/t/b.gpx', title: 'b <i>' },
+		] );
+		expect( config.settings.distanceUnit ).toBe( 'km' );
+		expect( config.tiles.osm?.maxZoom ).toBe( 19 );
+		expect( config ).not.toHaveProperty( 'file' );
+	} );
+
+	it( 'accepts up to the most rides an overview shows', () => {
+		const rides = Array.from( { length: MAX_RIDES }, ( _value, i ) => ( {
+			url: `https://example.test/${ i }.gpx`,
+			title: String( i ),
+		} ) );
+
+		expect( MAX_RIDES ).toBe( 100 );
+		expect( readOverviewConfig( overview( rides ) ).rides ).toHaveLength(
+			100
+		);
+		expect( () =>
+			readOverviewConfig(
+				overview( [
+					...rides,
+					{ url: 'https://x.test/a.gpx', title: 'x' },
+				] )
+			)
+		).toThrow( 'rides must list 1 to 100 rides' );
+	} );
+
+	it.each( [
+		[ 'no rides', [], 'rides must list 1 to 100 rides' ],
+		[ 'rides not a list', { a: 1 }, 'rides must list' ],
+		[ 'a ride not an object', [ 'a.gpx' ], 'ride 0' ],
+		[
+			'a script address',
+
+			[ { url: 'javascript:alert(1)', title: 'x' } ],
+			'ride 0 url must be a web address',
+		],
+		[
+			'a title that is not text',
+			[ { url: 'https://example.test/a.gpx', title: 3 } ],
+			'title must be text',
+		],
+	] )( 'refuses %s', ( _name, rides, message ) => {
+		expect( () => readOverviewConfig( overview( rides ) ) ).toThrow(
+			message
+		);
+	} );
+
+	it( 'refuses broken JSON and invalid shared settings', () => {
+		expect( () => readOverviewConfig( '[' ) ).toThrow( 'not valid JSON' );
+		expect( () => readOverviewConfig( '[]' ) ).toThrow( 'not an object' );
+		expect( () =>
+			readOverviewConfig(
+				JSON.stringify( {
+					...JSON.parse(
+						overview( [
+							{ url: 'https://e.test/a.gpx', title: 'a' },
+						] )
+					),
+					locale: 3,
+				} )
+			)
+		).toThrow( 'locale must be text' );
+	} );
+} );
+
 describe( 'withThemeOverrides', () => {
 	const settings = readConfig( JSON.stringify( validConfig() ) ).settings;
 

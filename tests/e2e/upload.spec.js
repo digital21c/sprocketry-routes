@@ -1,6 +1,7 @@
 /**
  * End-to-end tests for the upload release: the GPX Files page, the save
- * endpoint, the folder protection and list mode.
+ * endpoint and the folder protection. List mode, now the Trip overview
+ * map, is tested in overview.spec.js.
  *
  * Numbers in test names refer to the acceptance criteria in
  * docs/features/upload-release.md (section 6). The test site's GPX library is
@@ -316,7 +317,7 @@ test.describe( 'upload (criteria 3–7, 12–14, 17, 18)', () => {
 		await expect( chartLine ).toHaveCSS( 'stroke', 'rgb(30, 30, 30)' );
 		await expect(
 			page.locator( '.spr-routes-admin__chart .spr-routes-chart__area' )
-		).toHaveCSS( 'fill', 'rgb(0, 255, 0)' );
+		).toHaveCSS( 'fill', 'rgb(139, 0, 139)' );
 
 		// The original track (grey, a little longer) stays inside the chart's frame.
 		// Its coordinates are compared, not its drawn box, which includes line joins.
@@ -556,30 +557,39 @@ test.describe( 'library and protection (criteria 19–22)', () => {
 	} );
 } );
 
-test.describe( 'list mode (criteria 23, 24)', () => {
-	test( 'readers see download links for the category; editors also see a notice; no map scripts load', async ( {
+test.describe( 'shortcode reference (shortcode reference criteria 1, 3)', () => {
+	test( 'the reference is closed until opened, and lists every display option', async ( {
 		page,
 	} ) => {
-		await openPost( page, 'list-mode', false );
-		const links = page.locator( '.spr-routes-list__link' );
+		await openAsEditor( page );
 
-		await expect( links ).toHaveText( [
-			'broken',
-			'glitch',
-			'no-elevation',
-			'two-segments',
-		] );
-		await expect( links.first() ).toHaveAttribute(
-			'download',
-			'broken.gpx'
-		);
-		await expect( page.locator( '.spr-routes-notice' ) ).toHaveCount( 0 );
-		expect( await page.content() ).not.toContain( 'leaflet.js' );
+		const heading = page.getByRole( 'heading', {
+			name: 'Shortcode reference',
+			level: 2,
+		} );
+		const options = page.getByRole( 'table', { name: 'Display options' } );
 
-		await logIn( page );
-		await openPost( page, 'list-mode', false );
-		await expect( page.locator( '.spr-routes-notice' ) ).toContainText(
-			'replaced by the Trip overview map'
-		);
+		await expect( heading ).toBeVisible();
+		await expect( options ).toBeHidden();
+
+		// The keyboard opens it.
+		await page.locator( '.spr-routes-admin__reference summary' ).focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( options ).toBeVisible();
+		await expect( options.locator( 'tbody tr' ) ).toHaveCount( 17 );
+		await expect(
+			options.getByRole( 'row', { name: /^map-height/ } )
+		).toContainText( 'a whole number from 150 to 1200' );
+		await expect(
+			page.getByRole( 'link', {
+				name: 'Shortcode check lists every problem on the site.',
+			} )
+		).toBeVisible();
+		// Editors can't change settings, so they get no link to them.
+		await expect(
+			page.getByRole( 'link', {
+				name: 'Change the site-wide settings and presets.',
+			} )
+		).toHaveCount( 0 );
 	} );
 } );

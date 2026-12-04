@@ -65,7 +65,7 @@ test.describe( 'existing posts (criteria 1–8)', () => {
 		const viewer = parts( page, KENTING );
 
 		await expect( viewer.track ).toHaveCount( 1 );
-		await expect( viewer.track ).toHaveAttribute( 'stroke', '#00ff00' );
+		await expect( viewer.track ).toHaveAttribute( 'stroke', '#8b008b' );
 		await expect( viewer.track ).toHaveAttribute( 'stroke-width', '5' );
 		await expect(
 			viewer.root.locator( '.spr-routes-marker--start' )
@@ -127,7 +127,7 @@ test.describe( 'existing posts (criteria 1–8)', () => {
 
 		await expect( parts( page, KENTING ).track ).toHaveAttribute(
 			'stroke',
-			'#00ff00'
+			'#8b008b'
 		);
 		await expect(
 			parts( page, '#spr-routes-viewer-3' ).track.first()
@@ -679,10 +679,11 @@ test.describe( 'security (criteria 26–28)', () => {
 		await page.goto( '/?p=1' );
 		const home = await page.content();
 
-		await openPost( page, 'list-mode', false );
-		const listMode = await page.content();
+		await openPost( page, 'list-mode' );
+		const overview = await page.content();
 
 		expect( home ).not.toContain( 'leaflet.js' );
-		expect( listMode ).not.toContain( 'leaflet.js' );
+		// list mode is now the Trip overview map, which needs the scripts.
+		expect( overview ).toContain( 'leaflet.js' );
 	} );
 } );

@@ -11,7 +11,7 @@
 
 .spr-routes-viewer {
 	--spr-routes-map-height: 400px;
-	--spr-routes-track-color: #0f0;
+	--spr-routes-track-color: #8b008b;
 	--spr-routes-border: #c3c4c7;
 	--spr-routes-grid: #e5e5e5;
 	--spr-routes-text: #1e1e1e;
@@ -555,7 +555,8 @@
 
 /* Buttons above the chart: the gradient toggle (product manager, 2026-12-03) and the zoom buttons. */
 .spr-routes-chart__toggle,
-.spr-routes-chart__button {
+.spr-routes-chart__button,
+.spr-routes-overview__all {
 	display: inline-flex;
 	gap: 0.4em;
 	align-items: center;
@@ -596,7 +597,8 @@
 }
 
 .spr-routes-chart__toggle:focus-visible,
-.spr-routes-chart__button:focus-visible {
+.spr-routes-chart__button:focus-visible,
+.spr-routes-overview__all:focus-visible {
 	outline: 2px solid var(--spr-routes-focus);
 	outline-offset: 2px;
 }
@@ -621,4 +623,211 @@
 /* While zoomed, the track outside the section is fainter (drag to zoom, decision Q2). */
 .spr-routes-viewer__map--section .spr-routes-track-base {
 	opacity: var(--spr-routes-faded-track);
+}
+
+/*
+ * Trip overview map (trip overview design note). Eight ride colours,
+ * repeating (decision Q5): colour-blind-friendly hues (Okabe–Ito and Tol),
+ * each at least 3:1 against white so every line shows on light map tiles.
+ * Ride numbers carry the meaning; colour only helps.
+ */
+.spr-routes-overview {
+	--spr-routes-ride-1: #0072b2;
+	--spr-routes-ride-2: #d55e00;
+	--spr-routes-ride-3: #173;
+	--spr-routes-ride-4: #a49;
+	--spr-routes-ride-5: #328;
+	--spr-routes-ride-6: #c67;
+	--spr-routes-ride-7: #860;
+	--spr-routes-ride-8: #825;
+	--spr-routes-rides-width: 17em;
+
+	container-type: inline-size;
+}
+
+.spr-routes-ride--1 {
+	--spr-routes-ride: var(--spr-routes-ride-1);
+}
+
+.spr-routes-ride--2 {
+	--spr-routes-ride: var(--spr-routes-ride-2);
+}
+
+.spr-routes-ride--3 {
+	--spr-routes-ride: var(--spr-routes-ride-3);
+}
+
+.spr-routes-ride--4 {
+	--spr-routes-ride: var(--spr-routes-ride-4);
+}
+
+.spr-routes-ride--5 {
+	--spr-routes-ride: var(--spr-routes-ride-5);
+}
+
+.spr-routes-ride--6 {
+	--spr-routes-ride: var(--spr-routes-ride-6);
+}
+
+.spr-routes-ride--7 {
+	--spr-routes-ride: var(--spr-routes-ride-7);
+}
+
+.spr-routes-ride--8 {
+	--spr-routes-ride: var(--spr-routes-ride-8);
+}
+
+/* A ride's line and position dot take its colour; CSS wins over Leaflet's own colour. */
+.spr-routes-ride-line {
+	stroke: var(--spr-routes-ride);
+}
+
+.spr-routes-ride-dot {
+	fill: var(--spr-routes-ride);
+}
+
+/* While a ride is picked, the other rides are fainter (decision Q4). */
+.spr-routes-overview__map--picked .spr-routes-overview-line {
+	opacity: var(--spr-routes-faded-track);
+}
+
+/* Ride numbers, on the map and in the list: dark text on white, ringed in the ride's colour. */
+.spr-routes-ride-label,
+.spr-routes-overview__number {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-width: 1.75em;
+	height: 1.75em;
+	padding: 0 0.2em;
+	border: 3px solid var(--spr-routes-ride);
+	border-radius: 0.9em;
+	background: var(--spr-routes-surface);
+	color: var(--spr-routes-text);
+	font-weight: 600;
+	font-size: 0.8em;
+	line-height: 1;
+}
+
+.spr-routes-ride-label {
+	font: 600 11px/1 sans-serif;
+	cursor: pointer;
+}
+
+/* The list beside the map on wide layouts, below it on narrow ones (decision Q2). */
+.spr-routes-overview__layout {
+	display: grid;
+	gap: 0.75em 1em;
+}
+
+@container (min-width: 40em) {
+	.spr-routes-viewer--js .spr-routes-overview__layout {
+		grid-template-columns: minmax(0, 1fr) var(--spr-routes-rides-width);
+	}
+
+	.spr-routes-viewer--js .spr-routes-overview__rides {
+		max-height: var(--spr-routes-map-height);
+		overflow-y: auto;
+	}
+}
+
+.spr-routes-overview__rides {
+	font-size: 0.9em;
+}
+
+.spr-routes-overview__totals {
+	margin: 0 0 0.5em;
+	font-weight: 600;
+}
+
+.spr-routes-overview__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.spr-routes-overview__ride {
+	padding: 0.4em 0.3em;
+	border-bottom: 1px solid var(--spr-routes-grid);
+}
+
+.spr-routes-overview__ride--picked {
+	background: var(--spr-routes-panel);
+}
+
+.spr-routes-overview__pick {
+	display: flex;
+	gap: 0.5em;
+	align-items: center;
+	width: 100%;
+	margin: 0;
+	padding: 0.15em 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.spr-routes-overview__pick[aria-pressed="true"] {
+	font-weight: 600;
+}
+
+.spr-routes-overview__pick:focus-visible {
+	outline: 2px solid var(--spr-routes-focus);
+	outline-offset: 2px;
+}
+
+.spr-routes-overview__name {
+	overflow-wrap: anywhere;
+}
+
+.spr-routes-overview__figures {
+	display: block;
+	color: var(--spr-routes-muted);
+}
+
+.spr-routes-overview__figures:empty {
+	display: none;
+}
+
+.spr-routes-overview__post,
+.spr-routes-overview__download {
+	display: inline-block;
+	margin: 0.15em 0.75em 0 0;
+}
+
+/* The way back to every ride, above the list (decision Q4). */
+.spr-routes-overview__rides .spr-routes-overview__all {
+	margin: 0 0 0.5em;
+}
+
+/* Shown only while a ride is picked; the shared button rule would otherwise show it. */
+.spr-routes-overview__rides .spr-routes-overview__all[hidden] {
+	display: none;
+}
+
+.spr-routes-overview__hint {
+	margin: 0.75em 0 0;
+	color: var(--spr-routes-muted);
+}
+
+/* Full screen: the map and the list fill the screen, with the picked ride's chart along the bottom. */
+.spr-routes-overview.spr-routes-viewer--fullscreen
+	.spr-routes-overview__layout {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.spr-routes-overview.spr-routes-viewer--fullscreen .spr-routes-viewer__map {
+	height: 100%;
+}
+
+.spr-routes-overview.spr-routes-viewer--fullscreen .spr-routes-overview__rides {
+	max-height: none;
+	padding: 0.5em 1em 0.5em 0;
+	overflow-y: auto;
 }

@@ -97,7 +97,7 @@ final class ViewerRendererTest extends TestCase {
 	public function it_renders_every_part_of_a_default_viewer(): void {
 		$html = ( new ViewerRenderer() )->render( self::file(), self::settings(), self::tiles(), 'spr-routes-viewer-1', false, array(), 'en-AU' );
 
-		self::assertStringStartsWith( '<div class="spr-routes-viewer" id="spr-routes-viewer-1" style="--spr-routes-map-height:400px;--spr-routes-track-color:#00ff00;--spr-routes-track-width:5px">', $html );
+		self::assertStringStartsWith( '<div class="spr-routes-viewer" id="spr-routes-viewer-1" style="--spr-routes-map-height:400px;--spr-routes-track-color:#8b008b;--spr-routes-track-width:5px">', $html );
 		self::assertStringContainsString( '<div class="spr-routes-viewer__map"></div>', $html );
 		self::assertStringContainsString( '<span class="spr-routes-viewer__title">2026-04-23_Kenting_Loop</span>', $html );
 		self::assertStringContainsString( '<a class="spr-routes-viewer__download" href="https://example.test/gpx/taiwan/2026-04-23_Kenting_Loop.gpx" download="2026-04-23_Kenting_Loop.gpx">Download GPX</a>', $html );
@@ -255,19 +255,100 @@ final class ViewerRendererTest extends TestCase {
 	}
 
 	/**
-	 * List mode renders escaped download links, with notices for editors only.
+	 * A trip overview has the map, the list of rides with numbers, colours,
+	 * post and download links, the picked-ride panel and its configuration
+	 * (trip overview criteria 1, 2, 3, 9, 10).
 	 */
 	#[Test]
-	public function list_mode_renders_escaped_download_links(): void {
-		$renderer = new ViewerRenderer();
-		$files    = array( new GpxFile( 'https://example.test/gpx/t/a%3Cb%3E.gpx', 'a<b>.gpx', 'a<b>', 1 ) );
+	public function a_trip_overview_lists_every_ride_and_works_without_scripts(): void {
+		$files = array( self::file( '2026-04-23_a_Morning' ), self::file( '2026-04-23_b_Afternoon' ) );
+		$html  = ( new ViewerRenderer() )->render_overview(
+			$files,
+			array(
+				$files[0]->url => array(
+					'url'   => 'https://example.test/morning/',
+					'title' => 'A <b>bold</b> morning',
+				),
+			),
+			self::settings(),
+			self::tiles(),
+			'spr-routes-viewer-3',
+			false,
+			array( 'Editors only' ),
+			'en-AU'
+		);
+
+		self::assertStringStartsWith( '<div class="spr-routes-viewer spr-routes-overview" id="spr-routes-viewer-3" style="--spr-routes-map-height:400px;--spr-routes-track-width:5px">', $html );
+		self::assertStringNotContainsString( 'Editors only', $html );
+		self::assertStringContainsString( '<div class="spr-routes-overview__layout"><div class="spr-routes-viewer__map"></div><div class="spr-routes-overview__rides"><ol class="spr-routes-overview__list">', $html );
+		self::assertStringContainsString(
+			'<li class="spr-routes-overview__ride spr-routes-ride--1" data-ride="0"><span class="spr-routes-overview__number">1</span> <span class="spr-routes-overview__name" id="spr-routes-viewer-3-ride-1">2026-04-23_a_Morning</span><span class="spr-routes-overview__figures"></span>'
+			. '<a class="spr-routes-overview__post" href="https://example.test/morning/">A &lt;b&gt;bold&lt;/b&gt; morning</a>'
+			. '<a class="spr-routes-overview__download" href="https://example.test/gpx/taiwan/2026-04-23_a_Morning.gpx" download="2026-04-23_a_Morning.gpx" aria-describedby="spr-routes-viewer-3-ride-1">Download GPX</a></li>',
+			$html
+		);
+		// The second ride has no post, so no post link.
+		self::assertSame( 1, preg_match( '#data-ride="1">.*?</li>#', $html, $row ) );
+		self::assertStringNotContainsString( 'spr-routes-overview__post', $row[0] );
+		self::assertStringContainsString( 'spr-routes-ride--2', $html );
+		self::assertStringContainsString( '<div class="spr-routes-overview__picked" hidden><div class="spr-routes-viewer__header"><span class="spr-routes-viewer__title"></span></div><div class="spr-routes-viewer__chart"></div><table class="spr-routes-viewer__stats">', $html );
+		self::assertStringEndsWith( '</script></div>', $html );
+
+		$config = self::config( $html );
 
 		self::assertSame(
-			'<ul class="spr-routes-list"><li class="spr-routes-list__item"><a class="spr-routes-list__link" href="https://example.test/gpx/t/a%3Cb%3E.gpx" download="a&lt;b&gt;.gpx">a&lt;b&gt;</a></li></ul>',
-			$renderer->render_list( $files, false, array( 'Note' ) )
+			array(
+				array(
+					'url'   => $files[0]->url,
+					'title' => '2026-04-23_a_Morning',
+				),
+				array(
+					'url'   => $files[1]->url,
+					'title' => '2026-04-23_b_Afternoon',
+				),
+			),
+			self::array_at( $config, 'rides' )
 		);
-		self::assertStringStartsWith( '<div class="spr-routes-notice"', $renderer->render_list( $files, true, array( 'Note' ) ) );
-		self::assertSame( '', $renderer->render_list( array(), false, array( 'Note' ) ) );
+		self::assertArrayNotHasKey( 'file', $config );
+		self::assertSame( 'km', self::array_at( $config, 'settings' )['distanceUnit'] ?? null );
+		self::assertArrayHasKey( 'allRides', self::array_at( $config, 'strings' ) );
+	}
+
+	/**
+	 * Ride colours repeat after eight; switched-off parts are left out, and
+	 * notices are shown to editors only (trip overview criteria 1, 11).
+	 */
+	#[Test]
+	public function trip_overview_colours_repeat_and_follow_the_settings(): void {
+		$files = array();
+
+		for ( $ride = 1; $ride <= 9; $ride++ ) {
+			$files[] = self::file( 'ride-' . $ride );
+		}
+
+		$html = ( new ViewerRenderer() )->render_overview(
+			$files,
+			array(),
+			self::settings(
+				array(
+					'download' => 'no',
+					'chart'    => 'no',
+					'stats'    => 'no',
+				)
+			),
+			self::tiles(),
+			'o',
+			true,
+			array( 'A <note>' ),
+			'en-AU'
+		);
+
+		self::assertStringContainsString( 'spr-routes-ride--8" data-ride="7"', $html );
+		self::assertStringContainsString( 'spr-routes-ride--1" data-ride="8"><span class="spr-routes-overview__number">9</span>', $html );
+		self::assertStringNotContainsString( 'spr-routes-overview__download', $html );
+		self::assertStringNotContainsString( 'spr-routes-viewer__chart', $html );
+		self::assertStringNotContainsString( 'spr-routes-viewer__stats', $html );
+		self::assertStringContainsString( '<li>A &lt;note&gt;</li>', $html );
 	}
 
 	/**

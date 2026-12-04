@@ -27,6 +27,11 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 final class MapInspector {
 
 	/**
+	 * The most rides a Trip overview map shows (trip overview design note, section 4).
+	 */
+	public const MAX_RIDES = 100;
+
+	/**
 	 * Creates an inspector.
 	 *
 	 * @param \Closure(): Library      $library  Creates the GPX library (deferred until needed).
@@ -58,15 +63,7 @@ final class MapInspector {
 		}
 
 		if ( '' !== trim( $category ) && '' === trim( $file_name ) ) {
-			$files = ( $this->library )()->files( $category );
-
-			return $files instanceof LookupFailure
-				? new Inspection( Inspection::KIND_LIST, errors: array( $files->editor_message ) )
-				: new Inspection(
-					Inspection::KIND_LIST,
-					notes: array( __( 'This list of download links will be replaced by the Trip overview map in a later version.', 'sprocketry-routes' ) ),
-					files: $files
-				);
+			return $this->inspect_overview( $category, $attributes );
 		}
 
 		$file = ( $this->library )()->find( $category, $file_name );
@@ -84,6 +81,54 @@ final class MapInspector {
 			file: $file,
 			settings: $settings,
 			site: $site
+		);
+	}
+
+	/**
+	 * Checks a Trip overview shortcode: the category, its files and the
+	 * display settings (trip overview design note, sections 2 and 3).
+	 *
+	 * @param string                $category   Category name or slug, as written.
+	 * @param array<string, string> $attributes All attributes.
+	 * @return Inspection
+	 */
+	private function inspect_overview( string $category, array $attributes ): Inspection {
+		$files = ( $this->library )()->files( $category );
+
+		if ( $files instanceof LookupFailure ) {
+			return new Inspection( Inspection::KIND_LIST, errors: array( $files->editor_message ) );
+		}
+
+		$site     = ( $this->site )();
+		$settings = $this->resolver->resolve( $site, $attributes );
+		$warnings = array_map( static fn ( Problem $problem ): string => $problem->message, $settings->problems );
+		$notes    = array();
+
+		if ( isset( $attributes['color'] ) ) {
+			$warnings[] = __( 'The color attribute has no effect on a trip overview, because each ride has its own colour. Remove it from the shortcode.', 'sprocketry-routes' );
+		}
+
+		if ( count( $files ) > self::MAX_RIDES ) {
+			$warnings[] = sprintf(
+				/* translators: 1: number of GPX files in the category, 2: the most a trip overview shows. */
+				__( 'This category has %1$d GPX files. A trip overview shows at most %2$d, so only the first %2$d are shown.', 'sprocketry-routes' ),
+				count( $files ),
+				self::MAX_RIDES
+			);
+			$files = array_slice( $files, 0, self::MAX_RIDES );
+		}
+
+		if ( array() === $files ) {
+			$notes[] = __( 'This category has no GPX files yet, so readers see nothing here.', 'sprocketry-routes' );
+		}
+
+		return new Inspection(
+			Inspection::KIND_LIST,
+			warnings: $warnings,
+			notes: $notes,
+			settings: $settings,
+			site: $site,
+			files: $files
 		);
 	}
 

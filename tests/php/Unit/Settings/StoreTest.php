@@ -105,7 +105,7 @@ final class StoreTest extends TestCase {
 		self::assertSame( array( 'osm', 'opentopomap', 'cyclosm' ), $site->enabled_provider_keys() );
 		self::assertSame( array(), $site->presets );
 		self::assertSame( array(), $site->problems );
-		self::assertSame( '#00ff00', $site->value( 'color' ) );
+		self::assertSame( '#8b008b', $site->value( 'color' ) );
 		self::assertSame( 'osm', $site->value( 'tiles' ) );
 	}
 
@@ -361,14 +361,14 @@ final class StoreTest extends TestCase {
 	public function display_values_equal_to_the_built_in_default_are_not_kept(): void {
 		$site = SiteSettings::defaults()->with_display(
 			array(
-				'color'   => '#00ff00',
+				'color'   => '#8b008b',
 				'width'   => 6,
 				'unknown' => 'x',
 			)
 		);
 
 		self::assertSame( array( 'width' => 6 ), $site->display );
-		self::assertSame( '#00ff00', $site->value( 'color' ) );
+		self::assertSame( '#8b008b', $site->value( 'color' ) );
 	}
 
 	/**
