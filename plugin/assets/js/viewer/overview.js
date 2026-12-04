@@ -13,13 +13,15 @@
 import { readOverviewConfig } from '../lib/config.js';
 import { createFormatter, fill } from '../lib/format.js';
 import { parseGpx } from '../lib/gpx.js';
-import { fetchText, reasonText } from '../lib/reasons.js';
-import { analyseRide, tripTotals } from '../lib/trip.js';
+import { buildProfile } from '../lib/profile.js';
+import { fetchText, mapLimited, reasonText } from '../lib/reasons.js';
+import { analyseRide, sharedTrack, tripTotals } from '../lib/trip.js';
 import { createRidePanel } from './ride-panel.js';
-import { noticeElement, toggledUnits } from './viewer.js';
+import { noticeElement, toggledUnits, unavailableMessage } from './viewer.js';
 
 /** @typedef {import('../lib/config.js').OverviewConfig} OverviewConfig */
 /** @typedef {import('../lib/gpx.js').Track} Track */
+/** @typedef {import('../lib/profile.js').Profile} Profile */
 /** @typedef {import('../lib/trip.js').RideAnalysis} RideAnalysis */
 /** @typedef {import('./map.js').OverviewMap} OverviewMap */
 /** @typedef {import('./map.js').OverviewMapOptions} OverviewMapOptions */
@@ -27,7 +29,6 @@ import { noticeElement, toggledUnits } from './viewer.js';
 /** @typedef {import('./ride-panel.js').Units} Units */
 
 /** Shown if the configuration itself is unreadable, so no translation is available. */
-const FALLBACK_UNAVAILABLE = 'This route map is unavailable.';
 
 /**
  * Collaborators, injectable for tests.
@@ -35,14 +36,16 @@ const FALLBACK_UNAVAILABLE = 'This route map is unavailable.';
  * @typedef {Object} OverviewDependencies
  * @property {(host: HTMLElement, root: HTMLElement, options: OverviewMapOptions) => OverviewMap} createMap   Creates the map.
  * @property {(url: string) => Promise<string>}                                                   [fetchText] Loads a GPX file.
+ * @property {Record<string, string>}                                                             [strings]   The page's shared strings (SR-31).
  */
 
 /**
  * One ride, as loaded.
  *
  * @typedef {Object} LoadedRide
- * @property {Track}        track    Parsed track.
- * @property {RideAnalysis} analysis Profile, gradients and bands.
+ * @property {Track}             track    Parsed track.
+ * @property {Profile}           profile  Points with distances, and totals.
+ * @property {RideAnalysis|null} analysis Profile, gradients and bands, worked out when the ride is first picked (SR-36).
  */
 
 /**
@@ -56,16 +59,14 @@ const FALLBACK_UNAVAILABLE = 'This route map is unavailable.';
 /**
  * Shows the "unavailable" message in place of the map, list and panel.
  *
- * @param {HTMLElement} root    Overview root.
- * @param {string}      message Message for readers.
+ * @param {HTMLElement}            root    Overview root.
+ * @param {Record<string, string>} strings Translated text, if the configuration could be read.
  */
-function showFailure( root, message ) {
-	const text = document.createElement( 'p' );
-
-	text.className = 'spr-routes-viewer__message';
-	text.textContent = message;
+function showFailure( root, strings ) {
 	root.classList.add( 'spr-routes-viewer--failed' );
-	root.querySelector( '.spr-routes-overview__layout' )?.replaceWith( text );
+	root.querySelector( '.spr-routes-overview__layout' )?.replaceWith(
+		unavailableMessage( strings )
+	);
 	root.querySelector( '.spr-routes-overview__picked' )?.remove();
 }
 
@@ -87,29 +88,34 @@ export async function initOverview( root, dependencies ) {
 	try {
 		config = readOverviewConfig(
 			root.querySelector( '.spr-routes-viewer__config' )?.textContent ??
-				''
+				'',
+			dependencies.strings
 		);
 	} catch {
-		showFailure( root, FALLBACK_UNAVAILABLE );
+		showFailure( root, {} );
 		return { status: 'failed', rides: 0 };
 	}
 
 	const { settings, strings } = config;
 	const notAvailable = strings.notAvailable ?? '—';
 
-	// Every ride loads at once; one that fails doesn't stop the others.
+	// A few rides load at a time (SR-29); one that fails doesn't stop the others.
 	/** @type {Array<LoadedRide|{reason: string}>} */
-	const outcomes = await Promise.all(
-		config.rides.map( async ( { url } ) => {
-			try {
-				const track = parseGpx( await load( url ) );
+	const outcomes = await mapLimited( config.rides, async ( { url } ) => {
+		try {
+			const parsed = parseGpx( await load( url ) );
+			const profile = buildProfile( parsed );
 
-				return { track, analysis: analyseRide( track ) };
-			} catch ( error ) {
-				return { reason: reasonText( error, strings ) };
-			}
-		} )
-	);
+			// Each point is kept once, in the profile (SR-30).
+			return {
+				track: sharedTrack( parsed, profile ),
+				profile,
+				analysis: null,
+			};
+		} catch ( error ) {
+			return { reason: reasonText( error, strings ) };
+		}
+	} );
 	/** @type {Array<LoadedRide|null>} */
 	const rides = outcomes.map( ( outcome ) =>
 		'track' in outcome ? outcome : null
@@ -117,7 +123,7 @@ export async function initOverview( root, dependencies ) {
 	const none = rides.every( ( ride ) => ride === null );
 
 	if ( none ) {
-		showFailure( root, strings.unavailable ?? FALLBACK_UNAVAILABLE );
+		showFailure( root, strings );
 	}
 
 	// Files that can't be read, for editors only (design note, section 2).
@@ -140,7 +146,7 @@ export async function initOverview( root, dependencies ) {
 		return { status: 'failed', rides: 0 };
 	}
 
-	const profiles = rides.map( ( ride ) => ride?.analysis.profile ?? null );
+	const profiles = rides.map( ( ride ) => ride?.profile ?? null );
 
 	const mapHost = root.querySelector( '.spr-routes-viewer__map' );
 	const list = root.querySelector( '.spr-routes-overview__list' );
@@ -326,12 +332,16 @@ export async function initOverview( root, dependencies ) {
 			title.textContent = config.rides[ index ]?.title ?? '';
 		}
 
+		// Gradients and bands are only needed once a ride is picked (SR-36).
+		ride.analysis ??= analyseRide( ride.track, ride.profile );
+		const analysis = ride.analysis;
+
 		const current = createRidePanel( {
 			host: pickedHost ?? root,
 			idBase: `${ root.id || 'spr-routes-overview' }-picked`,
 			config,
 			name: ride.track.name,
-			ride: ride.analysis,
+			ride: analysis,
 			units,
 			showGradient,
 			map: () => rideMap,
@@ -341,7 +351,7 @@ export async function initOverview( root, dependencies ) {
 		rideMap =
 			map?.pick( index, {
 				track: ride.track,
-				ride: ride.analysis,
+				ride: analysis,
 				showGradient,
 				onTrackPosition: current.trackPosition,
 			} ) ?? null;
@@ -378,7 +388,7 @@ export async function initOverview( root, dependencies ) {
 						ride
 							? {
 									track: ride.track,
-									profile: ride.analysis.profile,
+									profile: ride.profile,
 								}
 							: null
 					),

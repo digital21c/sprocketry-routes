@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Upload;
 
 use Sprocketry\Routes\Gpx\GpxWriter;
+use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Rendering\Format;
 
 // Refuse direct access: this file must only run inside WordPress.
@@ -31,12 +32,14 @@ final class UploadService {
 	 *
 	 * @param TrackPayloadReader $reader Checks the track data.
 	 * @param GpxWriter          $writer Builds the file.
-	 * @param TrackStore         $store  Writes the file.
+	 * @param TrackStore         $store     Writes the file.
+	 * @param int                $max_bytes Largest file maps can show; a larger one is not saved (SR-28).
 	 */
 	public function __construct(
 		private readonly TrackPayloadReader $reader,
 		private readonly GpxWriter $writer,
-		private readonly TrackStore $store
+		private readonly TrackStore $store,
+		private readonly int $max_bytes = Library::MAX_BYTES
 	) {}
 
 	/**
@@ -57,9 +60,9 @@ final class UploadService {
 			return UploadResult::invalid( __( 'The request is missing a category, file name, track name, replace choice or timestamp choice.', 'sprocketry-routes' ) );
 		}
 
-		$term = 1 === preg_match( NameRules::SLUG_PATTERN, $slug ) ? get_term_by( 'slug', $slug, 'category' ) : false;
+		$term = NameRules::category( $slug );
 
-		if ( ! $term instanceof \WP_Term ) {
+		if ( null === $term ) {
 			return UploadResult::invalid( __( 'Choose an existing category.', 'sprocketry-routes' ) );
 		}
 
@@ -79,7 +82,22 @@ final class UploadService {
 			return UploadResult::invalid( __( 'Removing timestamps was chosen, but the track still contains them. Nothing was saved.', 'sprocketry-routes' ) );
 		}
 
-		$outcome = $this->store->save( $slug, $file_name, $this->writer->write( $track ), $track->point_count(), $replace, $no_times );
+		$gpx = $this->writer->write( $track );
+
+		// The rebuilt file can be larger than the upload; one that maps would
+		// refuse to show is not saved (security review SR-28).
+		if ( strlen( $gpx ) > $this->max_bytes ) {
+			return UploadResult::invalid(
+				sprintf(
+					/* translators: 1: file size in MB, 2: limit in MB. */
+					__( 'The saved file would be %1$s MB, which is over the %2$s MB that maps can show, so nothing was saved. Choose a larger lateral tolerance to keep fewer points, and try again.', 'sprocketry-routes' ),
+					number_format_i18n( strlen( $gpx ) / 1048576, 1 ),
+					number_format_i18n( $this->max_bytes / 1048576 )
+				)
+			);
+		}
+
+		$outcome = $this->store->save( $slug, $file_name, $gpx, $track->point_count(), $replace, $no_times );
 
 		if ( SaveOutcome::EXISTS === $outcome->status ) {
 			// Its size and date let the upload page offer the replace

@@ -23,6 +23,13 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * the post stays exactly as written. Shortcodes are found with WordPress's
  * own parser, as the shortcode check page finds them, so the same
  * shortcodes are matched as WordPress shows.
+ *
+ * Attributes are found with WordPress's own attribute pattern, so an
+ * attribute is changed exactly where WordPress reads it. Each changed
+ * shortcode is then read back with WordPress's parser: it must hold the new
+ * value and every other attribute unchanged. A shortcode that fails this is
+ * counted as failed, and the caller refuses the whole action (security
+ * review SR-01, decided by the product manager on 2026-12-04).
  */
 final class ShortcodeRewriter {
 
@@ -32,13 +39,20 @@ final class ShortcodeRewriter {
 	public const ATTRIBUTES = array( 'gpx-file', 'category' );
 
 	/**
+	 * WordPress's attribute pattern (get_shortcode_atts_regex(), unchanged
+	 * since WordPress 4.4). Groups 1-2, 3-4 and 5-6 are name and value in
+	 * double quotes, single quotes and none; the rest are unnamed values.
+	 */
+	private const ATTRIBUTE_PATTERN = '/([\w-]+)\s*=\s*"([^"]*)"(?:\s|$)|([\w-]+)\s*=\s*\'([^\']*)\'(?:\s|$)|([\w-]+)\s*=\s*([^\s\'"]+)(?:\s|$)|"([^"]*)"(?:\s|$)|\'([^\']*)\'(?:\s|$)|(\S+)(?:\s|$)/';
+
+	/**
 	 * Rewrites the shortcodes that show a file.
 	 *
 	 * @param string                                         $content   Post content.
 	 * @param \Closure(array<string, string>): bool          $shows     Whether a shortcode with these attributes (keys lowercased) shows the file.
 	 * @param string                                         $attribute "gpx-file" (a rename) or "category" (a move).
 	 * @param string|\Closure(array<string, string>): string $value The new value, or a function giving it for each matching shortcode's attributes (a move keeps the form, name or slug, the post used); written in double quotes.
-	 * @return array{content: string, count: int} The new content and how many shortcodes changed.
+	 * @return array{content: string, count: int, failed: int} The new content, how many shortcodes changed, and how many that show the file could not be changed safely (the caller must then refuse).
 	 * @throws \InvalidArgumentException If the attribute is not one of ATTRIBUTES, or a value could not be written safely inside a shortcode.
 	 */
 	public static function rewrite( string $content, \Closure $shows, string $attribute, string|\Closure $value ): array {
@@ -54,11 +68,13 @@ final class ShortcodeRewriter {
 			return array(
 				'content' => $content,
 				'count'   => 0,
+				'failed'  => 0,
 			);
 		}
 
 		preg_match_all( '/' . get_shortcode_regex( array( GpxViewShortcode::TAG ) ) . '/s', $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
-		$count = 0;
+		$count  = 0;
+		$failed = 0;
 
 		// From the end, so earlier offsets stay valid after each change.
 		foreach ( array_reverse( $matches ) as $match ) {
@@ -75,6 +91,11 @@ final class ShortcodeRewriter {
 			$new     = is_string( $value ) ? $value : self::check_value( $value( $attributes ) );
 			$changed = self::with_attribute( $text, $attribute, $new );
 
+			if ( ! self::reads_as( $changed, array( $attribute => $new ) + $attributes ) ) {
+				++$failed;
+				continue;
+			}
+
 			if ( $changed !== $text ) {
 				$content = substr_replace( $content, $changed, $offset, strlen( $text ) );
 				++$count;
@@ -84,6 +105,7 @@ final class ShortcodeRewriter {
 		return array(
 			'content' => $content,
 			'count'   => $count,
+			'failed'  => $failed,
 		);
 	}
 
@@ -104,22 +126,64 @@ final class ShortcodeRewriter {
 	}
 
 	/**
-	 * Replaces one attribute's value in a shortcode's attribute text.
+	 * Whether WordPress reads a shortcode's attribute text as exactly these
+	 * attributes (names lowercased, order ignored).
 	 *
-	 * Matches the forms WordPress reads: name="value", name='value' and
-	 * name=value, with any spacing around "=" and any letter case.
+	 * @param string                $text     The shortcode's attribute text.
+	 * @param array<string, string> $expected The attributes it must hold.
+	 * @return bool
+	 */
+	private static function reads_as( string $text, array $expected ): bool {
+		$actual = MapInspector::normalise_attributes( shortcode_parse_atts( $text ) );
+		ksort( $actual );
+		ksort( $expected );
+
+		return $actual === $expected;
+	}
+
+	/**
+	 * Replaces an attribute's value in a shortcode's attribute text,
+	 * wherever WordPress reads that attribute (every copy, if it is
+	 * repeated; WordPress uses the last).
+	 *
+	 * WordPress reads U+00A0 and U+200B as spaces. They are replaced with
+	 * the same number of plain spaces in a copy used only for matching, so
+	 * the matches' offsets fit the original text.
 	 *
 	 * @param string $text      The shortcode's attribute text.
-	 * @param string $attribute Attribute name.
-	 * @param string $value     New value.
+	 * @param string $attribute Attribute name (lowercase).
+	 * @param string $value     New value, written in double quotes.
 	 * @return string The changed text, or the same text if the attribute is absent.
 	 */
 	private static function with_attribute( string $text, string $attribute, string $value ): string {
-		return (string) preg_replace_callback(
-			'/(^|\s)(' . preg_quote( $attribute, '/' ) . ')(\s*=\s*)("[^"]*"|\'[^\']*\'|[^\s"\'\]]+)/i',
-			static fn ( array $part ): string => $part[1] . $part[2] . $part[3] . '"' . $value . '"',
-			$text,
-			1
+		$spaced = (string) preg_replace_callback(
+			'/[\x{00a0}\x{200b}]/u',
+			static fn ( array $character ): string => str_repeat( ' ', strlen( $character[0] ) ),
+			$text
 		);
+
+		preg_match_all( self::ATTRIBUTE_PATTERN, $spaced, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+		$spans = array();
+
+		foreach ( $matches as $match ) {
+			foreach ( array(
+				1 => 1,
+				3 => 1,
+				5 => 0,
+			) as $name => $quotes ) {
+				$found = $match[ $name ] ?? array( '', -1 );
+				$given = $match[ $name + 1 ] ?? array( '', -1 );
+
+				if ( $found[1] >= 0 && $given[1] >= 0 && strtolower( $found[0] ) === $attribute ) {
+					$spans[] = array( $given[1] - $quotes, strlen( $given[0] ) + 2 * $quotes );
+				}
+			}
+		}
+
+		foreach ( array_reverse( $spans ) as $span ) {
+			$text = substr_replace( $text, '"' . $value . '"', $span[0], $span[1] );
+		}
+
+		return $text;
 	}
 }

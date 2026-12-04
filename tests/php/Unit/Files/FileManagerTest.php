@@ -20,6 +20,7 @@ use Sprocketry\Routes\Files\FileOutcome;
 use Sprocketry\Routes\Files\FileUsage;
 use Sprocketry\Routes\Files\PostUpdater;
 use Sprocketry\Routes\Files\ShortcodeRewriter;
+use Sprocketry\Routes\Files\UnfinishedAction;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Gpx\LookupFailure;
@@ -36,6 +37,7 @@ use Sprocketry\Routes\Tiles\Providers;
 use Sprocketry\Routes\Upload\NameRules;
 use Sprocketry\Routes\Upload\SaveOutcome;
 use Sprocketry\Routes\Upload\TrackStore;
+use Sprocketry\Routes\Tests\Support\WordPressShortcodes;
 
 /**
  * Every action changes the library and the posts together, or nothing.
@@ -58,6 +60,7 @@ use Sprocketry\Routes\Upload\TrackStore;
 #[UsesClass( ShortcodeParser::class )]
 #[UsesClass( Provider::class )]
 #[UsesClass( Providers::class )]
+#[UsesClass( UnfinishedAction::class )]
 #[UsesClass( NameRules::class )]
 #[UsesClass( SaveOutcome::class )]
 #[UsesClass( TrackStore::class )]
@@ -76,6 +79,28 @@ final class FileManagerTest extends FilesTestCase {
 	 * @var int
 	 */
 	private int $failing = 0;
+
+	/**
+	 * Obstacles PostUpdater reports, by post id.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $obstacles = array();
+
+	/**
+	 * Posts whose undo save fails.
+	 *
+	 * @var list<int>
+	 */
+	private array $stuck = array();
+
+	/**
+	 * Whether a failed save puts another file under the old name first, so
+	 * the file can't be moved back.
+	 *
+	 * @var bool
+	 */
+	private bool $occupy = false;
 
 	/**
 	 * Adds a third category, Korea, whose folder does not exist yet.
@@ -134,6 +159,14 @@ final class FileManagerTest extends FilesTestCase {
 					$at = $index( $id );
 
 					if ( null === $at || $id === $this->failing ) {
+						if ( $this->occupy ) {
+							file_put_contents( $this->base . '/taiwan/ride.gpx', 'another file' );
+						}
+
+						return false;
+					}
+
+					if ( in_array( $id, $this->stuck, true ) && str_contains( $this->posts[ $at ]['content'] ?? '', 'new.gpx' ) ) {
 						return false;
 					}
 
@@ -144,7 +177,8 @@ final class FileManagerTest extends FilesTestCase {
 					$at = $index( $id );
 
 					return null === $at ? null : ( $this->posts[ $at ]['content'] ?? null );
-				}
+				},
+				fn ( int $id ): ?string => $this->obstacles[ $id ] ?? null
 			),
 			$this->post_source(),
 			fn ( int $id ): bool => ! in_array( $id, $this->locked, true )
@@ -282,7 +316,8 @@ final class FileManagerTest extends FilesTestCase {
 	}
 
 	/**
-	 * A post the user may not edit refuses the whole action, listing it.
+	 * A post the user may not edit refuses the whole action, listing it
+	 * without its title (SR-15).
 	 */
 	#[Test]
 	public function a_post_the_user_cannot_edit_refuses_the_action(): void {
@@ -295,7 +330,7 @@ final class FileManagerTest extends FilesTestCase {
 			array(
 				array(
 					'id'    => 2,
-					'title' => 'Draft with two maps',
+					'title' => 'A post you can\'t edit',
 				),
 			),
 			$outcome->posts
@@ -318,6 +353,238 @@ final class FileManagerTest extends FilesTestCase {
 		self::assertFileExists( $this->base . '/taiwan/ride.gpx' );
 		self::assertFileDoesNotExist( $this->base . '/taiwan/new.gpx' );
 		self::assertSame( $before, $this->contents() );
+	}
+
+	/**
+	 * A shortcode that would not read back as intended refuses the whole
+	 * action, naming its posts, before anything changes (SR-01).
+	 */
+	#[Test]
+	public function a_shortcode_that_cannot_be_changed_safely_refuses_the_action(): void {
+		$before = $this->contents();
+		Functions\when( 'shortcode_parse_atts' )->alias(
+			static fn ( string $text ): array|string => str_contains( $text, 'new.gpx' ) ? array() : WordPressShortcodes::parse_atts( $text )
+		);
+
+		$outcome = $this->manager()->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' );
+
+		self::assertSame( FileOutcome::REFUSED, $outcome->status );
+		self::assertStringContainsString( 'can\'t be changed safely', $outcome->message );
+		self::assertSame( array( 1, 2 ), array_column( $outcome->posts, 'id' ) );
+		self::assertFileExists( $this->base . '/taiwan/ride.gpx' );
+		self::assertSame( $before, $this->contents() );
+	}
+
+	/**
+	 * A post open elsewhere, overdue or changed by WordPress's filters
+	 * refuses the whole action, naming it, before anything changes (SR-02,
+	 * SR-05, SR-17).
+	 *
+	 * @param string $reason  The obstacle.
+	 * @param string $message Part of the expected message.
+	 */
+	#[Test]
+	#[DataProvider( 'obstacles' )]
+	public function a_post_that_must_not_be_saved_refuses_the_action( string $reason, string $message ): void {
+		$before          = $this->contents();
+		$this->obstacles = array( 2 => $reason );
+
+		$outcome = $this->manager()->move( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'japan' );
+
+		self::assertSame( FileOutcome::REFUSED, $outcome->status );
+		self::assertStringContainsString( $message, $outcome->message );
+		self::assertSame(
+			array(
+				array(
+					'id'    => 2,
+					'title' => 'Draft with two maps',
+				),
+			),
+			$outcome->posts
+		);
+		self::assertFileExists( $this->base . '/taiwan/ride.gpx' );
+		self::assertSame( $before, $this->contents() );
+	}
+
+	/**
+	 * Each obstacle and its message.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function obstacles(): array {
+		return array(
+			'open in the editor' => array( PostUpdater::OPEN, 'Someone else is editing' ),
+			'overdue'            => array( PostUpdater::OVERDUE, 'Publish or reschedule them first' ),
+			'filtered'           => array( PostUpdater::FILTERED, 'make WordPress change other parts' ),
+		);
+	}
+
+	/**
+	 * A post that can't be put back is named, with the advice to use its
+	 * revisions, instead of "nothing was changed" (SR-03).
+	 */
+	#[Test]
+	public function a_post_that_cannot_be_put_back_is_named(): void {
+		$this->failing = 2;
+		$this->stuck   = array( 1 );
+
+		$outcome = $this->manager()->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' );
+
+		self::assertSame( FileOutcome::FAILED, $outcome->status );
+		self::assertStringContainsString( 'Restore them from their revisions', $outcome->message );
+		self::assertSame(
+			array(
+				array(
+					'id'    => 1,
+					'title' => 'Day 1',
+				),
+			),
+			$outcome->posts
+		);
+		self::assertFileExists( $this->base . '/taiwan/ride.gpx' );
+	}
+
+	/**
+	 * No action overwrites a file, even one of the target name that appears
+	 * between the name check and the move: here, while the running action
+	 * is recorded. Both files and every post stay as they were (file
+	 * management criterion 14; security review SR-55).
+	 */
+	#[Test]
+	public function a_file_appearing_at_the_same_moment_is_never_overwritten(): void {
+		$manager  = $this->manager();
+		$original = (string) file_get_contents( $this->base . '/taiwan/ride.gpx' );
+		$before   = $this->posts;
+		Functions\when( 'update_option' )->alias(
+			function (): bool {
+				file_put_contents( $this->base . '/taiwan/new.gpx', 'appeared meanwhile' );
+				return true;
+			}
+		);
+
+		$outcome = $manager->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' );
+
+		self::assertNotSame( FileOutcome::DONE, $outcome->status );
+		self::assertSame( $original, file_get_contents( $this->base . '/taiwan/ride.gpx' ) );
+		self::assertSame( 'appeared meanwhile', file_get_contents( $this->base . '/taiwan/new.gpx' ) );
+		self::assertSame( $before, $this->posts );
+	}
+
+	/**
+	 * A file that can't be moved back is reported where it is, with the
+	 * posts that still show its old name (SR-03).
+	 */
+	#[Test]
+	public function a_file_that_cannot_be_moved_back_is_reported(): void {
+		$this->failing = 2;
+		$this->occupy  = true;
+
+		$outcome = $this->manager()->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' );
+
+		self::assertSame( FileOutcome::FAILED, $outcome->status );
+		self::assertStringContainsString( 'The file is now "new.gpx" in Taiwan', $outcome->message );
+		self::assertSame( array( 1, 2 ), array_column( $outcome->posts, 'id' ) );
+		self::assertFileExists( $this->base . '/taiwan/new.gpx' );
+	}
+
+	/**
+	 * A rename is recorded while it runs and the record is removed when it
+	 * ends, whatever the outcome; an error thrown by a save hook rolls
+	 * everything back (SR-04).
+	 */
+	#[Test]
+	public function a_running_action_is_recorded_and_errors_roll_back(): void {
+		$seen    = array();
+		$manager = $this->manager();
+		Functions\when( 'update_option' )->alias(
+			function ( string $name, mixed $value ) use ( &$seen ): bool {
+				$seen[] = $value;
+				return true;
+			}
+		);
+
+		self::assertTrue( $manager->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' )->is_done() );
+		self::assertCount( 1, $seen );
+		$record = $seen[0] ?? null;
+		self::assertIsArray( $record );
+		self::assertSame( '"ride.gpx" in Taiwan', $record['from'] ?? null );
+		self::assertSame( '"new.gpx" in Taiwan', $record['to'] ?? null );
+		self::assertSame( array( 1, 2 ), array_column( is_array( $record['posts'] ?? null ) ? $record['posts'] : array(), 'id' ) );
+		self::assertArrayNotHasKey( UnfinishedAction::OPTION, $this->options );
+		self::assertNull( $manager->unfinished() );
+
+		// A save hook that throws counts as a failed save.
+		$this->failing = -1;
+		$before        = $this->contents();
+		$throwing      = new FileManager(
+			$this->base,
+			$this->library(),
+			$this->inspector(),
+			new FileUsage( $this->post_source(), $this->inspector() ),
+			new PostUpdater(
+				static function (): bool {
+					throw new \RuntimeException( 'A save hook failed.' );
+				},
+				fn ( int $id ): ?string => array_column( $this->posts, 'content', 'id' )[ $id ] ?? null,
+				static fn (): ?string => null
+			),
+			$this->post_source(),
+			static fn (): bool => true
+		);
+			$outcome   = $throwing->rename( 'taiwan', 'new.gpx', $this->stamp( 'taiwan', 'new.gpx' ), 'third.gpx' );
+
+			self::assertSame( FileOutcome::FAILED, $outcome->status );
+			self::assertFileExists( $this->base . '/taiwan/new.gpx' );
+			self::assertSame( $before, $this->contents() );
+	}
+
+	/**
+	 * A symbolic link in the library is refused, so its target is never
+	 * renamed, moved or deleted through it (SR-19).
+	 */
+	#[Test]
+	public function a_symbolic_link_is_refused(): void {
+		symlink( $this->base . '/japan/tokyo.gpx', $this->base . '/taiwan/link.gpx' );
+		$stamp   = $this->stamp( 'taiwan', 'link.gpx' );
+		$manager = $this->manager();
+
+		foreach ( array(
+			$manager->rename( 'taiwan', 'link.gpx', $stamp, 'renamed.gpx' ),
+			$manager->move( 'taiwan', 'link.gpx', $stamp, 'japan' ),
+			$manager->delete( 'taiwan', 'link.gpx', $stamp ),
+		) as $outcome ) {
+			self::assertSame( FileOutcome::REFUSED, $outcome->status );
+		}
+
+		self::assertSame( "<gpx>tokyo</gpx>\n", file_get_contents( $this->base . '/japan/tokyo.gpx' ) );
+		self::assertTrue( is_link( $this->base . '/taiwan/link.gpx' ) );
+		unlink( $this->base . '/taiwan/link.gpx' );
+	}
+
+	/**
+	 * A rename whose old name can't be removed, and a purge whose file can't
+	 * be removed, report failure and leave one copy (SR-20).
+	 */
+	#[Test]
+	public function a_deletion_that_fails_is_never_reported_as_done(): void {
+		$manager = $this->manager();
+		$before  = $this->contents();
+		Functions\when( 'wp_delete_file' )->alias( static fn ( string $file ): bool => str_ends_with( $file, '/ride.gpx' ) ? false : unlink( $file ) );
+
+		$outcome = $manager->rename( 'taiwan', 'ride.gpx', $this->stamp( 'taiwan', 'ride.gpx' ), 'new.gpx' );
+
+		self::assertSame( FileOutcome::FAILED, $outcome->status );
+		self::assertFileExists( $this->base . '/taiwan/ride.gpx' );
+		self::assertFileDoesNotExist( $this->base . '/taiwan/new.gpx' );
+		self::assertSame( $before, $this->contents() );
+
+		$manager->delete( 'taiwan', 'spare.gpx', $this->stamp( 'taiwan', 'spare.gpx' ) );
+		$id = self::at( self::at( $manager->deleted(), 0 ), 'id' );
+		self::assertIsString( $id );
+		Functions\when( 'wp_delete_file' )->alias( static fn ( string $file ): bool => str_ends_with( $file, '.gpx-deleted' ) ? false : unlink( $file ) );
+
+		self::assertSame( FileOutcome::FAILED, $manager->purge( 'taiwan', $id )->status );
+		self::assertCount( 1, $manager->deleted(), 'The deleted file is still listed.' );
 	}
 
 	/**

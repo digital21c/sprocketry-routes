@@ -90,7 +90,7 @@ final class FieldRules {
 	 * @return string|null Message, or null if allowed.
 	 */
 	public static function identifier_problem( string $name ): ?string {
-		return 1 === preg_match( '/^[a-z0-9](?:[a-z0-9-]{0,' . ( self::IDENTIFIER_MAX - 2 ) . '}[a-z0-9])?$/', $name )
+		return 1 === preg_match( '/^[a-z0-9](?:[a-z0-9-]{0,' . ( self::IDENTIFIER_MAX - 2 ) . '}[a-z0-9])?$/D', $name )
 			? null
 			: __( 'Use 1–40 lowercase letters, digits and hyphens, starting and ending with a letter or digit.', 'sprocketry-routes' );
 	}
@@ -171,7 +171,7 @@ final class FieldRules {
 	 * @return string|null Message, or null if allowed.
 	 */
 	public static function api_key_problem( string $key ): ?string {
-		return 1 === preg_match( '/^[A-Za-z0-9._~-]{0,' . self::API_KEY_MAX . '}$/', $key )
+		return 1 === preg_match( '/^[A-Za-z0-9._~-]{0,' . self::API_KEY_MAX . '}$/D', $key )
 			? null
 			: sprintf(
 				/* translators: %d: maximum number of characters. */

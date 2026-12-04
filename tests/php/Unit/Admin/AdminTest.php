@@ -23,6 +23,7 @@ use Sprocketry\Routes\Admin\ShortcodeCheckPage;
 use Sprocketry\Routes\Files\FileManager;
 use Sprocketry\Routes\Files\FileUsage;
 use Sprocketry\Routes\Files\PostUpdater;
+use Sprocketry\Routes\Files\UnfinishedAction;
 use Sprocketry\Routes\Gpx\LookupFailure;
 use Sprocketry\Routes\Rest\FilesController;
 use Sprocketry\Routes\Settings\Resolved;
@@ -58,6 +59,7 @@ use Sprocketry\Routes\Settings\FieldRules;
 #[UsesClass( FileManager::class )]
 #[UsesClass( FileUsage::class )]
 #[UsesClass( PostUpdater::class )]
+#[UsesClass( UnfinishedAction::class )]
 #[UsesClass( LookupFailure::class )]
 #[UsesClass( FilesController::class )]
 #[UsesClass( Resolved::class )]
@@ -137,6 +139,7 @@ final class AdminTest extends TestCase {
 		Functions\when( 'size_format' )->alias( static fn ( int $bytes ): string => $bytes . ' B' );
 		Functions\when( 'wp_date' )->justReturn( '2 December 2026 10:00' );
 		Functions\when( 'get_option' )->justReturn( false );
+		Functions\when( 'delete_option' )->justReturn( true );
 		Functions\when( 'rest_url' )->alias( static fn ( string $path ): string => 'https://example.test/wp-json/' . $path );
 		Functions\when( 'wp_create_nonce' )->justReturn( 'nonce123' );
 		Functions\when( 'get_user_locale' )->justReturn( 'en_AU' );
@@ -199,10 +202,12 @@ final class AdminTest extends TestCase {
 				new Library( $this->base, 'https://example.test/gpx' ),
 				$this->inspector(),
 				new FileUsage( fn (): array => $this->posts, $this->inspector() ),
-				new PostUpdater( static fn (): bool => false, static fn (): ?string => null ),
+				new PostUpdater( static fn (): bool => false, static fn (): ?string => null, static fn (): ?string => null ),
 				fn (): array => $this->posts,
 				static fn (): bool => true
-			)
+			),
+			static fn ( Library $library ): LibraryTable => new LibraryTable( $library ),
+			new ShortcodeReference()
 		);
 	}
 
@@ -302,6 +307,42 @@ final class AdminTest extends TestCase {
 		self::assertStringContainsString( '<div class="notice notice-success" role="status"><p>Renamed &quot;a.gpx&quot; to &quot;b.gpx&quot;; 1 post was updated.</p>', $html );
 		self::assertStringContainsString( 'clear its cache', $html );
 		self::assertStringContainsString( 'No deleted files.', $html );
+	}
+
+	/**
+	 * A rename or move that never finished is shown with its posts (SR-04),
+	 * naming only posts the user can edit (SR-15).
+	 */
+	#[Test]
+	public function an_unfinished_action_is_shown(): void {
+		// Post 5 is one this user can't edit: its title stays hidden, as in "Used by" (SR-15).
+		Functions\when( 'current_user_can' )->alias( static fn ( string $capability, int ...$ids ): bool => array( 5 ) !== $ids );
+		Functions\when( 'get_option' )->alias(
+			static fn ( string $name ): mixed => UnfinishedAction::OPTION === $name
+				? array(
+					'from'    => '"a.gpx" in Taiwan',
+					'to'      => '"<b>.gpx" in Taiwan',
+					'posts'   => array(
+						array(
+							'id'    => 4,
+							'title' => 'Day <4>',
+						),
+						array(
+							'id'    => 5,
+							'title' => 'Gone',
+						),
+					),
+					'started' => time() - 3600,
+				)
+				: false
+		);
+		Functions\when( 'get_edit_post_link' )->alias( static fn ( int $id ): ?string => 4 === $id ? 'https://example.test/wp-admin/post.php?post=4&action=edit' : null );
+
+		$html = self::render( $this->page() );
+
+		self::assertStringContainsString( 'A rename or move did not finish: &quot;a.gpx&quot; in Taiwan was to become &quot;&lt;b&gt;.gpx&quot; in Taiwan (started 2 December 2026 10:00).', $html );
+		self::assertStringContainsString( '<li><a href="https://example.test/wp-admin/post.php?post=4&action=edit">Day &lt;4&gt;</a></li><li>A post you can&#039;t edit</li>', $html );
+		self::assertStringContainsString( 'seven days', $html );
 	}
 
 	/**

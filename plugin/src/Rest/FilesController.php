@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Rest;
 
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Files\ActionLock;
 use Sprocketry\Routes\Files\FileManager;
 use Sprocketry\Routes\Files\FileOutcome;
 
@@ -24,7 +25,7 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * section 4), named in the JSON body: rename, move, delete, restore or
  * purge. Like the upload endpoint, only logged-in users with
  * edit_others_posts reach it, browser requests need the REST nonce, and
- * only POST is registered. A successful action is remembered for the user
+ * only a real POST is accepted (SR-14). A successful action is remembered for the user
  * so the GPX Files page can say what was done after it reloads.
  */
 final class FilesController {
@@ -60,9 +61,11 @@ final class FilesController {
 	 * Creates the controller.
 	 *
 	 * @param \Closure(): FileManager $manager Creates the file manager (deferred until a request arrives).
+	 * @param ActionLock              $lock    Lets one action run at a time (SR-21).
 	 */
 	public function __construct(
-		private readonly \Closure $manager
+		private readonly \Closure $manager,
+		private readonly ActionLock $lock = new ActionLock()
 	) {}
 
 	/**
@@ -81,12 +84,12 @@ final class FilesController {
 	}
 
 	/**
-	 * Whether the current user may manage files.
+	 * Whether the request is a real POST (SR-14) from a user who may manage files.
 	 *
 	 * @return bool
 	 */
 	public function permitted(): bool {
-		return current_user_can( GpxFilesPage::CAPABILITY );
+		return RequestMethod::is_post() && current_user_can( GpxFilesPage::CAPABILITY );
 	}
 
 	/**
@@ -108,14 +111,22 @@ final class FilesController {
 			return self::respond( FileOutcome::refused( __( 'The request is missing a field, or a field is not text.', 'sprocketry-routes' ) ), 400 );
 		}
 
-		$manager = ( $this->manager )();
-		$outcome = match ( $params['action'] ) {
-			'rename'  => $manager->rename( $params['category'], $params['file'], $params['stamp'], $params['name'] ),
-			'move'    => $manager->move( $params['category'], $params['file'], $params['stamp'], $params['target'] ),
-			'delete'  => $manager->delete( $params['category'], $params['file'], $params['stamp'] ),
-			'restore' => $manager->restore( $params['category'], $params['id'] ),
-			default   => $manager->purge( $params['category'], $params['id'] ),
-		};
+		if ( ! $this->lock->acquire( time() ) ) {
+			return self::respond( FileOutcome::refused( __( 'Another file action is running. Try again in a moment.', 'sprocketry-routes' ) ), 409 );
+		}
+
+		try {
+			$manager = ( $this->manager )();
+			$outcome = match ( $params['action'] ) {
+				'rename'  => $manager->rename( $params['category'], $params['file'], $params['stamp'], $params['name'] ),
+				'move'    => $manager->move( $params['category'], $params['file'], $params['stamp'], $params['target'] ),
+				'delete'  => $manager->delete( $params['category'], $params['file'], $params['stamp'] ),
+				'restore' => $manager->restore( $params['category'], $params['id'] ),
+				default   => $manager->purge( $params['category'], $params['id'] ),
+			};
+		} finally {
+			$this->lock->release();
+		}
 
 		if ( $outcome->is_done() ) {
 			set_transient( self::result_key( get_current_user_id() ), $outcome->message, self::RESULT_LIFETIME );

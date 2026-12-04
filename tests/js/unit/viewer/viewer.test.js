@@ -443,7 +443,7 @@ describe( 'initViewer', () => {
 		expect( state.status ).toBe( 'ready' );
 		expect( fetchMock ).toHaveBeenCalledWith(
 			'https://example.test/gpx/taiwan/loop.gpx',
-			{ credentials: 'same-origin' }
+			{ credentials: 'same-origin', signal: expect.any( AbortSignal ) }
 		);
 	} );
 

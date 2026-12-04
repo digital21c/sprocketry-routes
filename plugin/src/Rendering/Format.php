@@ -54,6 +54,6 @@ final class Format {
 	public static function language_tag( string $wp_locale ): string {
 		$tag = str_replace( '_', '-', $wp_locale );
 
-		return 1 === preg_match( '/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/', $tag ) ? $tag : 'en';
+		return 1 === preg_match( '/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/D', $tag ) ? $tag : 'en';
 	}
 }

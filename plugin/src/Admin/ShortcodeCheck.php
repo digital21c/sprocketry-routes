@@ -134,7 +134,7 @@ final class ShortcodeCheck {
 	}
 
 	/**
-	 * Library files that no checked map uses or list-mode post lists.
+	 * Library files that no checked map or Trip overview uses.
 	 *
 	 * Files are matched by their address, which names both the category
 	 * folder and the file.
@@ -148,7 +148,7 @@ final class ShortcodeCheck {
 
 		foreach ( $posts as $post ) {
 			foreach ( $post['maps'] as $map ) {
-				// A list-mode post links every file it lists (code review CR-06).
+				// A Trip overview uses every file it draws (code review CR-06).
 				$files = $map['inspection']->files;
 
 				if ( null !== $map['inspection']->file ) {

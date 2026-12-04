@@ -9,6 +9,7 @@ import {
 	directionArrows,
 	distanceMarkers,
 	markerSpacing,
+	metresPerPixel,
 	nearestPointIndex,
 	positionAt,
 } from '../../../../plugin/assets/js/lib/track-marks.js';
@@ -70,11 +71,8 @@ describe( 'markerSpacing', () => {
 		[ 100000, 1000, 500000 ],
 	] )(
 		'at %d m per pixel with %d m units picks %d m',
-		( metresPerPixel, unit, expected ) => {
-			expect( markerSpacing( metresPerPixel, unit ) ).toBeCloseTo(
-				expected,
-				6
-			);
+		( scale, unit, expected ) => {
+			expect( markerSpacing( scale, unit ) ).toBeCloseTo( expected, 6 );
 		}
 	);
 } );
@@ -171,5 +169,16 @@ describe( 'nearestPointIndex', () => {
 		expect(
 			nearestPointIndex( loop, [ 0, 0, 0, 0 ], { x: 20, y: 5 }, 20 )
 		).toBe( 0 );
+	} );
+} );
+
+// Security review SR-41: the map's scale, moved out of the Leaflet glue.
+describe( 'metresPerPixel', () => {
+	it( 'gives the ground distance one map pixel covers', () => {
+		// Web Mercator: the equator's 40,075 km over 256 pixels at zoom 0.
+		expect( metresPerPixel( 0, 0 ) ).toBeCloseTo( 156543.03, 2 );
+		expect( metresPerPixel( 0, 10 ) ).toBeCloseTo( 152.87, 2 );
+		// Half as much at 60 degrees, where the parallels are half as long.
+		expect( metresPerPixel( 60, 10 ) ).toBeCloseTo( 76.44, 2 );
 	} );
 } );

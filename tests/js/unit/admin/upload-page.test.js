@@ -8,8 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	initUploadPage,
 	readAdminConfig,
+	readFilesConfig,
 } from '../../../../plugin/assets/js/admin/upload-page.js';
-import { adminConfig, adminRoot } from '../../helpers/admin.js';
+import { ADMIN_STRINGS, adminConfig, adminRoot } from '../../helpers/admin.js';
 import { gpxTrack } from '../../helpers/gpx.js';
 
 /** A 300-point winding climb, one point every 5 m, one second apart. */
@@ -156,6 +157,39 @@ afterEach( () => {
 	vi.useRealTimers();
 } );
 
+// Security review SR-43: file actions start even if the upload part can't.
+describe( 'readFilesConfig', () => {
+	it( 'reads what file actions need, whatever is wrong with the rest', () => {
+		const config = adminConfig( {
+			limits: { maxBytes: 0, maxPoints: 10 },
+			tile: 'missing',
+			categories: 5,
+		} );
+
+		expect( readFilesConfig( adminRoot( config ) ) ).toEqual( {
+			filesUrl: config.filesUrl,
+			nonce: config.nonce,
+			strings: config.strings,
+		} );
+	} );
+
+	it.each( [
+		[ 'a files address that is not a web address', { filesUrl: 'x' } ],
+		[ 'a missing nonce', { nonce: 5 } ],
+		[ 'a string that is not text', { strings: { reading: 5 } } ],
+	] )( 'refuses %s', ( _label, overrides ) => {
+		expect( () =>
+			readFilesConfig( adminRoot( adminConfig( overrides ) ) )
+		).toThrow( 'configuration is missing or invalid' );
+	} );
+
+	it( 'refuses a missing configuration', () => {
+		expect( () => readFilesConfig( adminRoot( null ) ) ).toThrow(
+			'configuration is missing'
+		);
+	} );
+} );
+
 describe( 'readAdminConfig', () => {
 	it( 'refuses a missing or broken configuration', () => {
 		expect( () => readAdminConfig( adminRoot( null ) ) ).toThrow(
@@ -240,6 +274,25 @@ describe( 'readAdminConfig', () => {
 } );
 
 describe( 'choosing a file', () => {
+	// Security review SR-45: translators can change the join.
+	it( 'joins gain and loss with the translated template', async () => {
+		const { root } = start( {
+			config: {
+				strings: { ...ADMIN_STRINGS, gainLoss: '{gain} ↑ {loss} ↓' },
+			},
+		} );
+
+		await choose( root, RIDE );
+
+		const gainLoss = root.querySelectorAll(
+			'.spr-routes-admin__comparison tr'
+		)[ 3 ];
+
+		expect( gainLoss?.children[ 1 ]?.textContent ).toMatch(
+			/^\S+ m ↑ \S+ m ↓$/
+		);
+	} );
+
 	it( 'fills in the options and shows the before/after preview (criteria 4, 5)', async () => {
 		const { root, show } = start();
 

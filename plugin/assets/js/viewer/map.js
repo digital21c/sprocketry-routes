@@ -4,9 +4,10 @@
  * scroll handling) and the drawing of one ride (track, markers, position dot
  * linked to the chart).
  *
- * This is the only module that talks to Leaflet (the global `L` from the
- * vendored leaflet.js). It is thin glue, tested end to end rather than in
- * unit tests (see vitest.config.js).
+ * This module and admin/preview-map.js are the only ones that talk to
+ * Leaflet (the global `L` from the vendored leaflet.js). It is thin glue,
+ * tested end to end rather than in unit tests (see vitest.config.js); its
+ * pure parts live in lib/ (security review SR-41).
  *
  * @module viewer/map
  */
@@ -30,11 +31,13 @@ import {
 	thinSegments,
 	tripEnds,
 } from '../lib/trip.js';
-import { sectionPieces } from '../lib/zoom.js';
+import { frameThrottle } from '../lib/throttle.js';
+import { pieceLine, sectionPieces } from '../lib/zoom.js';
 import {
 	directionArrows,
 	distanceMarkers,
 	markerSpacing,
+	metresPerPixel,
 	nearestPointIndex,
 } from '../lib/track-marks.js';
 
@@ -573,35 +576,17 @@ export function drawRide(
 
 		for ( const piece of sectionPieces( profile.points, shownSection ) ) {
 			/**
-			 * The piece's positions for some of its points, with its exact
-			 * start and end added where they belong.
+			 * The piece's positions for some of its points (lib/zoom.js).
 			 *
 			 * @param {number[]} indices Points of the piece.
 			 * @param {boolean}  first   Whether to start at the piece's start.
 			 * @param {boolean}  last    Whether to end at the piece's end.
 			 * @return {L.LatLng[]} Positions.
 			 */
-			const line = ( indices, first, last ) => {
-				const positions = indices.map( ( index ) => {
-					const point = /** @type {{lat: number, lon: number}} */ (
-						profile.points[ index ]
-					);
-
-					return L.latLng( point.lat, point.lon );
-				} );
-
-				if ( first ) {
-					positions.unshift(
-						L.latLng( piece.start.lat, piece.start.lon )
-					);
-				}
-
-				if ( last ) {
-					positions.push( L.latLng( piece.end.lat, piece.end.lon ) );
-				}
-
-				return positions;
-			};
+			const line = ( indices, first, last ) =>
+				pieceLine( profile.points, piece, indices, first, last ).map(
+					( at ) => L.latLng( at.lat, at.lon )
+				);
 
 			const runs =
 				colourTrack && gradientOn && piece.indices.length > 0
@@ -722,10 +707,7 @@ export function drawRide(
 			return;
 		}
 
-		const centre = map.getCenter();
-		const metresPerPixel =
-			( 40075016.686 * Math.cos( ( centre.lat * Math.PI ) / 180 ) ) /
-			2 ** ( map.getZoom() + 8 );
+		const scale = metresPerPixel( map.getCenter().lat, map.getZoom() );
 		const visible = map.getBounds().pad( 0.2 );
 		const unitMetres = unit === 'km' ? 1000 : METRES_PER_MILE;
 		// Places arrows must keep clear of: the start, the finish and every marker shown.
@@ -741,7 +723,7 @@ export function drawRide(
 		if ( settings.distanceMarkers ) {
 			for ( const marker of distanceMarkers(
 				profile.points,
-				markerSpacing( metresPerPixel, unitMetres )
+				markerSpacing( scale, unitMetres )
 			) ) {
 				if ( ! visible.contains( [ marker.lat, marker.lon ] ) ) {
 					continue;
@@ -776,7 +758,7 @@ export function drawRide(
 		if ( settings.arrows ) {
 			for ( const arrow of directionArrows(
 				profile.points,
-				metresPerPixel * ARROW_PIXELS
+				scale * ARROW_PIXELS
 			) ) {
 				const at = map.latLngToLayerPoint( [ arrow.lat, arrow.lon ] );
 
@@ -812,12 +794,13 @@ export function drawRide(
 	// Two-way hover: the pointer (or a tap) near the track moves the chart.
 	/** @type {Array<[string, L.LeafletEventHandlerFn]>} */
 	const hoverHandlers = [];
+	/** @type {import('../lib/throttle.js').FrameThrottle<L.Point>|null} */
+	let hover = null;
 
 	if ( profile && onTrackPosition ) {
 		const segments = profile.points.map( ( point ) => point.segment );
 		/** @type {Array<{x: number, y: number}> | null} */
 		let pixels = null;
-		let pending = false;
 
 		/**
 		 * Reports the route point nearest a map position, if it is near the track.
@@ -837,6 +820,9 @@ export function drawRide(
 			}
 		};
 
+		// At most once per frame, however fast the mouse moves.
+		hover = frameThrottle( ( at ) => report( at, HOVER_PIXELS ) );
+
 		hoverHandlers.push(
 			[
 				'zoomend viewreset',
@@ -846,22 +832,10 @@ export function drawRide(
 			],
 			[
 				'mousemove',
-				( event ) => {
-					if ( pending ) {
-						return;
-					}
-
-					// At most once per frame, however fast the mouse moves.
-					pending = true;
-					requestAnimationFrame( () => {
-						pending = false;
-						report(
-							/** @type {L.LeafletMouseEvent} */ ( event )
-								.layerPoint,
-							HOVER_PIXELS
-						);
-					} );
-				},
+				( event ) =>
+					hover?.run(
+						/** @type {L.LeafletMouseEvent} */ ( event ).layerPoint
+					),
 			],
 			[
 				'click',
@@ -921,6 +895,8 @@ export function drawRide(
 			}
 
 			dot?.remove();
+			// A hover update queued for this ride must not run (SR-34).
+			hover?.stop();
 			host.classList.remove( 'spr-routes-viewer__map--section' );
 			map.off( 'zoomend moveend', drawMarks );
 

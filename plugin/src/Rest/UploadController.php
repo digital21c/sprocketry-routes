@@ -23,8 +23,9 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * Only logged-in users with edit_others_posts can reach it (CLAUDE.md,
  * "Security"). WordPress's REST cookie authentication requires the REST nonce:
  * without a valid nonce the request is treated as logged out and refused by
- * the permission check. Only POST is registered, so other methods are refused
- * by WordPress itself.
+ * the permission check. Only POST is registered, and the permission check
+ * also requires the request to have really arrived as POST, because
+ * WordPress routes a GET with "?_method=POST" here too (SR-14).
  */
 final class UploadController {
 
@@ -69,12 +70,12 @@ final class UploadController {
 	}
 
 	/**
-	 * Whether the current user may save tracks.
+	 * Whether the request is a real POST (SR-14) from a user who may save tracks.
 	 *
 	 * @return bool
 	 */
 	public function permitted(): bool {
-		return current_user_can( GpxFilesPage::CAPABILITY );
+		return RequestMethod::is_post() && current_user_can( GpxFilesPage::CAPABILITY );
 	}
 
 	/**
@@ -84,12 +85,22 @@ final class UploadController {
 	 * @return \WP_REST_Response Response.
 	 */
 	public function handle( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( strlen( $request->get_body() ) > self::MAX_BODY_BYTES ) {
+		$body = $request->get_body();
+
+		// PHP drops a body over its post_max_size setting, leaving an empty
+		// body with its declared length: that is too large too (SR-27).
+		if ( strlen( $body ) > self::MAX_BODY_BYTES || ( '' === $body && (int) $request->get_header( 'content_length' ) > 0 ) ) {
 			return self::respond( UploadResult::invalid( __( 'The upload is too large.', 'sprocketry-routes' ) ), 413 );
 		}
 
-		// Decoded directly, so the request's declared content type does not matter.
-		$params = json_decode( $request->get_body(), true );
+		// A large save needs more memory than REST requests get by themselves;
+		// admin pages get the same raise from WordPress (SR-26).
+		wp_raise_memory_limit( 'admin' );
+
+		// WordPress has already decoded a JSON body; its copy is used rather
+		// than a second one, which large saves can't spare (SR-26). Other
+		// bodies are decoded here, so the declared content type does not matter.
+		$params = $request->is_json_content_type() ? $request->get_json_params() : json_decode( $body, true );
 
 		if ( ! is_array( $params ) ) {
 			return self::respond( UploadResult::invalid( __( 'The request is not valid JSON.', 'sprocketry-routes' ) ) );

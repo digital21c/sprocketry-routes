@@ -25,6 +25,7 @@ export const ADMIN_STRINGS = {
 	rowSize: 'File size',
 	rowDistance: 'Distance',
 	rowGainLoss: 'Elevation gain / loss',
+	gainLoss: '{gain} / {loss}',
 	rowDuration: 'Duration',
 	durationRemoved: 'Removed',
 	checkEndpoints: 'Start and end of every segment unchanged',

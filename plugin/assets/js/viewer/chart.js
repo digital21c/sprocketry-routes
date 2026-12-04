@@ -7,8 +7,8 @@
  * ("23.4 km · 85 m"), so screen readers announce moves made with the keyboard.
  *
  * It can show one stretch of the route (the section) instead of the whole
- * route. The chart only asks to zoom (onZoom); the viewer decides and redraws
- * it (drag to zoom design note).
+ * route. The chart only asks to zoom (onZoom); the ride panel
+ * (viewer/ride-panel.js) decides and redraws it (drag to zoom design note).
  *
  * @module viewer/chart
  */
@@ -414,18 +414,14 @@ export function createChart( host, options ) {
 	surface.tabIndex = 0;
 	surface.setAttribute( 'role', 'slider' );
 	surface.setAttribute( 'aria-label', translated( strings, 'chartLabel' ) );
-	surface.setAttribute(
-		'aria-valuemin',
-		String(
-			view
-				? Number(
-						toDistanceUnit( view.from, distanceUnit ).toFixed( 2 )
-					)
-				: 0
-		)
-	);
-	// A slider always has a value; it starts at the beginning (code review CR-35).
-	surface.setAttribute( 'aria-valuenow', '0' );
+	const minimum = view
+		? Number( toDistanceUnit( view.from, distanceUnit ).toFixed( 2 ) )
+		: 0;
+
+	surface.setAttribute( 'aria-valuemin', String( minimum ) );
+	// A slider always has a value; it starts at the beginning of the route or
+	// section shown (code review CR-35, security review SR-42).
+	surface.setAttribute( 'aria-valuenow', String( minimum ) );
 
 	if ( summaryId ) {
 		surface.setAttribute( 'aria-describedby', summaryId );
@@ -512,8 +508,21 @@ export function createChart( host, options ) {
 		},
 		root
 	);
+	/**
+	 * An axis title with its unit, joined as translated (SR-45).
+	 *
+	 * @param {string} name   Translation key of the axis name.
+	 * @param {string} symbol Unit symbol.
+	 * @return {string} The title, e.g. "Distance (km)".
+	 */
+	const axisTitle = ( name, symbol ) =>
+		fill( strings.axisTitle ?? '{name} ({unit})', {
+			name: translated( strings, name ),
+			unit: symbol,
+		} );
+
 	label(
-		`${ translated( strings, 'distanceAxis' ) } (${ formatter.distanceSymbol() })`,
+		axisTitle( 'distanceAxis', formatter.distanceSymbol() ),
 		{
 			x: ( PLOT.left + PLOT.right ) / 2,
 			y: HEIGHT - 6,
@@ -522,7 +531,7 @@ export function createChart( host, options ) {
 		root
 	);
 	label(
-		`${ translated( strings, 'elevationAxis' ) } (${ formatter.elevationSymbol() })`,
+		axisTitle( 'elevationAxis', formatter.elevationSymbol() ),
 		{
 			x: 0,
 			y: 0,

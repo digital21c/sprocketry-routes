@@ -49,31 +49,66 @@ final class RidePosts {
 	}
 
 	/**
-	 * Finds the post of each ride.
+	 * Every published, public post that shows each file as a single map,
+	 * oldest first, by file address; worked out once per finder (SR-12).
+	 *
+	 * @var array<string, list<array{id: int, url: string, title: string}>>|null
+	 */
+	private ?array $index = null;
+
+	/**
+	 * Finds each file's post: the oldest published, public post that shows
+	 * it as a single map, other than the given post.
+	 *
+	 * One finder serves every overview on a page, so the posts are searched
+	 * once per request, however many overviews it shows (security review
+	 * SR-12).
 	 *
 	 * @param list<GpxFile> $files   The rides.
-	 * @param int           $exclude The overview's own post, which is never linked (0 for none).
-	 * @return array<string, array{url: string, title: string}> Post address and title, keyed by the ride's file address; rides without a post are left out.
+	 * @param int           $exclude Id of the overview's own post, never linked.
+	 * @return array<string, array{url: string, title: string}> By file address; files with no post are left out.
 	 */
 	public function for_files( array $files, int $exclude ): array {
-		$wanted = array();
-
-		foreach ( $files as $file ) {
-			$wanted[ $file->url ] = true;
-		}
-
-		if ( array() === $wanted ) {
+		if ( array() === $files ) {
 			return array();
 		}
 
+		$index = $this->index();
+		$links = array();
+
+		foreach ( $files as $file ) {
+			foreach ( $index[ $file->url ] ?? array() as $post ) {
+				if ( $post['id'] !== $exclude ) {
+					$links[ $file->url ] = array(
+						'url'   => $post['url'],
+						'title' => $post['title'],
+					);
+					break;
+				}
+			}
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Builds the index of posts by file, once. Each category and file name
+	 * is looked up in the library once. The single-map rule is MapInspector's
+	 * (both attributes set, then Library::find), applied directly so no
+	 * settings are resolved per shortcode; see MapInspector's class comment.
+	 *
+	 * @return array<string, list<array{id: int, url: string, title: string}>>
+	 */
+	private function index(): array {
+		if ( null !== $this->index ) {
+			return $this->index;
+		}
+
 		$library = ( $this->library )();
-		$links   = array();
+		$found   = array();
+		$index   = array();
 
 		foreach ( ( $this->posts )() as $post ) {
-			if ( $post['id'] === $exclude ) {
-				continue;
-			}
-
 			foreach ( ShortcodeParser::find( $post['content'] ) as $shortcode ) {
 				$attributes = MapInspector::normalise_attributes( $shortcode['attributes'] );
 				$category   = trim( $attributes['category'] ?? '' );
@@ -84,11 +119,25 @@ final class RidePosts {
 					continue;
 				}
 
-				$file = $library->find( $category, $file_name );
+				$key = $category . "\0" . $file_name;
 
-				// Posts come oldest first, so the first post found is kept.
-				if ( $file instanceof GpxFile && isset( $wanted[ $file->url ] ) && ! isset( $links[ $file->url ] ) ) {
-					$links[ $file->url ] = array(
+				if ( ! array_key_exists( $key, $found ) ) {
+					$found[ $key ] = $library->find( $category, $file_name );
+				}
+
+				$file = $found[ $key ];
+
+				if ( ! $file instanceof GpxFile ) {
+					continue;
+				}
+
+				// Posts come oldest first; a post showing a file twice counts once.
+				$shown = $index[ $file->url ] ?? array();
+				$last  = array_key_last( $shown );
+
+				if ( null === $last || $shown[ $last ]['id'] !== $post['id'] ) {
+					$index[ $file->url ][] = array(
+						'id'    => $post['id'],
 						'url'   => $post['url'],
 						'title' => $post['title'],
 					);
@@ -96,7 +145,8 @@ final class RidePosts {
 			}
 		}
 
-		return $links;
+		$this->index = $index;
+		return $index;
 	}
 
 	/**
@@ -104,18 +154,25 @@ final class RidePosts {
 	 * shortcode, oldest first.
 	 *
 	 * Uses WordPress's post search, so no database query is written by hand.
+	 * Separate from PostSource::posts(), which serves editors and takes
+	 * drafts and private posts too; this one must only ever see public posts
+	 * (security review SR-51).
 	 *
 	 * @return list<array{id: int, title: string, url: string, content: string}>
 	 */
 	public static function public_posts(): array {
 		$found = get_posts(
 			array(
-				'post_type'      => 'any',
-				'post_status'    => 'publish',
-				'has_password'   => false,
-				'posts_per_page' => -1,
-				's'              => 'gpx-view',
-				'orderby'        => array(
+				'post_type'              => 'any',
+				'post_status'            => 'publish',
+				'has_password'           => false,
+				'posts_per_page'         => -1,
+				's'                      => 'gpx-view',
+				// Only content, title and address are used (SR-12).
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'orderby'                => array(
 					'date' => 'ASC',
 					'ID'   => 'ASC',
 				),

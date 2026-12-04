@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { parseGpx } from '../../../../plugin/assets/js/lib/gpx.js';
 import { buildProfile } from '../../../../plugin/assets/js/lib/profile.js';
 import {
+	sharedTrack,
 	OVERVIEW_POINTS,
 	RIDE_COLOURS,
 	analyseRide,
@@ -204,5 +205,47 @@ describe( 'tripEnds', () => {
 	it( 'has no ends when no ride could be read', () => {
 		expect( tripEnds( [ null ] ) ).toBeNull();
 		expect( tripEnds( [] ) ).toBeNull();
+	} );
+} );
+
+// Security review SR-30: an overview keeps each point once, not twice.
+describe( 'sharedTrack', () => {
+	it( 'rebuilds the segments from the profile points, keeping everything else', () => {
+		const track = parseGpx(
+			gpxTrack(
+				[
+					[
+						{ lat: 1, lon: 1, ele: 5 },
+						{ lat: 1.001, lon: 1, ele: 6 },
+					],
+					[
+						{ lat: 1.002, lon: 1 },
+						{ lat: 1.003, lon: 1, ele: 7 },
+						{ lat: 1.004, lon: 1 },
+					],
+				],
+				'<wpt lat="1" lon="1"><name>Cafe</name></wpt>'
+			)
+		);
+		const profile = buildProfile( track );
+		const shared = sharedTrack( track, profile );
+
+		expect( shared.segments.map( ( segment ) => segment.length ) ).toEqual(
+			[ 2, 3 ]
+		);
+		expect( shared.segments.flat() ).toEqual(
+			track.segments
+				.flat()
+				.map( ( point ) => expect.objectContaining( point ) )
+		);
+		// The very same objects as the profile's, so nothing is copied.
+		expect(
+			shared.segments
+				.flat()
+				.every( ( point, index ) => point === profile.points[ index ] )
+		).toBe( true );
+		expect( shared.waypoints ).toBe( track.waypoints );
+		expect( shared.name ).toBe( track.name );
+		expect( shared.emptySegments ).toBe( track.emptySegments );
 	} );
 } );

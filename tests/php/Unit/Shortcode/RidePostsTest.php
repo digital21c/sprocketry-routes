@@ -35,6 +35,20 @@ use Sprocketry\Routes\Upload\NameRules;
 final class RidePostsTest extends TestCase {
 
 	/**
+	 * How many times the finder searched the posts.
+	 *
+	 * @var int
+	 */
+	private int $searches = 0;
+
+	/**
+	 * How many times the finder opened the library.
+	 *
+	 * @var int
+	 */
+	private int $lookups = 0;
+
+	/**
 	 * Temporary library folder.
 	 *
 	 * @var string
@@ -158,6 +172,40 @@ final class RidePostsTest extends TestCase {
 	}
 
 	/**
+	 * One finder searches the posts once, however many overviews it serves,
+	 * and looks each file up once (SR-12).
+	 */
+	#[Test]
+	public function posts_are_searched_once_per_request(): void {
+		$posts  = array(
+			self::post( 1, '[gpx-view category="trip" gpx-file="one.gpx"] [gpx-view category="trip" gpx-file="one.gpx"]' ),
+			self::post( 2, '[gpx-view category="trip" gpx-file="one.gpx"] [gpx-view category="trip" gpx-file="gone.gpx"]' ),
+		);
+		$finder = new RidePosts(
+			function () use ( $posts ): array {
+				++$this->searches;
+				return $posts;
+			},
+			function (): Library {
+				++$this->lookups;
+				return new Library( $this->base, 'https://example.test/gpx' );
+			}
+		);
+		$rides  = $this->rides();
+
+		self::assertSame( array(), $finder->for_files( array(), 0 ), 'No files: no search.' );
+		self::assertSame( 0, $this->searches );
+
+		$first  = $finder->for_files( $rides, 0 );
+		$second = $finder->for_files( $rides, 1 );
+
+		self::assertSame( 1, $this->searches );
+		self::assertSame( 1, $this->lookups );
+		self::assertSame( 'https://example.test/?p=1', self::array_at( $first, (string) ( $rides[0] ?? null )?->url )['url'] ?? null );
+		self::assertSame( 'https://example.test/?p=2', self::array_at( $second, (string) ( $rides[0] ?? null )?->url )['url'] ?? null );
+	}
+
+	/**
 	 * Only published posts any visitor can read are loaded, oldest first.
 	 */
 	#[Test]
@@ -191,6 +239,10 @@ final class RidePostsTest extends TestCase {
 		);
 		self::assertSame( 'publish', $captured['post_status'] ?? null );
 		self::assertFalse( $captured['has_password'] ?? null );
+		// SR-12: no paging count, and no post meta or terms, which are never used.
+		self::assertTrue( $captured['no_found_rows'] ?? null );
+		self::assertFalse( $captured['update_post_meta_cache'] ?? null );
+		self::assertFalse( $captured['update_post_term_cache'] ?? null );
 		self::assertSame(
 			array(
 				'date' => 'ASC',

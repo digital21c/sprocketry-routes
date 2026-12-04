@@ -13,6 +13,7 @@ export const STRINGS = {
 		'Elevation chart. Use the left and right arrow keys to move along the route.',
 	distanceAxis: 'Distance',
 	elevationAxis: 'Elevation',
+	axisTitle: '{name} ({unit})',
 	readout: '{distance} · {elevation}',
 	readoutGradient: '{distance} · {elevation} · {gradient}',
 	legendTitle: 'Gradient',
@@ -269,8 +270,7 @@ export function overviewRoot( configuration, parts = {} ) {
 
 	root.className = 'spr-routes-viewer spr-routes-overview';
 	root.id = 'spr-routes-overview-1';
-	// Test markup only: the titles are fixed strings from the tests.
-	// eslint-disable-next-line no-unsanitized/property
+	// eslint-disable-next-line no-unsanitized/property -- test markup only: the titles are fixed strings from the tests.
 	root.innerHTML = `<div class="spr-routes-overview__layout">${
 		map ? '<div class="spr-routes-viewer__map"></div>' : ''
 	}<div class="spr-routes-overview__rides"><ol class="spr-routes-overview__list">${ rows }</ol></div></div><div class="spr-routes-overview__picked" hidden><div class="spr-routes-viewer__header"><span class="spr-routes-viewer__title"></span></div>${

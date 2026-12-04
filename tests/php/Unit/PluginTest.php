@@ -98,6 +98,8 @@ final class PluginTest extends TestCase {
 		$plugin->boot();
 
 		self::assertTrue( has_action( 'rest_api_init' ) );
+		// The browser strings travel once per page, as the viewer module's data (SR-31).
+		self::assertTrue( has_filter( 'script_module_data_' . Assets::MODULE_ID ) );
 		self::assertFalse( has_action( 'admin_menu' ), 'The admin page is not registered outside the admin.' );
 	}
 

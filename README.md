@@ -2,7 +2,7 @@
 
 A private WordPress plugin for <https://sprocketry.wilsonconnect.com/>. It displays GPX cycling routes on maps with an elevation profile, statistics and a download link, and simplifies GPX files on upload. It replaces the GPX Viewer plugin and keeps its `[gpx-view]` shortcodes working.
 
-**Status:** version 0.10.0 (the Trip overview map). The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, the Trip overview map, drag to zoom on the chart, file management, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
+**Status:** version 0.10.1 (fixes from the coding standards and security review, `docs/reviews/2026-12-security-review.md`). The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, the Trip overview map, drag to zoom on the chart, file management, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
 
 ## For development
 
@@ -83,6 +83,6 @@ Each section saves separately. Invalid fields are rejected one by one and keep t
 - remove the date and time of every point before saving (ticked by default; untick it to keep times and show the ride's duration);
 - save it into `uploads/gpx/<category>/`, then copy the shortcode it gives you;
 - see the library and whether the GPX folder protection is working (it should say "Protected" on the live site);
-- see which posts use each file ("Used by");
-- **rename** a file or **move** it to another category: the posts that show it are updated to match, all together or not at all (WordPress keeps a revision of each);
+- see which posts use each file ("Used by"; a post you can't edit is counted but not named);
+- **rename** a file or **move** it to another category: the posts that show it are updated to match, all together or not at all (WordPress keeps a revision of each). Nothing is changed, and the posts are listed, if one of them can't be updated safely: someone is editing it, it is scheduled for a time that has passed, saving it would make WordPress change other parts of it, or its shortcode can't be rewritten exactly. If the server stops partway, a notice on the page says which file and posts to check;
 - **delete** a file no post shows. Deleted files are kept, not downloadable, under "Deleted files", where they can be restored or deleted permanently.

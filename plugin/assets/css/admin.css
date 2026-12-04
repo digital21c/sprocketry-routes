@@ -4,23 +4,14 @@
  * Builds on the front-end styles (chart and colours) loaded before it.
  */
 
-/* The preview chart uses the viewer's colours, which are defined on the viewer itself. */
+/* The shared colours are defined with the viewer's (sprocketry-routes.css);
+   these are the admin pages' own. */
 .spr-routes-admin {
-	--spr-routes-track-color: #8b008b;
-	--spr-routes-border: #c3c4c7;
-	--spr-routes-grid: #e5e5e5;
-	--spr-routes-text: #1e1e1e;
-	--spr-routes-muted: #50575e;
-	--spr-routes-focus: #2271b1;
-	--spr-routes-position: #d63638;
 	--spr-routes-good: #1e7e34;
 	--spr-routes-bad: #b32d2e;
 	--spr-routes-caution: #8a6100;
 	--spr-routes-info: #2271b1;
 	--spr-routes-quiet-line: #a7aaad;
-	--spr-routes-notice-background: #fcf9e8;
-	--spr-routes-notice-border: #dba617;
-	--spr-routes-surface: #fff;
 	--spr-routes-form-background: #f6f7f7;
 }
 

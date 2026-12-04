@@ -10,7 +10,7 @@
  * @module admin/check-page
  */
 
-import { fetchText, reasonText } from '../lib/reasons.js';
+import { fetchText, mapLimited, reasonText } from '../lib/reasons.js';
 import { checkGpxText } from '../lib/file-check.js';
 import { fill } from '../lib/format.js';
 import { warningMessages } from '../lib/warnings.js';
@@ -38,12 +38,12 @@ export const RANKS = Object.freeze( {
  */
 
 /**
- * Reads the page's text from its JSON data block.
+ * Reads the page's text and locale from its JSON data block.
  *
  * @param {Element} root Page root.
- * @return {Record<string, string>} Translated text.
+ * @return {{strings: Record<string, string>, locale: string}} Translated text, and the site's BCP 47 language tag ("en" if absent).
  */
-function readStrings( root ) {
+function readConfig( root ) {
 	try {
 		const config = JSON.parse(
 			root.querySelector( '.spr-routes-check__config' )?.textContent ?? ''
@@ -59,9 +59,13 @@ function readStrings( root ) {
 			}
 		}
 
-		return strings;
+		// The numbers in warnings follow the site's format, as on maps (SR-37).
+		const locale =
+			typeof config?.locale === 'string' ? config.locale : 'en';
+
+		return { strings, locale };
 	} catch {
-		return {};
+		return { strings: {}, locale: 'en' };
 	}
 }
 
@@ -94,8 +98,9 @@ function problemItem( severity, message, strings ) {
  * @param {HTMLTableRowElement}    row     The map's row.
  * @param {FileCheck}              check   What is wrong with its file.
  * @param {Record<string, string>} strings Translated text.
+ * @param {string}                 locale  BCP 47 language tag for the numbers.
  */
-function addFileProblems( row, check, strings ) {
+function addFileProblems( row, check, strings, locale ) {
 	const list = row.querySelector( '.spr-routes-check__problems' );
 
 	if ( ! list ) {
@@ -119,7 +124,11 @@ function addFileProblems( row, check, strings ) {
 		rank = Math.max( rank, RANKS.error );
 	}
 
-	for ( const message of warningMessages( check.warnings, strings ) ) {
+	for ( const message of warningMessages(
+		check.warnings,
+		strings,
+		locale
+	) ) {
 		items.push( problemItem( 'data', message, strings ) );
 		rank = Math.max( rank, RANKS.data );
 	}
@@ -227,7 +236,7 @@ export async function initCheckPage( root, dependencies = {} ) {
 
 	const load = dependencies.fetchText ?? fetchText;
 	const now = dependencies.now ?? Date.now;
-	const strings = readStrings( root );
+	const { strings, locale } = readConfig( root );
 	const status = root.querySelector( '.spr-routes-check__files' );
 	const summary = root.querySelector( '.spr-routes-check__summary' );
 	const toggle = root.querySelector( '.spr-routes-check__toggle' );
@@ -260,22 +269,23 @@ export async function initCheckPage( root, dependencies = {} ) {
 		} );
 	}
 
-	// Each file is read and checked once, however many maps use it.
-	await Promise.all(
-		[ ...byFile ].map( async ( [ url, rows ] ) => {
-			/** @type {FileCheck} */
-			let check;
+	// Each file is read and checked once, however many maps use it, and a
+	// few files at a time (SR-29).
+	await mapLimited( [ ...byFile ], async ( [ url, rows ] ) => {
+		/** @type {FileCheck} */
+		let check;
 
-			try {
-				check = checkGpxText( await load( url ), now(), strings );
-			} catch ( error ) {
-				// Explained in the site's language (code review CR-13).
-				check = { error: reasonText( error, strings ), warnings: [] };
-			}
+		try {
+			check = checkGpxText( await load( url ), now(), strings );
+		} catch ( error ) {
+			// Explained in the site's language (code review CR-13).
+			check = { error: reasonText( error, strings ), warnings: [] };
+		}
 
-			rows.forEach( ( row ) => addFileProblems( row, check, strings ) );
-		} )
-	);
+		rows.forEach( ( row ) =>
+			addFileProblems( row, check, strings, locale )
+		);
+	} );
 
 	sortPosts( table );
 	applyFilter( root, showAll instanceof HTMLInputElement && showAll.checked );

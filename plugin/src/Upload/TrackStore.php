@@ -62,14 +62,11 @@ final class TrackStore {
 	 */
 	public function existing( string $slug, string $file_name ): ?array {
 		$path = $this->base_dir . '/' . $slug . '/' . $file_name;
+		$stat = is_file( $path ) ? Library::file_stat( $path ) : null;
 
-		if ( ! is_file( $path ) ) {
-			return null;
-		}
-
-		return array(
-			'bytes'    => (int) filesize( $path ),
-			'modified' => (int) filemtime( $path ),
+		return null === $stat ? null : array(
+			'bytes'    => $stat['size'],
+			'modified' => $stat['mtime'],
 		);
 	}
 
@@ -91,11 +88,10 @@ final class TrackStore {
 			return SaveOutcome::failed();
 		}
 
-		$base = realpath( $this->base_dir );
-		$real = realpath( $folder );
+		$real = Library::confine( $folder, $this->base_dir );
 
 		// The folder must really be inside the library, even if links point elsewhere.
-		if ( false === $base || false === $real || ! str_starts_with( $real . DIRECTORY_SEPARATOR, $base . DIRECTORY_SEPARATOR ) || $real === $base ) {
+		if ( null === $real ) {
 			return SaveOutcome::failed();
 		}
 
@@ -130,7 +126,12 @@ final class TrackStore {
 	 * replaces the old file in one step. If the filesystem has no hard links,
 	 * the unconfirmed save falls back to rename() after checking again.
 	 *
-	 * @param string $temporary Verified temporary file in the target's folder.
+	 * Uploads publish a verified temporary file from the target's folder;
+	 * moves and restores publish an existing library file from another
+	 * folder (another category, or .deleted/), so nothing here may assume
+	 * the two share a folder.
+	 *
+	 * @param string $temporary File to publish: a verified temporary file, or the library file being moved or restored.
 	 * @param string $target    Final path.
 	 * @param bool   $replace   Whether replacing an existing file was confirmed.
 	 * @return string SaveOutcome::SAVED, SaveOutcome::EXISTS or SaveOutcome::FAILED; the temporary file is gone only when saved.
@@ -143,6 +144,14 @@ final class TrackStore {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- link() warns when the name exists, which is an expected outcome here, not an error.
 			if ( @link( $temporary, $target ) ) {
 				self::remove( $temporary );
+
+				// The old name must be gone too, or a move would leave two
+				// copies; then the new name is taken away again (SR-20).
+				if ( self::name_taken( $temporary ) ) {
+					self::remove( $target );
+					return SaveOutcome::FAILED;
+				}
+
 				return SaveOutcome::SAVED;
 			}
 
@@ -151,7 +160,7 @@ final class TrackStore {
 			}
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder rename is the atomic step; see class comment.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- rename() is the atomic step (within the uploads folder, one filesystem); WP_Filesystem has no atomic move. See class comment.
 		return rename( $temporary, $target ) ? SaveOutcome::SAVED : SaveOutcome::FAILED;
 	}
 
@@ -260,7 +269,9 @@ final class TrackStore {
 	 */
 	private static function remove_stale( string $folder ): void {
 		foreach ( (array) glob( $folder . DIRECTORY_SEPARATOR . '.sprocketry-routes-*.tmp' ) as $file ) {
-			if ( is_string( $file ) && 1 === preg_match( '/\/\.sprocketry-routes-[0-9a-f]{16}\.tmp$/', $file ) && filemtime( $file ) < time() - self::STALE_AFTER ) {
+			$stat = is_string( $file ) && 1 === preg_match( '/\/\.sprocketry-routes-[0-9a-f]{16}\.tmp$/D', $file ) ? Library::file_stat( $file ) : null;
+
+			if ( is_string( $file ) && null !== $stat && $stat['mtime'] < time() - self::STALE_AFTER ) {
 				self::remove( $file );
 			}
 		}

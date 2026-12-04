@@ -12,6 +12,7 @@ namespace Sprocketry\Routes\Tests\Unit\Settings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
 use Sprocketry\Routes\Settings\ImportItem;
@@ -30,6 +31,7 @@ use Sprocketry\Routes\Tiles\Providers;
 #[CoversClass( GpxViewerImport::class )]
 #[CoversClass( ImportItem::class )]
 #[CoversClass( ImportPlan::class )]
+#[UsesClass( Labels::class )]
 #[UsesClass( FieldRules::class )]
 #[UsesClass( Schema::class )]
 #[UsesClass( Setting::class )]

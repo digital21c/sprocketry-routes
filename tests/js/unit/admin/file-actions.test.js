@@ -217,7 +217,9 @@ describe( 'initFileActions', () => {
 		expect( form.hidden ).toBe( false );
 	} );
 
-	it( 'sends a rename with the file, its stamp and the new name, then reloads (criterion 3)', async () => {
+	// The name goes as typed, spaces included, so the server's message
+	// explains them instead of their being trimmed silently (SR-44).
+	it( 'sends a rename with the file, its stamp and the new name as typed, then reloads (criterion 3)', async () => {
 		const { root, fetch, reload } = start();
 
 		button( root, 'Rename' ).click();
@@ -243,7 +245,7 @@ describe( 'initFileActions', () => {
 					file: 'ride.gpx',
 					stamp: '10-1',
 					id: '',
-					name: 'Kenting.gpx',
+					name: '  Kenting.gpx ',
 				} ),
 			}
 		);
@@ -300,10 +302,11 @@ describe( 'initFileActions', () => {
 				a.textContent,
 				a.getAttribute( 'href' ),
 			] )
-		).toEqual( [
-			[ 'Day <1>', 'https://example.test/edit?1' ],
-			[ 'Trick', '#' ],
-		] );
+		).toEqual( [ [ 'Day <1>', 'https://example.test/edit?1' ] ] );
+		// A post without a web address (one the user can't edit, SR-15) is plain text.
+		expect(
+			[ ...area.querySelectorAll( 'li' ) ].map( ( li ) => li.textContent )
+		).toEqual( [ 'Day <1>', 'Trick' ] );
 		expect( area.querySelector( 'b' ) ).toBeNull();
 		expect( confirm.disabled ).toBe( false );
 		expect( reload ).not.toHaveBeenCalled();

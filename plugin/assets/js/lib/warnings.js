@@ -25,8 +25,8 @@ const TEMPLATES = Object.freeze(
 /**
  * Turns data warnings into messages.
  *
- * Figures use fixed English formatting (a decimal point), as the notices on
- * posts always have; the messages around them are translated.
+ * Figures follow the site's number format, as maps do (code review CR-34);
+ * the messages around them are translated.
  *
  * @param {Warning[]}              warnings Warnings.
  * @param {Record<string, string>} strings  Translated templates.

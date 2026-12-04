@@ -58,12 +58,31 @@ final class Store {
 	}
 
 	/**
+	 * Whether the stored settings come from a newer version of the plugin.
+	 *
+	 * @return bool
+	 */
+	public function newer_version_stored(): bool {
+		$raw = get_option( self::OPTION, false );
+
+		return is_array( $raw ) && is_int( $raw['version'] ?? null ) && $raw['version'] > self::VERSION;
+	}
+
+	/**
 	 * Saves the site's settings.
+	 *
+	 * Settings saved by a newer version of the plugin are never overwritten
+	 * (security review SR-22): after going back to an older version, a save
+	 * would otherwise replace them all with this version's reading of them.
 	 *
 	 * @param SiteSettings $settings Settings (already validated).
 	 * @return bool Whether the option now holds these settings.
 	 */
 	public function save( SiteSettings $settings ): bool {
+		if ( $this->newer_version_stored() ) {
+			return false;
+		}
+
 		$stored = self::to_stored( $settings );
 
 		return update_option( self::OPTION, $stored ) || get_option( self::OPTION ) === $stored;

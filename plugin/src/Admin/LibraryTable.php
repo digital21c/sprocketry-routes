@@ -198,17 +198,32 @@ final class LibraryTable {
 		echo '<ul class="spr-routes-admin__posts">';
 
 		foreach ( $posts as $post ) {
+			// A post the user can't edit: no link, title or status (SR-15).
+			if ( '' === $post['status'] ) {
+				printf( '<li>%s</li>', esc_html( $post['title'] ) );
+				continue;
+			}
+
 			$parts = array( ShortcodeCheckPage::status_label( $post['status'] ) );
 
 			if ( $post['list'] ) {
 				$parts[] = __( 'trip overview', 'sprocketry-routes' );
 			}
 
-			printf(
-				'<li><a href="%1$s">%2$s</a> (%3$s)</li>',
+			$link = sprintf(
+				'<a href="%1$s">%2$s</a>',
 				esc_url( (string) get_edit_post_link( $post['id'], 'raw' ) ),
-				esc_html( '' === $post['title'] ? __( '(no title)', 'sprocketry-routes' ) : $post['title'] ),
-				esc_html( implode( wp_get_list_item_separator(), $parts ) )
+				esc_html( '' === $post['title'] ? __( '(no title)', 'sprocketry-routes' ) : $post['title'] )
+			);
+
+			printf(
+				'<li>%s</li>',
+				sprintf(
+					/* translators: 1: link to a post, 2: its status, such as "Published, trip overview". */
+					esc_html__( '%1$s (%2$s)', 'sprocketry-routes' ),
+					$link, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from esc_url() and esc_html() just above.
+					esc_html( implode( wp_get_list_item_separator(), $parts ) )
+				)
 			);
 		}
 
@@ -251,7 +266,7 @@ final class LibraryTable {
 	 * @param int                                                             $row    Row number.
 	 * @param GpxFile                                                         $file   The file.
 	 * @param list<array{id: int, title: string, status: string, list: bool}> $maps   Posts whose maps show it.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $lists  List-mode posts that list it.
+	 * @param list<array{id: int, title: string, status: string, list: bool}> $lists  Trip overview posts that show it.
 	 * @param list<\WP_Term>                                                  $others The other categories.
 	 */
 	private static function move_panel( int $row, GpxFile $file, array $maps, array $lists, array $others ): void {
@@ -299,13 +314,13 @@ final class LibraryTable {
 	 *
 	 * @param GpxFile                                                         $file  The file.
 	 * @param list<array{id: int, title: string, status: string, list: bool}> $maps  Posts whose maps show it.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $lists List-mode posts that list it.
+	 * @param list<array{id: int, title: string, status: string, list: bool}> $lists Trip overview posts that show it.
 	 */
 	private static function delete_panel( GpxFile $file, array $maps, array $lists ): void {
 		echo '<div class="spr-routes-admin__panel" data-panel="delete" hidden>';
 
 		if ( array() !== $maps ) {
-			printf( '<p>%s</p>', esc_html__( 'Posts show this file, so it can\'t be deleted. Remove it from these posts first:', 'sprocketry-routes' ) );
+			printf( '<p>%s</p>', esc_html( FileManager::in_use_message() ) );
 			self::post_list( $maps );
 			self::buttons( '', '' );
 			echo '</div>';

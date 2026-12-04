@@ -116,4 +116,17 @@ final class Labels {
 	public static function as_text( string|int|bool $value ): string {
 		return is_bool( $value ) ? ( $value ? 'yes' : 'no' ) : (string) $value;
 	}
+
+	/**
+	 * The label of a point-reduction tolerance, as the settings page and the
+	 * GPX Viewer import show it (security review SR-51).
+	 *
+	 * @param 'lateral'|'elevation' $which Which tolerance.
+	 * @return string Translated label.
+	 */
+	public static function tolerance( string $which ): string {
+		return 'lateral' === $which
+			? __( 'Sideways tolerance (m)', 'sprocketry-routes' )
+			: __( 'Elevation tolerance (m)', 'sprocketry-routes' );
+	}
 }

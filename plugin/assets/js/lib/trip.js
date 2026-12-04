@@ -33,11 +33,11 @@ export const OVERVIEW_POINTS = 2000;
 /**
  * Works out a ride's profile, gradients and gradient bands.
  *
- * @param {Track} track Parsed track.
+ * @param {Track}   track     Parsed track.
+ * @param {Profile} [profile] The track's profile, if already worked out.
  * @return {RideAnalysis} The analysis.
  */
-export function analyseRide( track ) {
-	const profile = buildProfile( track );
+export function analyseRide( track, profile = buildProfile( track ) ) {
 	const gradients = profile.totals.hasElevation
 		? computeGradients( profile.points )
 		: null;
@@ -48,6 +48,29 @@ export function analyseRide( track ) {
 		gradients,
 		bands: gradients ? adaptiveBands( gradients.sections ) : null,
 	};
+}
+
+/**
+ * The track again, with its segments made of the profile's points. Each
+ * profile point holds everything a track point does, so an overview keeps
+ * every point once instead of twice, and the parsed copies can be freed
+ * (security review SR-30). The track itself is left unchanged: the upload
+ * page shares point objects between tracks and must not see them altered.
+ *
+ * @param {Track}   track   Parsed track.
+ * @param {Profile} profile Its profile.
+ * @return {Track} The same track, holding the profile's points.
+ */
+export function sharedTrack( track, profile ) {
+	let next = 0;
+	const segments = track.segments.map( ( segment ) => {
+		const points = profile.points.slice( next, next + segment.length );
+
+		next += segment.length;
+		return points;
+	} );
+
+	return { ...track, segments };
 }
 
 /**

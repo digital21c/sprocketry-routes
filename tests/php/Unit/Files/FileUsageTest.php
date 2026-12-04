@@ -104,6 +104,29 @@ final class FileUsageTest extends FilesTestCase {
 	}
 
 	/**
+	 * A post the user can't edit still counts, but without its title or
+	 * status (SR-15).
+	 */
+	#[Test]
+	public function posts_the_user_cannot_edit_count_without_their_title(): void {
+		$usage = ( new FileUsage( $this->post_source(), $this->inspector(), static fn ( int $id ): bool => 1 !== $id ) )->by_file();
+		$ride  = self::array_at( $usage, 'https://example.test/gpx/taiwan/ride.gpx' );
+
+		self::assertSame(
+			array(
+				'id'     => 1,
+				'title'  => 'A post you can\'t edit',
+				'status' => '',
+				'list'   => false,
+			),
+			$ride[0] ?? null
+		);
+		$second = $ride[1] ?? null;
+		self::assertIsArray( $second );
+		self::assertSame( 'Draft with two maps', $second['title'] ?? null );
+	}
+
+	/**
 	 * With no posts, no file is used.
 	 */
 	#[Test]

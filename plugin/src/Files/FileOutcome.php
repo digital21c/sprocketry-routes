@@ -70,13 +70,14 @@ final class FileOutcome {
 	}
 
 	/**
-	 * The action failed, and everything was put back.
+	 * The action failed. The message says whether everything was put back.
 	 *
-	 * @param string $message What failed.
+	 * @param string                              $message What failed.
+	 * @param list<array{id: int, title: string}> $posts   Posts that need the editor's attention, if any.
 	 * @return self
 	 */
-	public static function failed( string $message ): self {
-		return new self( self::FAILED, $message );
+	public static function failed( string $message, array $posts = array() ): self {
+		return new self( self::FAILED, $message, $posts );
 	}
 
 	/**

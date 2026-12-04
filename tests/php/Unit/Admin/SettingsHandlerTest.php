@@ -22,6 +22,7 @@ use Sprocketry\Routes\Admin\SettingsResult;
 use Sprocketry\Routes\Admin\UsageScanner;
 use Sprocketry\Routes\Shortcode\MapInspector;
 use Sprocketry\Routes\Shortcode\ShortcodeParser;
+use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
 use Sprocketry\Routes\Settings\ImportItem;
@@ -41,6 +42,7 @@ use Sprocketry\Routes\Tiles\Providers;
  */
 #[CoversClass( SettingsHandler::class )]
 #[CoversClass( SettingsResult::class )]
+#[UsesClass( Labels::class )]
 #[UsesClass( SettingsEditor::class )]
 #[UsesClass( EditOutcome::class )]
 #[UsesClass( Confirmation::class )]
@@ -477,6 +479,24 @@ final class SettingsHandlerTest extends TestCase {
 		$this->handler()->handle();
 
 		self::assertSame( array( 'values-width' => '99' ), self::at( $this->remembered(), 'rejected' ) );
+	}
+
+	/**
+	 * Settings saved by a newer version are not changed, and the editor is
+	 * told why (SR-22).
+	 */
+	#[Test]
+	public function settings_from_a_newer_version_are_refused(): void {
+		$this->stored = array( 'version' => Store::VERSION + 1 );
+		self::post( 'display', array( 'color' => '#123456' ) );
+
+		$this->handler()->handle();
+
+		self::assertSame( '', self::at( $this->remembered(), 'message' ) );
+		$error = self::at( self::array_at( $this->remembered(), 'errors' ), 'save' );
+		self::assertIsString( $error );
+		self::assertStringContainsString( 'saved by a newer version of Sprocketry Routes', $error );
+		self::assertSame( array( 'version' => Store::VERSION + 1 ), $this->stored );
 	}
 
 	/**

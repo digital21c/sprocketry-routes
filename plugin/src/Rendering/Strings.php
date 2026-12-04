@@ -35,6 +35,8 @@ final class Strings {
 			'chartLabel'          => __( 'Elevation chart. Use the left and right arrow keys to move along the route.', 'sprocketry-routes' ),
 			'distanceAxis'        => __( 'Distance', 'sprocketry-routes' ),
 			'elevationAxis'       => __( 'Elevation', 'sprocketry-routes' ),
+			/* translators: A chart axis title. {name} is "Distance" or "Elevation", {unit} its unit symbol, e.g. "Distance (km)". */
+			'axisTitle'           => __( '{name} ({unit})', 'sprocketry-routes' ),
 			/* translators: Readout shown while hovering the chart. {distance} and {elevation} are filled in, e.g. "23.4 km · 85 m". */
 			'readout'             => __( '{distance} · {elevation}', 'sprocketry-routes' ),
 			/* translators: Readout with the gradient, e.g. "23.4 km · 85 m · 6%". */
@@ -225,6 +227,8 @@ final class Strings {
 			'rowSize'             => __( 'File size', 'sprocketry-routes' ),
 			'rowDistance'         => __( 'Distance', 'sprocketry-routes' ),
 			'rowGainLoss'         => __( 'Elevation gain / loss', 'sprocketry-routes' ),
+			/* translators: Elevation gain and loss in the upload comparison table, e.g. "120 m / 95 m". */
+			'gainLoss'            => __( '{gain} / {loss}', 'sprocketry-routes' ),
 			'rowDuration'         => __( 'Duration', 'sprocketry-routes' ),
 			/* translators: Shown in the comparison table's Change column when timestamps are removed, so the reduced file has no duration. */
 			'durationRemoved'     => __( 'Removed', 'sprocketry-routes' ),

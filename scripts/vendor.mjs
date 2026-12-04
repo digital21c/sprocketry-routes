@@ -129,7 +129,10 @@ if ( mode === 'verify' ) {
 	);
 
 	// Anything else would ship unchecked. The empty index.php files are the
-	// plugin's own guard against directory listings (code review CR-22).
+	// plugin's own guard against directory listings (code review CR-22); each
+	// must be the standard one, so no code can hide in one (SR-48).
+	const emptyIndex = readFileSync( path.join( root, 'plugin/index.php' ) );
+
 	for ( const entry of readdirSync( vendorRoot, {
 		recursive: true,
 		withFileTypes: true,
@@ -140,6 +143,16 @@ if ( mode === 'verify' ) {
 		);
 
 		if (
+			entry.name === 'index.php' &&
+			! readFileSync( path.join( vendorRoot, relative ) ).equals(
+				emptyIndex
+			)
+		) {
+			process.stderr.write(
+				`plugin/assets/vendor/${ relative }: not the standard empty index.php.\n`
+			);
+			failures++;
+		} else if (
 			! entry.isDirectory() &&
 			entry.name !== 'index.php' &&
 			! listed.has( relative )

@@ -115,7 +115,11 @@ final class SettingsHandler {
 
 		$message = $outcome->message;
 
-		if ( null !== $outcome->settings && ! $this->store->save( $outcome->settings ) ) {
+		if ( null !== $outcome->settings && $this->store->newer_version_stored() ) {
+			// Security review SR-22, decided by the product manager on 2026-12-04.
+			$message = '';
+			$errors  = array( 'save' => __( 'These settings were saved by a newer version of Sprocketry Routes, so this version can\'t change them. Install the newer version again to change the settings.', 'sprocketry-routes' ) );
+		} elseif ( null !== $outcome->settings && ! $this->store->save( $outcome->settings ) ) {
 			$message = '';
 			$errors  = array( 'save' => __( 'The settings could not be saved. Please try again.', 'sprocketry-routes' ) );
 		}

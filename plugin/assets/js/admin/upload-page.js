@@ -17,7 +17,7 @@ import {
 	formatChange,
 	usableLocale,
 } from '../lib/format.js';
-import { readTileProviders } from '../lib/config.js';
+import { DEFAULT_TRACK_COLOUR, readTileProviders } from '../lib/config.js';
 import { decodeGpx } from '../lib/encoding.js';
 import { reasonText } from '../lib/reasons.js';
 import { warningMessages } from '../lib/warnings.js';
@@ -82,6 +82,110 @@ import { createChart } from '../viewer/chart.js';
 const RECALCULATE_DELAY_MS = 250;
 
 /**
+ * Stops with the configuration field that is wrong.
+ *
+ * @param {string} field Field name.
+ * @return {never} Never returns.
+ * @throws {Error} Always.
+ */
+function invalid( field ) {
+	throw new Error(
+		`The GPX Files page configuration is missing or invalid (${ field }).`
+	);
+}
+
+/**
+ * Whether a value is a plain object.
+ *
+ * @param {unknown} value Value.
+ * @return {value is Record<string, unknown>} True for objects that are not lists.
+ */
+function isRecord( value ) {
+	return (
+		typeof value === 'object' && value !== null && ! Array.isArray( value )
+	);
+}
+
+/**
+ * The configuration block's parsed JSON.
+ *
+ * @param {HTMLElement} root Page root.
+ * @return {unknown} Parsed value, or null if the block is missing or not valid JSON.
+ */
+function rawConfig( root ) {
+	const text = root.querySelector( '.spr-routes-admin__config' )?.textContent;
+
+	try {
+		return text ? JSON.parse( text ) : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Checks the fields file actions need: the files address, the nonce and
+ * the translated text.
+ *
+ * @param {Record<string, unknown>} raw Parsed configuration.
+ * @return {{filesUrl: string, nonce: string, strings: Record<string, string>}} Those fields.
+ * @throws {Error} If one of them is wrong.
+ */
+function filesFields( raw ) {
+	const { filesUrl, nonce, strings } = raw;
+
+	if (
+		typeof filesUrl !== 'string' ||
+		! /^(https?:\/\/|\/)/.test( filesUrl )
+	) {
+		invalid( 'filesUrl' );
+	}
+
+	if ( typeof nonce !== 'string' ) {
+		invalid( 'nonce' );
+	}
+
+	if (
+		! isRecord( strings ) ||
+		! Object.values( strings ).every(
+			( value ) => typeof value === 'string'
+		)
+	) {
+		invalid( 'strings' );
+	}
+
+	return {
+		filesUrl,
+		nonce,
+		strings: /** @type {Record<string, string>} */ ( strings ),
+	};
+}
+
+/**
+ * Looks up translated text, showing the key itself if a string is missing,
+ * so a gap is visible instead of blank (security review SR-40).
+ *
+ * @param {Record<string, string>} strings Translated text.
+ * @return {(key: string) => string} The lookup.
+ */
+function textIn( strings ) {
+	return ( key ) => strings[ key ] ?? key;
+}
+
+/**
+ * Reads only what file actions need, so rename, move, delete and restore
+ * start even when the upload part can't (security review SR-43).
+ *
+ * @param {HTMLElement} root Page root.
+ * @return {{filesUrl: string, nonce: string, strings: Record<string, string>}} Files address, nonce and translated text.
+ * @throws {Error} If the block is missing, not valid JSON, or one of those fields is wrong.
+ */
+export function readFilesConfig( root ) {
+	const raw = rawConfig( root );
+
+	return isRecord( raw ) ? filesFields( raw ) : invalid( 'filesUrl' );
+}
+
+/**
  * Reads the configuration block.
  *
  * @param {HTMLElement} root Page root.
@@ -89,36 +193,7 @@ const RECALCULATE_DELAY_MS = 250;
  * @throws {Error} If the block is missing or not valid JSON.
  */
 export function readAdminConfig( root ) {
-	const text = root.querySelector( '.spr-routes-admin__config' )?.textContent;
-	/** @type {unknown} */
-	let raw = null;
-
-	try {
-		raw = text ? JSON.parse( text ) : null;
-	} catch {
-		raw = null;
-	}
-
-	/**
-	 * Stops with the field that is wrong.
-	 *
-	 * @param {string} field Field name.
-	 * @return {never} Never returns.
-	 * @throws {Error} Always.
-	 */
-	const invalid = ( field ) => {
-		throw new Error(
-			`The GPX Files page configuration is missing or invalid (${ field }).`
-		);
-	};
-	/**
-	 * Whether a value is a plain object.
-	 *
-	 * @param {unknown} value Value.
-	 * @return {value is Record<string, unknown>} True for objects that are not lists.
-	 */
-	const isRecord = ( value ) =>
-		typeof value === 'object' && value !== null && ! Array.isArray( value );
+	const raw = rawConfig( root );
 
 	if ( ! isRecord( raw ) || ! Array.isArray( raw.categories ) ) {
 		return invalid( 'categories' );
@@ -133,16 +208,7 @@ export function readAdminConfig( root ) {
 		invalid( 'restUrl' );
 	}
 
-	if (
-		typeof raw.filesUrl !== 'string' ||
-		! /^(https?:\/\/|\/)/.test( raw.filesUrl )
-	) {
-		invalid( 'filesUrl' );
-	}
-
-	if ( typeof raw.nonce !== 'string' ) {
-		invalid( 'nonce' );
-	}
+	filesFields( raw );
 
 	for ( const category of raw.categories ) {
 		if (
@@ -188,15 +254,6 @@ export function readAdminConfig( root ) {
 		typeof raw.probe.folderUrl !== 'string'
 	) {
 		invalid( 'probe' );
-	}
-
-	if (
-		! isRecord( raw.strings ) ||
-		! Object.values( raw.strings ).every(
-			( value ) => typeof value === 'string'
-		)
-	) {
-		invalid( 'strings' );
 	}
 
 	// A locale the browser can't use would break every number on the page (CR-07).
@@ -263,7 +320,7 @@ export function initUploadPage( root, dependencies ) {
 			? config.tolerances
 			: DEFAULT_TOLERANCES;
 	const { strings, locale } = config;
-	const text = ( /** @type {string} */ key ) => strings[ key ] ?? key;
+	const text = textIn( strings );
 	const formatter = createFormatter( {
 		locale,
 		distanceUnit: 'km',
@@ -444,6 +501,18 @@ export function initUploadPage( root, dependencies ) {
 			saveBlockers( analysis, currentOptions() ).length > 0;
 	};
 
+	/**
+	 * Elevation gain and loss, joined as translated (SR-45).
+	 *
+	 * @param {{gain: number, loss: number}} figures Gain and loss in metres.
+	 * @return {string} E.g. "120 m / 95 m".
+	 */
+	const gainLoss = ( figures ) =>
+		fill( strings.gainLoss ?? '{gain} / {loss}', {
+			gain: formatter.elevation( figures.gain ),
+			loss: formatter.elevation( figures.loss ),
+		} );
+
 	/** Shows the comparison table, checks and warnings for the current analysis. */
 	const showAnalysis = () => {
 		if ( ! analysis || ! track ) {
@@ -479,8 +548,8 @@ export function initUploadPage( root, dependencies ) {
 			],
 			[
 				'rowGainLoss',
-				`${ formatter.elevation( before.gain ) } / ${ formatter.elevation( before.loss ) }`,
-				`${ formatter.elevation( after.gain ) } / ${ formatter.elevation( after.loss ) }`,
+				gainLoss( before ),
+				gainLoss( after ),
 				formatChange( change( before.gain, after.gain ), locale ),
 			],
 			[
@@ -607,7 +676,7 @@ export function initUploadPage( root, dependencies ) {
 				profile: analysis.reducedProfile,
 				background: analysis.originalProfile,
 				settings: {
-					color: '#8b008b',
+					color: DEFAULT_TRACK_COLOUR,
 					width: 4,
 					mapHeight: 300,
 					tiles: config.tile,
@@ -941,7 +1010,7 @@ export function initUploadPage( root, dependencies ) {
  */
 async function checkProtection( root, config, client ) {
 	const target = find( root, '.spr-routes-admin__protection', HTMLElement );
-	const text = ( /** @type {string} */ key ) => config.strings[ key ] ?? key;
+	const text = textIn( config.strings );
 
 	/**
 	 * Fetches a URL, treating network failure as no response.

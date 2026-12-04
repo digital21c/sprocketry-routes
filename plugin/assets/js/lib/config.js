@@ -68,6 +68,13 @@ import { usableLocale } from './format.js';
  * @property {Record<string, string>}              strings  Translated text.
  */
 
+/**
+ * The built-in track colour: the server's Schema default, and the
+ * stylesheet's --spr-routes-track-color (tests/js/unit/compat/server-limits.test.js
+ * keeps the three equal; security review SR-39).
+ */
+export const DEFAULT_TRACK_COLOUR = '#8b008b';
+
 /** Most rides a Trip overview map shows; the server's MapInspector::MAX_RIDES. */
 export const MAX_RIDES = 100;
 
@@ -258,22 +265,62 @@ function fileUrl( object, what ) {
 }
 
 /**
- * Reads the parts every viewer and Trip overview map share.
+ * Reads the translated strings every map on a page shares: the viewer
+ * module's data, which WordPress prints once per page (security review
+ * SR-31). Anything unreadable gives no strings, so maps fall back to their
+ * built-in wording rather than fail.
  *
- * @param {Record<string, unknown>} raw The parsed configuration.
- * @return {Omit<ViewerConfig, 'file'>} The shared parts.
- * @throws {Error} If any of them is missing or invalid.
+ * @param {string} json Contents of the module's data block.
+ * @return {Record<string, string>} The strings that are text.
  */
-function readShared( raw ) {
-	const settings = record( raw, 'settings' );
-	const rawStrings = record( raw, 'strings' );
-	const tiles = readTileProviders( record( raw, 'tiles' ) );
+export function readSharedStrings( json ) {
+	/** @type {unknown} */
+	let raw = null;
+
+	try {
+		raw = JSON.parse( json );
+	} catch {
+		return {};
+	}
 
 	/** @type {Record<string, string>} */
 	const strings = {};
+	const found = isRecord( raw ) ? raw.strings : null;
 
-	for ( const key of Object.keys( rawStrings ) ) {
-		strings[ key ] = string( rawStrings, key );
+	if ( isRecord( found ) ) {
+		for ( const [ key, value ] of Object.entries( found ) ) {
+			if ( typeof value === 'string' ) {
+				strings[ key ] = value;
+			}
+		}
+	}
+
+	return strings;
+}
+
+/**
+ * Reads the parts every viewer and Trip overview map share.
+ *
+ * @param {Record<string, unknown>} raw    The parsed configuration.
+ * @param {Record<string, string>}  shared The page's shared strings, used when the configuration has none.
+ * @return {Omit<ViewerConfig, 'file'>} The shared parts.
+ * @throws {Error} If any of them is missing or invalid.
+ */
+function readShared( raw, shared ) {
+	const settings = record( raw, 'settings' );
+	const tiles = readTileProviders( record( raw, 'tiles' ) );
+
+	/** @type {Record<string, string>} */
+	let strings = shared;
+
+	if ( raw.strings !== undefined ) {
+		const rawStrings = record( raw, 'strings' );
+
+		strings = {};
+
+		for ( const key of Object.keys( rawStrings ) ) {
+			strings[ key ] = string( rawStrings, key );
+		}
 	}
 
 	const color = string( settings, 'color' );
@@ -330,14 +377,15 @@ function readShared( raw ) {
 /**
  * Parses and validates a viewer's configuration.
  *
- * @param {string} json Contents of the viewer's JSON data block.
+ * @param {string}                 json      Contents of the viewer's JSON data block.
+ * @param {Record<string, string>} [strings] The page's shared strings (readSharedStrings).
  * @return {ViewerConfig} The configuration.
  * @throws {Error} If the JSON is malformed or any field is missing or invalid.
  */
-export function readConfig( json ) {
+export function readConfig( json, strings = {} ) {
 	const raw = parseObject( json );
 	const file = record( raw, 'file' );
-	const shared = readShared( raw );
+	const shared = readShared( raw, strings );
 
 	return {
 		file: { url: fileUrl( file, 'file' ), title: string( file, 'title' ) },
@@ -348,11 +396,12 @@ export function readConfig( json ) {
 /**
  * Parses and validates a Trip overview map's configuration.
  *
- * @param {string} json Contents of the overview's JSON data block.
+ * @param {string}                 json      Contents of the overview's JSON data block.
+ * @param {Record<string, string>} [strings] The page's shared strings (readSharedStrings).
  * @return {OverviewConfig} The configuration.
  * @throws {Error} If the JSON is malformed, there are no rides or too many, or any field is missing or invalid.
  */
-export function readOverviewConfig( json ) {
+export function readOverviewConfig( json, strings = {} ) {
 	const raw = parseObject( json );
 	const rides = raw.rides;
 
@@ -364,7 +413,7 @@ export function readOverviewConfig( json ) {
 		invalid( `rides must list 1 to ${ MAX_RIDES } rides` );
 	}
 
-	const shared = readShared( raw );
+	const shared = readShared( raw, strings );
 
 	return {
 		rides: /** @type {unknown[]} */ ( rides ).map( ( value, index ) => {

@@ -88,8 +88,8 @@ final class Library {
 
 		$file_name = trim( $file_name );
 
-		// MapInspector sends a shortcode without gpx-file to list mode, so this
-		// is a guard for other callers rather than a path readers can reach.
+		// MapInspector sends a shortcode without gpx-file to the Trip overview,
+		// so this is a guard for other callers rather than a path readers can reach.
 		if ( '' === $file_name ) {
 			return new LookupFailure(
 				LookupFailure::FILE_MISSING,
@@ -104,11 +104,12 @@ final class Library {
 			);
 		}
 
-		$base = realpath( $this->base_dir );
-		$path = realpath( $this->base_dir . '/' . $slug . '/' . $file_name );
+		$path = self::confine( $this->base_dir . '/' . $slug . '/' . $file_name, $this->base_dir );
+
+		$stat = null === $path ? null : self::file_stat( $path );
 
 		// The resolved path must sit inside the library, even if links point elsewhere.
-		if ( false === $base || false === $path || ! str_starts_with( $path, $base . DIRECTORY_SEPARATOR ) || ! is_file( $path ) ) {
+		if ( null === $path || null === $stat || ! is_file( $path ) ) {
 			return new LookupFailure(
 				LookupFailure::FILE_NOT_FOUND,
 				sprintf(
@@ -120,7 +121,7 @@ final class Library {
 			);
 		}
 
-		$bytes = (int) filesize( $path );
+		$bytes = $stat['size'];
 
 		if ( 0 === $bytes ) {
 			return new LookupFailure(
@@ -150,12 +151,13 @@ final class Library {
 			$this->base_url . '/' . rawurlencode( $slug ) . '/' . rawurlencode( $file_name ),
 			$file_name,
 			(string) preg_replace( '/\.gpx$/i', '', $file_name ),
-			$bytes
+			$bytes,
+			$stat['mtime']
 		);
 	}
 
 	/**
-	 * Lists the GPX files in a category's folder, for list mode.
+	 * Lists the GPX files in a category's folder, for the Trip overview.
 	 *
 	 * @param string $category Category name or slug, as written in the shortcode.
 	 * @return list<GpxFile>|LookupFailure Files sorted by name (empty if the folder is missing), or why the category cannot be used.
@@ -180,10 +182,9 @@ final class Library {
 			return array();
 		}
 
-		$base   = realpath( $this->base_dir );
-		$folder = realpath( $this->base_dir . '/' . $slug );
+		$folder = self::confine( $this->base_dir . '/' . $slug, $this->base_dir );
 
-		if ( false === $base || false === $folder || ! str_starts_with( $folder, $base . DIRECTORY_SEPARATOR ) ) {
+		if ( null === $folder ) {
 			return array();
 		}
 
@@ -198,9 +199,10 @@ final class Library {
 		$files = array();
 
 		foreach ( $names as $name ) {
-			$path = realpath( $folder . '/' . $name );
+			$path = self::confine( $folder . '/' . $name, $this->base_dir );
+			$stat = null === $path ? null : self::file_stat( $path );
 
-			if ( false === $path || ! str_starts_with( $path, $base . DIRECTORY_SEPARATOR ) || ! is_file( $path ) ) {
+			if ( null === $path || null === $stat || ! is_file( $path ) ) {
 				continue;
 			}
 
@@ -208,8 +210,8 @@ final class Library {
 				$this->base_url . '/' . rawurlencode( $slug ) . '/' . rawurlencode( $name ),
 				$name,
 				(string) preg_replace( '/\.gpx$/i', '', $name ),
-				(int) filesize( $path ),
-				(int) filemtime( $path )
+				$stat['size'],
+				$stat['mtime']
 			);
 		}
 
@@ -226,7 +228,13 @@ final class Library {
 	public function point_count( string $slug, string $file_name ): int {
 		$path = $this->base_dir . '/' . $slug . '/' . $file_name;
 
-		if ( ! NameRules::is_plain_file_name( $file_name ) || 1 !== preg_match( NameRules::SLUG_PATTERN, $slug ) || ! is_file( $path ) || filesize( $path ) > self::MAX_BYTES ) {
+		if ( ! NameRules::is_plain_file_name( $file_name ) || 1 !== preg_match( NameRules::SLUG_PATTERN, $slug ) || ! is_file( $path ) ) {
+			return 0;
+		}
+
+		$stat = self::file_stat( $path );
+
+		if ( null === $stat || $stat['size'] > self::MAX_BYTES ) {
 			return 0;
 		}
 
@@ -276,5 +284,42 @@ final class Library {
 		}
 
 		return $term->slug;
+	}
+
+	/**
+	 * A file's size and modification time, or null if the file has gone.
+	 *
+	 * Another request may remove a file between listing a folder and reading
+	 * its details; that file is then skipped, without a PHP warning in the
+	 * page or a REST reply (security review SR-24).
+	 *
+	 * @param string $path File path.
+	 * @return array{size: int, mtime: int}|null
+	 */
+	public static function file_stat( string $path ): ?array {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a file removed meanwhile is an expected outcome, handled by the caller; the warning would only leak into output.
+		$stat = @stat( $path );
+
+		return false === $stat ? null : array(
+			'size'  => $stat['size'],
+			'mtime' => $stat['mtime'],
+		);
+	}
+
+	/**
+	 * A path resolved and checked to lie inside a folder: the one check that
+	 * keeps every read and write in the library (CLAUDE.md, "Files on the
+	 * server"; security review SR-51). Links are followed first, so a link
+	 * pointing out of the folder is refused; the folder itself is refused too.
+	 *
+	 * @param string $path Path.
+	 * @param string $base The folder, normally the library.
+	 * @return string|null The resolved path, or null if it is missing or not inside.
+	 */
+	public static function confine( string $path, string $base ): ?string {
+		$real = realpath( $path );
+		$root = realpath( $base );
+
+		return false !== $real && false !== $root && str_starts_with( $real, $root . DIRECTORY_SEPARATOR ) ? $real : null;
 	}
 }

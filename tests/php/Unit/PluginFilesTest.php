@@ -82,6 +82,11 @@ final class PluginFilesTest extends TestCase {
 	}
 
 	/**
+	 * The standard empty index.php, the only code allowed without an access guard.
+	 */
+	private const EMPTY_INDEX = "<?php\n/**\n * Silence is golden: blocks directory listings if the web server allows them.\n *\n * @package Sprocketry\\Routes\n */\n\ndeclare(strict_types=1);\n";
+
+	/**
 	 * Every plugin folder has an empty index.php, and every PHP file declares
 	 * strict types and refuses direct access (code review CR-22).
 	 */
@@ -111,6 +116,9 @@ final class PluginFilesTest extends TestCase {
 
 			if ( 'index.php' !== $info->getFilename() ) {
 				self::assertMatchesRegularExpression( "/defined\\( '(ABSPATH|WP_UNINSTALL_PLUGIN)' \\) \\|\\| exit;/", $code, $path );
+			} else {
+				// Exempt from the guard, so it must be the standard empty file (SR-48).
+				self::assertSame( self::EMPTY_INDEX, $code, $path );
 			}
 		}
 
@@ -145,18 +153,24 @@ final class PluginFilesTest extends TestCase {
 	}
 
 	/**
-	 * Uninstalling deletes the plugin's settings and nothing else.
+	 * Uninstalling deletes the plugin's settings and its record of an
+	 * unfinished file action (SR-04), and nothing else.
 	 */
 	#[Test]
 	#[RunInSeparateProcess]
-	public function uninstall_deletes_only_the_settings_option(): void {
+	public function uninstall_deletes_only_the_plugin_options(): void {
 		define( 'WP_UNINSTALL_PLUGIN', 'sprocketry-routes/sprocketry-routes.php' );
+		$deleted = array();
 
-		Functions\expect( 'delete_option' )
-			->once()
-			->with( 'sprocketry_routes_settings' )
-			->andReturn( true );
+		Functions\when( 'delete_option' )->alias(
+			static function ( string $name ) use ( &$deleted ): bool {
+				$deleted[] = $name;
+				return true;
+			}
+		);
 
 		require self::UNINSTALL_FILE;
+
+		self::assertSame( array( 'sprocketry_routes_settings', 'sprocketry_routes_unfinished_action', 'sprocketry_routes_files_lock' ), $deleted );
 	}
 }

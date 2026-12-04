@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes\Tests\Unit\Upload;
 
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -135,6 +136,11 @@ final class TrackWritingTest extends TestCase {
 			'impossible date'            => array( array( $with( array( '22', '120', null, '2026-02-31T00:00:00Z' ) ) ), array(), 'Point 2' ),
 			'month 13'                   => array( array( $with( array( '22', '120', null, '2026-13-01T00:00:00Z' ) ) ), array(), 'Point 2' ),
 			'markup in time'             => array( array( $with( array( '22', '120', null, '<x>' ) ) ), array(), 'Point 2' ),
+			// Security review SR-23 and SR-33: real offsets only, and nothing after the value.
+			'offset over 14 hours'       => array( array( $with( array( '22', '120', null, '2026-04-23T00:00:00+15:00' ) ) ), array(), 'Point 2' ),
+			'offset minutes over 59'     => array( array( $with( array( '22', '120', null, '2026-04-23T00:00:00+05:60' ) ) ), array(), 'Point 2' ),
+			'line break after time'      => array( array( $with( array( '22', '120', null, "2026-04-23T00:00:00Z\n" ) ) ), array(), 'Point 2' ),
+			'line break after number'    => array( array( $with( array( "22\n", '120', null, null ) ) ), array(), 'Point 2' ),
 			'one point only'             => array( array( array( $ok[0] ) ), array(), 'The track needs at least two points' ),
 			'no distance'                => array( array( array( $ok[0], $ok[0] ) ), array(), 'The track covers no distance' ),
 			'waypoints not a list'       => array( array( $ok ), 'x', 'The waypoints are not a list, or there are more than 10,000.' ),
@@ -215,6 +221,8 @@ final class TrackWritingTest extends TestCase {
 			'NUL byte'          => array( "ride\0.gpx", 'The file name must start' ),
 			'script part'       => array( 'ride.php.gpx', 'The file name must not contain a script' ),
 			'script part upper' => array( 'ride.PHAR.gpx', 'The file name must not contain a script' ),
+			// Security review SR-33: "$" alone would allow a final line break.
+			'line break at end' => array( "ride.gpx\n", 'The file name must start' ),
 		);
 	}
 
@@ -235,11 +243,35 @@ final class TrackWritingTest extends TestCase {
 	 */
 	#[Test]
 	public function the_minimal_shortcode_names_only_category_and_file(): void {
+		// Two categories called "Day trips" under different parents: WordPress finds day-trips by name.
+		Functions\when( 'get_term_by' )->alias(
+			static fn ( string $field, string $value ): \WP_Term|false => match ( $value ) {
+				'GPX Cycling Taiwan' => new \WP_Term(
+					(object) array(
+						'slug' => 'gpx-cycling-taiwan',
+						'name' => 'GPX Cycling Taiwan',
+					)
+				),
+				'Day trips' => new \WP_Term(
+					(object) array(
+						'slug' => 'day-trips',
+						'name' => 'Day trips',
+					)
+				),
+				default => false,
+			}
+		);
+
 		self::assertSame( '[gpx-view category="GPX Cycling Taiwan" gpx-file="a.gpx"]', NameRules::minimal_shortcode( 'GPX Cycling Taiwan', 'gpx-cycling-taiwan', 'a.gpx' ) );
 		self::assertSame( '[gpx-view category="say-hi" gpx-file="a.gpx"]', NameRules::minimal_shortcode( 'Say "hi"', 'say-hi', 'a.gpx' ) );
 		// The Trip overview's shortcode names only the category (trip overview criterion 12).
 		self::assertSame( '[gpx-view category="GPX Cycling Taiwan"]', NameRules::overview_shortcode( 'GPX Cycling Taiwan', 'gpx-cycling-taiwan' ) );
 		self::assertSame( '[gpx-view category="say-hi"]', NameRules::overview_shortcode( 'Say [hi]', 'say-hi' ) );
+		// SR-06: a name that leads to another category, or that WordPress would read differently, is written as the slug.
+		self::assertSame( '[gpx-view category="Day trips" gpx-file="a.gpx"]', NameRules::minimal_shortcode( 'Day trips', 'day-trips', 'a.gpx' ) );
+		self::assertSame( '[gpx-view category="day-trips-2" gpx-file="a.gpx"]', NameRules::minimal_shortcode( 'Day trips', 'day-trips-2', 'a.gpx' ) );
+		self::assertSame( '[gpx-view category="back-slash"]', NameRules::overview_shortcode( 'Back\\slash', 'back-slash' ) );
+		self::assertSame( '[gpx-view category="gone"]', NameRules::overview_shortcode( 'Gone', 'gone' ) );
 	}
 
 	/**

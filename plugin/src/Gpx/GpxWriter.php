@@ -33,39 +33,35 @@ final class GpxWriter {
 	 * @return string GPX text, UTF-8, ending with a newline.
 	 */
 	public function write( TrackData $track ): string {
-		$lines = array(
-			'<?xml version="1.0" encoding="UTF-8"?>',
-			'<gpx version="1.1" creator="Sprocketry Routes" xmlns="http://www.topografix.com/GPX/1/1">',
-		);
+		// Built as one string rather than an array of lines: an array costs
+		// about twice the memory, which large saves can't spare (SR-26).
+		$gpx  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+		$gpx .= '<gpx version="1.1" creator="Sprocketry Routes" xmlns="http://www.topografix.com/GPX/1/1">' . "\n";
 
 		foreach ( $track->waypoints as $waypoint ) {
-			$label   = '' === $waypoint[2] ? '' : '<name>' . self::escape( $waypoint[2] ) . '</name>';
-			$lines[] = sprintf( '  <wpt lat="%s" lon="%s">%s</wpt>', self::escape( $waypoint[0] ), self::escape( $waypoint[1] ), $label );
+			$label = '' === $waypoint[2] ? '' : '<name>' . self::escape( $waypoint[2] ) . '</name>';
+			$gpx  .= sprintf( '  <wpt lat="%s" lon="%s">%s</wpt>' . "\n", self::escape( $waypoint[0] ), self::escape( $waypoint[1] ), $label );
 		}
 
-		$lines[] = '  <trk>';
+		$gpx .= "  <trk>\n";
 
 		if ( '' !== $track->name ) {
-			$lines[] = '    <name>' . self::escape( $track->name ) . '</name>';
+			$gpx .= '    <name>' . self::escape( $track->name ) . "</name>\n";
 		}
 
 		foreach ( $track->segments as $segment ) {
-			$lines[] = '    <trkseg>';
+			$gpx .= "    <trkseg>\n";
 
 			foreach ( $segment as $point ) {
-				$ele     = null === $point[2] ? '' : '<ele>' . self::escape( $point[2] ) . '</ele>';
-				$time    = null === $point[3] ? '' : '<time>' . self::escape( $point[3] ) . '</time>';
-				$lines[] = sprintf( '      <trkpt lat="%s" lon="%s">%s%s</trkpt>', self::escape( $point[0] ), self::escape( $point[1] ), $ele, $time );
+				$ele  = null === $point[2] ? '' : '<ele>' . self::escape( $point[2] ) . '</ele>';
+				$time = null === $point[3] ? '' : '<time>' . self::escape( $point[3] ) . '</time>';
+				$gpx .= sprintf( '      <trkpt lat="%s" lon="%s">%s%s</trkpt>' . "\n", self::escape( $point[0] ), self::escape( $point[1] ), $ele, $time );
 			}
 
-			$lines[] = '    </trkseg>';
+			$gpx .= "    </trkseg>\n";
 		}
 
-		$lines[] = '  </trk>';
-		$lines[] = '</gpx>';
-		$lines[] = '';
-
-		return implode( "\n", $lines );
+		return $gpx . "  </trk>\n</gpx>\n";
 	}
 
 	/**

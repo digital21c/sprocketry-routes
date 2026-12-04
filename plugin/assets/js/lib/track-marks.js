@@ -73,16 +73,32 @@ export function positionAt( points, metres ) {
 }
 
 /**
+ * The ground distance one map pixel covers at a latitude and zoom level, on
+ * the Web Mercator maps every tile provider uses.
+ *
+ * @param {number} latitude Latitude in degrees.
+ * @param {number} zoom     Map zoom level.
+ * @return {number} Metres per pixel.
+ */
+export function metresPerPixel( latitude, zoom ) {
+	// The equator's length, spread over 256 pixels at zoom 0.
+	return (
+		( 40075016.686 * Math.cos( ( latitude * Math.PI ) / 180 ) ) /
+		2 ** ( zoom + 8 )
+	);
+}
+
+/**
  * Chooses the distance between markers so they are at least a given number
  * of pixels apart on screen.
  *
- * @param {number} metresPerPixel Ground distance one pixel covers at the current zoom.
- * @param {number} unitMetres     Metres in the map's distance unit (1000 for km, 1609.344 for miles).
- * @param {number} [minPixels]    Smallest gap between markers on screen.
+ * @param {number} scale       Ground distance one pixel covers at the current zoom, in metres.
+ * @param {number} unitMetres  Metres in the map's distance unit (1000 for km, 1609.344 for miles).
+ * @param {number} [minPixels] Smallest gap between markers on screen.
  * @return {number} Spacing in metres: a whole number of distance units.
  */
-export function markerSpacing( metresPerPixel, unitMetres, minPixels = 70 ) {
-	const wanted = metresPerPixel * minPixels;
+export function markerSpacing( scale, unitMetres, minPixels = 70 ) {
+	const wanted = scale * minPixels;
 	const step =
 		MARKER_STEPS.find( ( units ) => units * unitMetres >= wanted ) ??
 		/** @type {number} */ ( MARKER_STEPS[ MARKER_STEPS.length - 1 ] );

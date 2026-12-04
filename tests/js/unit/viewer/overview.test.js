@@ -244,7 +244,7 @@ describe( 'initOverview: the whole trip (criteria 1–3)', () => {
 		expect( state ).toEqual( { status: 'ready', rides: 1 } );
 		expect( fetchMock ).toHaveBeenCalledWith(
 			'https://example.test/gpx/trip/day-2.gpx',
-			{ credentials: 'same-origin' }
+			{ credentials: 'same-origin', signal: expect.any( AbortSignal ) }
 		);
 	} );
 
@@ -297,7 +297,7 @@ describe( 'initOverview: the whole trip (criteria 1–3)', () => {
 	} );
 } );
 
-describe( 'initOverview: picking a ride (criteria 4–7, Q4)', () => {
+describe( 'initOverview: picking a ride (criteria 5–7, Q4)', () => {
 	it( 'shows the picked ride’s chart and statistics, and fits the map to it', async () => {
 		const { root, map } = await setUp();
 
@@ -473,7 +473,7 @@ describe( 'initOverview: back to the whole trip (Q4)', () => {
 	} );
 } );
 
-describe( 'initOverview: units (criterion 8)', () => {
+describe( 'initOverview: units (criterion 6)', () => {
 	it( 'switches the figures, the totals, the picked ride and the map', async () => {
 		const { root, map } = await setUp();
 
@@ -499,7 +499,7 @@ describe( 'initOverview: units (criterion 8)', () => {
 	} );
 } );
 
-describe( 'initOverview: rides that can’t be read (criteria 10–11)', () => {
+describe( 'initOverview: rides that can’t be read (criterion 13)', () => {
 	it( 'marks an unreadable ride and leaves it out of the totals', async () => {
 		const { root, state } = await setUp( [
 			[ 'day-1', 'broken', 'day-3' ],

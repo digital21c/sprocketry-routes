@@ -50,7 +50,7 @@ final class ShortcodeRewriterTest extends TestCase {
 	 * @param string $content   Post content.
 	 * @param string $attribute Attribute to change.
 	 * @param string $value     New value.
-	 * @return array{content: string, count: int}
+	 * @return array{content: string, count: int, failed: int}
 	 */
 	private static function rewrite( string $content, string $attribute = 'gpx-file', string $value = 'new name.gpx' ): array {
 		return ShortcodeRewriter::rewrite( $content, self::shows_ride(), $attribute, $value );
@@ -69,6 +69,7 @@ final class ShortcodeRewriterTest extends TestCase {
 			array(
 				'content' => $after,
 				'count'   => 1,
+				'failed'  => 0,
 			),
 			self::rewrite( $before )
 		);
@@ -81,29 +82,49 @@ final class ShortcodeRewriterTest extends TestCase {
 	 */
 	public static function quoting(): array {
 		return array(
-			'double quotes'    => array(
+			'double quotes'                               => array(
 				"<p>Day 1</p>\n[gpx-view category=\"Taiwan\" gpx-file=\"ride.gpx\" width=\"7\"]\n<p>End</p>",
 				"<p>Day 1</p>\n[gpx-view category=\"Taiwan\" gpx-file=\"new name.gpx\" width=\"7\"]\n<p>End</p>",
 			),
-			'single quotes'    => array(
+			'single quotes'                               => array(
 				"[gpx-view gpx-file='ride.gpx' category='Taiwan']",
 				"[gpx-view gpx-file=\"new name.gpx\" category='Taiwan']",
 			),
-			'no quotes'        => array(
+			'no quotes'                                   => array(
 				'[gpx-view category=taiwan gpx-file=ride.gpx color="#ff0000"]',
 				'[gpx-view category=taiwan gpx-file="new name.gpx" color="#ff0000"]',
 			),
-			'upper case name'  => array(
+			'upper case name'                             => array(
 				'[gpx-view category="Taiwan" GPX-FILE="ride.gpx"]',
 				'[gpx-view category="Taiwan" GPX-FILE="new name.gpx"]',
 			),
-			'spaces around ='  => array(
+			'spaces around ='                             => array(
 				'[gpx-view category="Taiwan" gpx-file = "ride.gpx"]',
 				'[gpx-view category="Taiwan" gpx-file = "new name.gpx"]',
 			),
-			'self-closing tag' => array(
+			'self-closing tag'                            => array(
 				'[gpx-view category="Taiwan" gpx-file="ride.gpx" /]',
 				'[gpx-view category="Taiwan" gpx-file="new name.gpx" /]',
+			),
+			'no-break space before the attribute (SR-01)' => array(
+				"[gpx-view category=\"Taiwan\"\u{00a0}gpx-file=\"ride.gpx\"]",
+				"[gpx-view category=\"Taiwan\"\u{00a0}gpx-file=\"new name.gpx\"]",
+			),
+			'zero-width space before the attribute (SR-01)' => array(
+				"[gpx-view category=\"Taiwan\"\u{200b}gpx-file=ride.gpx]",
+				"[gpx-view category=\"Taiwan\"\u{200b}gpx-file=\"new name.gpx\"]",
+			),
+			'no-break space inside the value (SR-01)'     => array(
+				"[gpx-view category=\"Taiwan\" gpx-file=\"ride.gpx\"\u{00a0}width=\"7\"]",
+				"[gpx-view category=\"Taiwan\" gpx-file=\"new name.gpx\"\u{00a0}width=\"7\"]",
+			),
+			'repeated attribute: every copy (SR-01)'      => array(
+				'[gpx-view category="Taiwan" gpx-file="other.gpx" gpx-file="ride.gpx"]',
+				'[gpx-view category="Taiwan" gpx-file="new name.gpx" gpx-file="new name.gpx"]',
+			),
+			'the name inside another value stays (SR-01)' => array(
+				'[gpx-view preset="a gpx-file=ride.gpx" category="Taiwan" gpx-file="ride.gpx"]',
+				'[gpx-view preset="a gpx-file=ride.gpx" category="Taiwan" gpx-file="new name.gpx"]',
 			),
 		);
 	}
@@ -161,8 +182,27 @@ final class ShortcodeRewriterTest extends TestCase {
 	#[Test]
 	public function values_are_written_literally(): void {
 		self::assertSame(
-			'[gpx-view category="Taiwan" gpx-file="$1 \\2.gpx"]',
-			self::rewrite( '[gpx-view category="Taiwan" gpx-file="ride.gpx"]', 'gpx-file', '$1 \\2.gpx' )['content']
+			'[gpx-view category="Taiwan" gpx-file="$1 ${2}.gpx"]',
+			self::rewrite( '[gpx-view category="Taiwan" gpx-file="ride.gpx"]', 'gpx-file', '$1 ${2}.gpx' )['content']
+		);
+	}
+
+	/**
+	 * A shortcode WordPress would read differently after the change is
+	 * left as it was and counted as failed, so the action can be refused
+	 * (security review SR-01). WordPress reads a backslash as an escape.
+	 */
+	#[Test]
+	public function a_change_wordpress_would_read_differently_fails(): void {
+		$content = '[gpx-view category="Taiwan" gpx-file="ride.gpx"] [gpx-view category="taiwan" gpx-file="ride.gpx"]';
+
+		self::assertSame(
+			array(
+				'content' => $content,
+				'count'   => 0,
+				'failed'  => 2,
+			),
+			self::rewrite( $content, 'gpx-file', 'new\\x41.gpx' )
 		);
 	}
 
@@ -176,6 +216,7 @@ final class ShortcodeRewriterTest extends TestCase {
 				array(
 					'content' => $content,
 					'count'   => 0,
+					'failed'  => 0,
 				),
 				self::rewrite( $content )
 			);

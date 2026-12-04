@@ -333,7 +333,8 @@ final class StoreTest extends TestCase {
 	public function load_and_save_use_the_option(): void {
 		$stored = Store::to_stored( self::full_settings() );
 
-		Functions\expect( 'get_option' )->once()->with( 'sprocketry_routes_settings', false )->andReturn( $stored );
+		// Once to load, once for the save's version check (SR-22).
+		Functions\expect( 'get_option' )->twice()->with( 'sprocketry_routes_settings', false )->andReturn( $stored );
 		self::assertEquals( self::full_settings(), ( new Store() )->load() );
 
 		Functions\expect( 'update_option' )->once()->with( 'sprocketry_routes_settings', $stored )->andReturn( true );
@@ -348,10 +349,26 @@ final class StoreTest extends TestCase {
 		$stored = Store::to_stored( self::full_settings() );
 
 		Functions\when( 'update_option' )->justReturn( false );
-		Functions\expect( 'get_option' )->twice()->andReturn( $stored, array() );
+		// Each save reads the option for its version check (SR-22), then to confirm.
+		Functions\expect( 'get_option' )->times( 4 )->andReturn( $stored, $stored, array(), array() );
 
 		self::assertTrue( ( new Store() )->save( self::full_settings() ), 'WordPress returns false when nothing changed.' );
 		self::assertFalse( ( new Store() )->save( self::full_settings() ) );
+	}
+
+	/**
+	 * Settings saved by a newer version are never overwritten (SR-22).
+	 */
+	#[Test]
+	public function settings_from_a_newer_version_are_not_overwritten(): void {
+		Functions\when( 'get_option' )->justReturn( array( 'version' => Store::VERSION + 1 ) );
+		Functions\expect( 'update_option' )->never();
+
+		self::assertTrue( ( new Store() )->newer_version_stored() );
+		self::assertFalse( ( new Store() )->save( self::full_settings() ) );
+
+		Functions\when( 'get_option' )->justReturn( array( 'version' => '9' ) );
+		self::assertFalse( ( new Store() )->newer_version_stored(), 'Only a whole number counts.' );
 	}
 
 	/**

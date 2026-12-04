@@ -29,12 +29,16 @@ final class PostSource {
 	/**
 	 * Loads the posts.
 	 *
+	 * Separate from RidePosts::public_posts() on purpose: this one serves
+	 * editors and takes every status but trash; sharing a loader would risk
+	 * the public lookup taking editor statuses (security review SR-51).
+	 *
 	 * @return list<array{id: int, title: string, status: string, content: string}>
 	 */
 	public static function posts(): array {
 		$found = get_posts(
 			array(
-				'post_type'      => 'any',
+				'post_type'      => self::types(),
 				'post_status'    => self::STATUSES,
 				'posts_per_page' => -1,
 				's'              => 'gpx-view',
@@ -54,5 +58,17 @@ final class PostSource {
 		}
 
 		return $posts;
+	}
+
+	/**
+	 * Every post type with an editor screen, except attachments. "any"
+	 * would leave out types hidden from search, such as synced patterns,
+	 * whose maps appear in every post that uses them (security review SR-18,
+	 * decided by the product manager on 2026-12-04).
+	 *
+	 * @return list<string>
+	 */
+	private static function types(): array {
+		return array_values( array_diff( get_post_types( array( 'show_ui' => true ) ), array( 'attachment' ) ) );
 	}
 }

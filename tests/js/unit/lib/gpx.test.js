@@ -168,6 +168,47 @@ describe( 'parseGpx', () => {
 		] );
 	} );
 
+	it( 'keeps an elevation too large for the server for the warning, but not for saving (SR-32)', () => {
+		const track = parseGpx(
+			gpxTrack( [
+				[
+					{ ...A, ele: '1000000' },
+					{ ...B, ele: '-1e6' },
+					{ ...C, ele: '999999.5' },
+				],
+			] ),
+			{ keepText: true }
+		);
+		const points = track.segments[ 0 ] ?? [];
+
+		expect( points.map( ( point ) => point.ele ) ).toEqual( [
+			1000000, -1000000, 999999.5,
+		] );
+		expect( points.map( ( point ) => point.text?.ele ) ).toEqual( [
+			null,
+			null,
+			'999999.5',
+		] );
+	} );
+
+	it( 'reads a very long malformed number quickly (SR-08)', () => {
+		const started = performance.now();
+		const track = parseGpx(
+			gpxTrack( [
+				[
+					{ ...A, ele: '1'.repeat( 200000 ) + 'x' },
+					{ ...B, ele: '1.' + '5'.repeat( 200000 ) + 'e' },
+				],
+			] )
+		);
+
+		expect( track.segments[ 0 ]?.map( ( point ) => point.ele ) ).toEqual( [
+			null,
+			null,
+		] );
+		expect( performance.now() - started ).toBeLessThan( 1000 );
+	} );
+
 	it( 'treats missing or unreadable elevation as null', () => {
 		const track = parseGpx(
 			gpxTrack( [
@@ -197,6 +238,8 @@ describe( 'parseGpx', () => {
 		[ 'hour 24', '2024-01-01T24:00:00Z' ],
 		[ 'second 60', '2024-01-01T12:00:60Z' ],
 		[ 'offset beyond 23 hours', '2024-01-01T12:00:00+25:00' ],
+		// Security review SR-23: the same offset limit as the server.
+		[ 'offset beyond 14 hours', '2024-01-01T12:00:00+15:00' ],
 		[ 'fraction longer than 9 digits', '2024-01-01T12:00:00.1234567890Z' ],
 	] )( 'treats a %s timestamp as null', ( _label, time ) => {
 		const track = parseGpx( gpxTrack( [ [ { ...A, time }, B ] ] ) );

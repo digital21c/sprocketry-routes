@@ -6,6 +6,11 @@
 			"pluginPath": "sprocketry-routes/sprocketry-routes.php"
 		},
 		{
+			"step": "writeFile",
+			"path": "/wordpress/wp-content/mu-plugins/e2e-nonce-life.php",
+			"data": "<?php\n/**\n * End-to-end tests only (security review SR-10): a request with the\n * X-E2E-Nonce-Life header uses nonces that last that many seconds (1 to 60),\n * so a test can let a REST nonce expire. Part of the test site, never of\n * the plugin.\n */\nadd_filter(\n\t'nonce_life',\n\tstatic function ( $life ) {\n\t\t$seconds = isset( $_SERVER['HTTP_X_E2E_NONCE_LIFE'] ) ? (int) $_SERVER['HTTP_X_E2E_NONCE_LIFE'] : 0;\n\n\t\treturn $seconds >= 1 && $seconds <= 60 ? $seconds : $life;\n\t}\n);\n"
+		},
+		{
 			"step": "wp-cli",
 			"command": [
 				"wp",

@@ -12,13 +12,16 @@ namespace Sprocketry\Routes\Tests\Unit;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Assets;
 use Sprocketry\Routes\Plugin;
+use Sprocketry\Routes\Rendering\Strings;
 
 /**
  * Verifies handles, URLs, versions and footer loading.
  */
 #[CoversClass( Assets::class )]
+#[UsesClass( Strings::class )]
 final class AssetsTest extends TestCase {
 
 	private const MAIN_FILE = '/wp/wp-content/plugins/sprocketry-routes/sprocketry-routes.php';
@@ -104,5 +107,18 @@ final class AssetsTest extends TestCase {
 		Functions\expect( 'wp_enqueue_script_module' )->once()->with( Assets::CHECK_MODULE );
 
 		( new Assets( self::MAIN_FILE ) )->enqueue_check();
+	}
+
+	/**
+	 * The viewer module's data carries the browser strings, once per page
+	 * however many maps it shows, keeping any data already there (SR-31).
+	 */
+	#[Test]
+	public function the_viewer_data_carries_the_browser_strings(): void {
+		$data = ( new Assets( self::MAIN_FILE ) )->viewer_data( array( 'other' => 1 ) );
+
+		self::assertSame( Strings::for_browser(), $data['strings'] ?? null );
+		self::assertSame( 1, $data['other'] ?? null );
+		self::assertSame( array( 'strings' => Strings::for_browser() ), ( new Assets( self::MAIN_FILE ) )->viewer_data( 'not data' ) );
 	}
 }

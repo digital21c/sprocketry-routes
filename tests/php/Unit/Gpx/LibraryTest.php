@@ -288,6 +288,43 @@ final class LibraryTest extends TestCase {
 	}
 
 	/**
+	 * A file removed between listing and reading its details is skipped
+	 * without a PHP warning; a present file gives its size and time (SR-24).
+	 */
+	#[Test]
+	public function a_vanished_file_gives_no_details_and_no_warning(): void {
+		$path = $this->uploads . '/gpx/' . self::SLUG . '/gone.gpx';
+		file_put_contents( $path, '<gpx/>' );
+
+		$stat = Library::file_stat( $path );
+		unlink( $path );
+
+		self::assertNotNull( $stat );
+		self::assertSame( 6, $stat['size'] );
+		self::assertGreaterThan( 0, $stat['mtime'] );
+		self::assertNull( Library::file_stat( $path ) );
+	}
+
+	/**
+	 * One check confines every path to the library: inside it, resolved;
+	 * the library itself, a look-alike sibling folder, a link out of it or a
+	 * missing path, refused (security review SR-51).
+	 */
+	#[Test]
+	public function paths_are_confined_to_the_library(): void {
+		$base = $this->uploads . '/gpx';
+		mkdir( $this->uploads . '/gpx-evil' );
+		file_put_contents( $this->uploads . '/gpx-evil/x.gpx', '<gpx/>' );
+
+		self::assertSame( realpath( $base . '/' . self::SLUG . '/' . self::FILE ), Library::confine( $base . '/' . self::SLUG . '/../' . self::SLUG . '/' . self::FILE, $base ) );
+		self::assertNull( Library::confine( $base, $base ) );
+		self::assertNull( Library::confine( $base . '/../gpx-evil/x.gpx', $base ) );
+		self::assertNull( Library::confine( $base . '/' . self::SLUG . '/link.gpx', $base ) );
+		self::assertNull( Library::confine( $base . '/' . self::SLUG . '/missing.gpx', $base ) );
+		self::assertNull( Library::confine( $base . '/' . self::SLUG, $this->uploads . '/nowhere' ) );
+	}
+
+	/**
 	 * The folder URL is the library's own URL.
 	 */
 	#[Test]

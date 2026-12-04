@@ -8,6 +8,8 @@
  * @module admin/preview-map
  */
 
+import { DEFAULT_TRACK_COLOUR } from '../lib/config.js';
+
 /** @typedef {import('../lib/gpx.js').Track} Track */
 /** @typedef {import('../lib/config.js').TileProvider} TileProvider */
 
@@ -77,7 +79,11 @@ export function createPreviewMap( host, provider ) {
 				className: 'spr-routes-preview__original',
 			} ).addTo( layers );
 			L.polyline( lines( reduced ), {
-				color: colour( host, '--spr-routes-track-color', '#8b008b' ),
+				color: colour(
+					host,
+					'--spr-routes-track-color',
+					DEFAULT_TRACK_COLOUR
+				),
 				weight: 4,
 				opacity: 0.8,
 				interactive: false,

@@ -39,14 +39,14 @@ final class NameRules {
 	/**
 	 * Starts with a letter or digit, then letters, digits, spaces and ._()- only, ending ".gpx".
 	 */
-	private const FILE_NAME_PATTERN = '/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]*\.gpx$/iu';
+	private const FILE_NAME_PATTERN = '/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]*\.gpx$/iuD';
 
 	/**
 	 * A WordPress category slug, which names the category's folder (it may
 	 * contain percent-encoded UTF-8). The one definition for uploads and for
 	 * reading the library (code review CR-08).
 	 */
-	public const SLUG_PATTERN = '/^[a-z0-9%_-]{1,200}$/';
+	public const SLUG_PATTERN = '/^[a-z0-9%_-]{1,200}$/D';
 
 	/**
 	 * Name parts some web servers would run as scripts, e.g. "ride.php.gpx".
@@ -151,13 +151,37 @@ final class NameRules {
 
 	/**
 	 * The category as a shortcode writes it: its name, or its slug when the
-	 * name contains characters that would end the attribute or the shortcode.
+	 * name would not lead back to this category. That is when the name
+	 * contains characters that would end the attribute or the shortcode, or
+	 * a backslash, which WordPress reads as an escape; or when WordPress's
+	 * lookup by name finds another category, as it can when categories under
+	 * different parents share a name (security review SR-06). Every place
+	 * that writes a category value uses this one rule.
 	 *
 	 * @param string $category_name Category name.
 	 * @param string $category_slug Category slug.
 	 * @return string The value.
 	 */
-	private static function category_value( string $category_name, string $category_slug ): string {
-		return 1 === preg_match( '/["\[\]]/', $category_name ) ? $category_slug : $category_name;
+	public static function category_value( string $category_name, string $category_slug ): string {
+		if ( 1 === preg_match( '/["\[\]\\\\]/', $category_name ) ) {
+			return $category_slug;
+		}
+
+		$term = get_term_by( 'name', $category_name, 'category' );
+
+		return $term instanceof \WP_Term && $term->slug === $category_slug ? $category_name : $category_slug;
+	}
+
+	/**
+	 * A category by slug, for requests that name one by its slug (uploads,
+	 * moves and the other file actions; security review SR-51).
+	 *
+	 * @param string $slug Category slug.
+	 * @return \WP_Term|null The category, or null if the slug is malformed or there is none.
+	 */
+	public static function category( string $slug ): ?\WP_Term {
+		$term = 1 === preg_match( self::SLUG_PATTERN, $slug ) ? get_term_by( 'slug', $slug, 'category' ) : false;
+
+		return $term instanceof \WP_Term ? $term : null;
 	}
 }

@@ -34,6 +34,7 @@ const FALLBACK_UNAVAILABLE = 'This route map is unavailable.';
  * @property {(host: HTMLElement, root: HTMLElement, options: MapOptions) => ViewerMap} createMap   Creates the map.
  * @property {(url: string) => Promise<string>}                                         [fetchText] Loads the GPX file.
  * @property {() => number}                                                             [now]       Current time in ms.
+ * @property {Record<string, string>}                                                   [strings]   The page's shared strings (SR-31).
  */
 
 /**
@@ -86,6 +87,22 @@ export function noticeElement( title, messages ) {
 }
 
 /**
+ * The "unavailable" message readers see in place of a map that can't be
+ * shown; single maps and overviews share it (security review SR-39).
+ *
+ * @param {Record<string, string>} strings Translated text; English if it has none.
+ * @return {HTMLParagraphElement} The message.
+ */
+export function unavailableMessage( strings ) {
+	const message = document.createElement( 'p' );
+
+	message.className = 'spr-routes-viewer__message';
+	message.textContent = strings.unavailable ?? FALLBACK_UNAVAILABLE;
+
+	return message;
+}
+
+/**
  * Replaces the viewer's interactive parts with the "unavailable" message.
  *
  * @param {HTMLElement}         root   Viewer root.
@@ -94,10 +111,7 @@ export function noticeElement( title, messages ) {
  */
 function showFailure( root, config, reason ) {
 	const strings = config?.strings ?? {};
-	const message = document.createElement( 'p' );
-
-	message.className = 'spr-routes-viewer__message';
-	message.textContent = strings.unavailable ?? FALLBACK_UNAVAILABLE;
+	const message = unavailableMessage( strings );
 
 	root.classList.add( 'spr-routes-viewer--failed' );
 	root.querySelector( '.spr-routes-viewer__map' )?.replaceChildren( message );
@@ -132,7 +146,8 @@ export async function initViewer( root, dependencies ) {
 	try {
 		config = readConfig(
 			root.querySelector( '.spr-routes-viewer__config' )?.textContent ??
-				''
+				'',
+			dependencies.strings
 		);
 	} catch ( error ) {
 		showFailure(

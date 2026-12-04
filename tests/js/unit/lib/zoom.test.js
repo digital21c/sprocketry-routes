@@ -19,6 +19,7 @@ import {
 	sectionElevations,
 	sectionFigures,
 	sectionPieces,
+	pieceLine,
 	viewOf,
 	zoomIn,
 	zoomOut,
@@ -390,6 +391,18 @@ describe( 'sectionElevations', () => {
 		);
 	} );
 
+	it( 'works for a ride with 200,000 points (SR-09)', () => {
+		const count = 200000;
+		const big = points(
+			Array.from( { length: count }, ( _, i ) => i * 10 ),
+			Array.from( { length: count }, ( _, i ) => i % 1000 )
+		);
+
+		expect(
+			sectionElevations( big, { from: 0, to: ( count - 1 ) * 10 } )
+		).toEqual( { min: 0, max: 999 } );
+	} );
+
 	it( 'works for a section between two points', () => {
 		expect( sectionElevations( route, { from: 1200, to: 1800 } ) ).toEqual(
 			{ min: 220, max: 280 }
@@ -425,6 +438,31 @@ describe( 'sectionElevations', () => {
 			min: 50,
 			max: 950,
 		} );
+	} );
+} );
+
+// Security review SR-41: a piece's line, moved out of the Leaflet glue.
+describe( 'pieceLine', () => {
+	const route = points( [ 0, 1000, 2000, 3000 ] );
+	const [ piece ] = sectionPieces( route, { from: 500, to: 2500 } );
+	const lats = ( /** @type {Array<{lat: number}>} */ line ) =>
+		line.map( ( at ) => Math.round( at.lat * 111000 ) );
+
+	it( 'adds the exact start and end only where asked', () => {
+		if ( ! piece ) {
+			throw new Error( 'no piece' );
+		}
+
+		expect(
+			lats( pieceLine( route, piece, [ 1, 2 ], true, true ) )
+		).toEqual( [ 500, 1000, 2000, 2500 ] );
+		expect( lats( pieceLine( route, piece, [ 1 ], true, false ) ) ).toEqual(
+			[ 500, 1000 ]
+		);
+		expect( lats( pieceLine( route, piece, [ 2 ], false, true ) ) ).toEqual(
+			[ 2000, 2500 ]
+		);
+		expect( pieceLine( route, piece, [], false, false ) ).toEqual( [] );
 	} );
 } );
 

@@ -13,6 +13,10 @@ import path from 'node:path';
 
 import { expect, openPost, test } from './helpers/fixtures.js';
 import { TEST_USERS, expectNoPhpErrors, logIn } from './helpers/wordpress.js';
+import {
+	expectExpiredNonceRefused,
+	expectMethodOverrideRefused,
+} from './helpers/security.js';
 
 const FIXTURES = path.resolve( 'tests/fixtures/uploads/gpx' );
 const PAGE = '/wp-admin/admin.php?page=sprocketry-routes-files';
@@ -147,10 +151,11 @@ test.describe( 'access (criteria 1, 2)', () => {
 		}
 	} );
 
-	test( 'the save endpoint refuses anyone without permission, a valid nonce and POST (timestamp removal criterion 11)', async ( {
+	test( 'the save endpoint refuses anyone without permission, a valid nonce and POST (timestamp removal criterion 11; SR-10, SR-14)', async ( {
 		page,
 		request,
 	} ) => {
+		test.slow();
 		// Logged out.
 		const anonymous = await request.post( ENDPOINT, { data: BODY } );
 		expect( anonymous.status() ).toBe( 401 );
@@ -178,6 +183,9 @@ test.describe( 'access (criteria 1, 2)', () => {
 				await api.get( ENDPOINT, { headers: { 'X-WP-Nonce': valid } } )
 			).status()
 		).toBe( 404 );
+		await expectMethodOverrideRefused( api, ENDPOINT, valid );
+		// Valid while fresh, the request is refused for its missing fields.
+		await expectExpiredNonceRefused( api, ENDPOINT, {}, 400 );
 
 		// Each role without edit_others_posts, with its own valid nonce
 		// (code review CR-15 added the contributor and subscriber).

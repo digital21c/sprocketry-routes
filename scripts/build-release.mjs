@@ -6,17 +6,28 @@
  * ship (CLAUDE.md, "Dependencies and release"). Run `npm run check` first.
  *
  * The build refuses to run when plugin/ has uncommitted or untracked
- * changes, when the vendored files don't match vendor.json, or when plugin/
- * contains a symbolic link, so a zip always matches a commit exactly (code
- * review finding CR-14: a 0.7.0 zip was once built before the last fixes).
+ * changes, or when the vendored files don't match vendor.json (code review
+ * finding CR-14: a 0.7.0 zip was once built before the last fixes). The
+ * files come from the commit itself (`git archive`), never the working
+ * folder, so files Git ignores can't ship; the zip's file list is compared
+ * with the commit's, links and hidden or test files are refused, and every
+ * file gets the same permissions (security review SR-47).
  *
  * Usage: npm run build
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, lstatSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+} from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+
+import { parseLsFiles, releaseProblems } from './release-files.mjs';
 
 const SLUG = 'sprocketry-routes';
 const root = path.resolve(
@@ -74,21 +85,75 @@ if ( ! version || ! /^\d+\.\d+\.\d+$/.test( version ) ) {
 	process.exit( 1 );
 }
 
-/** Files that must never ship even if they appear under plugin/. */
-const FORBIDDEN = /(^|\/)\.|\.(test|spec)\.js$|\.map$|\.log$/;
+/**
+ * Every file under a folder, relative to it, giving files 644 and folders
+ * 755 on the way, so the zip carries no group-writable permissions.
+ *
+ * @param {string} folder Folder.
+ * @param {string} [base] Path of the folder relative to the top.
+ * @return {string[]} Relative paths of its files.
+ */
+function filesIn( folder, base = '' ) {
+	chmodSync( folder, 0o755 );
+
+	return readdirSync( folder, { withFileTypes: true } ).flatMap(
+		( entry ) => {
+			const relative =
+				base === '' ? entry.name : `${ base }/${ entry.name }`;
+			const full = path.join( folder, entry.name );
+
+			if ( entry.isDirectory() ) {
+				return filesIn( full, relative );
+			}
+
+			chmodSync( full, 0o644 );
+			return [ relative ];
+		}
+	);
+}
+
+const listed = spawnSync( 'git', [ 'ls-files', '-s', '-z', '--', 'plugin' ], {
+	cwd: root,
+	encoding: 'utf8',
+} );
+
+if ( listed.status !== 0 ) {
+	fail( 'could not list the committed files in plugin/.' );
+}
+
+const archive = spawnSync(
+	'git',
+	[ 'archive', '--format=tar', 'HEAD:plugin' ],
+	{ cwd: root, maxBuffer: 256 * 1024 * 1024 }
+);
+
+if ( archive.status !== 0 ) {
+	fail( 'git archive failed.' );
+}
 
 rmSync( staging, { recursive: true, force: true } );
-mkdirSync( staging, { recursive: true } );
-cpSync( source, path.join( staging, SLUG ), {
-	recursive: true,
-	filter: ( file ) => {
-		if ( lstatSync( file ).isSymbolicLink() ) {
-			fail( `plugin/ must not contain links: ${ file }` );
-		}
+mkdirSync( path.join( staging, SLUG ), { recursive: true } );
 
-		return ! FORBIDDEN.test( path.relative( source, file ) );
-	},
+const extract = spawnSync( 'tar', [ '-x', '-C', path.join( staging, SLUG ) ], {
+	input: archive.stdout,
+	stdio: [ 'pipe', 'inherit', 'inherit' ],
 } );
+
+if ( extract.status !== 0 ) {
+	fail( 'could not unpack the committed files.' );
+}
+
+const problems = releaseProblems(
+	parseLsFiles( listed.stdout ),
+	filesIn( path.join( staging, SLUG ) )
+);
+
+if ( problems.length > 0 ) {
+	rmSync( staging, { recursive: true, force: true } );
+	fail(
+		`the release would not match the commit:\n${ problems.join( '\n' ) }`
+	);
+}
 
 const zipName = `${ SLUG }-${ version }.zip`;
 rmSync( path.join( dist, zipName ), { force: true } );

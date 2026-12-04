@@ -53,14 +53,13 @@ final class ViewerRenderer {
 	public function render( GpxFile $file, Resolved $settings, array $tiles, string $id, bool $is_editor, array $notices, string $locale ): string {
 		$config = array(
 			'file'     => array(
-				'url'   => $file->url,
+				'url'   => self::fetch_url( $file ),
 				'title' => $file->title,
 			),
 			'settings' => self::browser_settings( $settings ),
 			'tiles'    => $tiles,
 			'locale'   => $locale,
 			'isEditor' => $is_editor,
-			'strings'  => Strings::for_browser(),
 		);
 
 		$json = wp_json_encode( $config, self::JSON_FLAGS );
@@ -112,7 +111,7 @@ final class ViewerRenderer {
 	public function render_overview( array $files, array $posts, Resolved $settings, array $tiles, string $id, bool $is_editor, array $notices, string $locale ): string {
 		$rides  = array_map(
 			static fn ( GpxFile $file ): array => array(
-				'url'   => $file->url,
+				'url'   => self::fetch_url( $file ),
 				'title' => $file->title,
 			),
 			$files
@@ -123,7 +122,6 @@ final class ViewerRenderer {
 			'tiles'    => $tiles,
 			'locale'   => $locale,
 			'isEditor' => $is_editor,
-			'strings'  => Strings::for_browser(),
 		);
 		$json   = wp_json_encode( $config, self::JSON_FLAGS );
 		$html   = sprintf(
@@ -317,5 +315,18 @@ final class ViewerRenderer {
 		}
 
 		return $html . '</tbody></table>';
+	}
+
+	/**
+	 * The address the browser fetches a file from: its URL with the
+	 * modification time added, so a replaced file is fetched again instead of
+	 * shown from the browser's cache (security review SR-25). Download links
+	 * keep the plain URL.
+	 *
+	 * @param GpxFile $file The file.
+	 * @return string
+	 */
+	private static function fetch_url( GpxFile $file ): string {
+		return 0 === $file->modified ? $file->url : $file->url . '?v=' . $file->modified;
 	}
 }

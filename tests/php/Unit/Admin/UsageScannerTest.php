@@ -101,11 +101,21 @@ final class UsageScannerTest extends TestCase {
 			)
 		);
 
+		// SR-18: every type with an editor screen, synced patterns included,
+		// not only the types search covers; never attachments.
+		Functions\when( 'get_post_types' )->justReturn(
+			array(
+				'post'       => 'post',
+				'page'       => 'page',
+				'attachment' => 'attachment',
+				'wp_block'   => 'wp_block',
+			)
+		);
 		Functions\expect( 'get_posts' )
 			->once()
 			->with(
 				\Mockery::on(
-					static fn ( array $query ): bool => 'any' === ( $query['post_type'] ?? null )
+					static fn ( array $query ): bool => array( 'post', 'page', 'wp_block' ) === ( $query['post_type'] ?? null )
 						&& -1 === ( $query['posts_per_page'] ?? null )
 						&& is_array( $query['post_status'] ?? null ) && in_array( 'draft', $query['post_status'], true )
 						&& 'gpx-view' === ( $query['s'] ?? null )

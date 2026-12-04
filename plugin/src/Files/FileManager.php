@@ -52,7 +52,7 @@ final class FileManager {
 	/**
 	 * A deleted file's id: random hexadecimal.
 	 */
-	private const ID_PATTERN = '/^[0-9a-f]{16}$/';
+	private const ID_PATTERN = '/^[0-9a-f]{16}$/D';
 
 	/**
 	 * Creates the manager.
@@ -64,6 +64,7 @@ final class FileManager {
 	 * @param PostUpdater                                                                      $updater   Saves changed posts, all or nothing.
 	 * @param \Closure(): list<array{id: int, title: string, status: string, content: string}> $posts     Loads the posts that may show a file.
 	 * @param \Closure(int): bool                                                              $can_edit  Whether the current user may edit a post.
+	 * @param UnfinishedAction                                                                 $journal   Records a rename or move while it runs (SR-04).
 	 */
 	public function __construct(
 		private readonly string $base_dir,
@@ -72,7 +73,8 @@ final class FileManager {
 		private readonly FileUsage $usage,
 		private readonly PostUpdater $updater,
 		private readonly \Closure $posts,
-		private readonly \Closure $can_edit
+		private readonly \Closure $can_edit,
+		private readonly UnfinishedAction $journal = new UnfinishedAction()
 	) {}
 
 	/**
@@ -112,6 +114,7 @@ final class FileManager {
 	 * @param string $stamp    The file's stamp as the page showed it.
 	 * @param string $new_name New file name.
 	 * @return FileOutcome
+	 * @throws \InvalidArgumentException Passed on from ShortcodeRewriter::rewrite(); not reached, as the names and categories it writes are checked first.
 	 */
 	public function rename( string $slug, string $name, string $stamp, string $new_name ): FileOutcome {
 		$source = $this->locate( $slug, $name, $stamp );
@@ -155,6 +158,7 @@ final class FileManager {
 	 * @param string $stamp  The file's stamp as the page showed it.
 	 * @param string $target Slug of the category to move it to.
 	 * @return FileOutcome
+	 * @throws \InvalidArgumentException Passed on from ShortcodeRewriter::rewrite(); not reached, as the names and categories it writes are checked first.
 	 */
 	public function move( string $slug, string $name, string $stamp, string $target ): FileOutcome {
 		$source = $this->locate( $slug, $name, $stamp );
@@ -163,13 +167,13 @@ final class FileManager {
 			return $source;
 		}
 
-		$term = self::category( $target );
+		$term = NameRules::category( $target );
 
 		if ( null === $term || $term->slug === $slug ) {
 			return FileOutcome::refused( __( 'Choose another existing category.', 'sprocketry-routes' ) );
 		}
 
-		$written_as = 1 === preg_match( '/["\[\]]/', $term->name ) ? $term->slug : $term->name;
+		$written_as = NameRules::category_value( $term->name, $term->slug );
 
 		return $this->relocate(
 			$source,
@@ -211,7 +215,7 @@ final class FileManager {
 
 		if ( array() !== $maps ) {
 			return FileOutcome::refused(
-				__( 'Posts show this file, so it can\'t be deleted. Remove it from these posts first:', 'sprocketry-routes' ),
+				self::in_use_message(),
 				self::summaries( $maps )
 			);
 		}
@@ -265,14 +269,16 @@ final class FileManager {
 				$id     = is_string( $path ) ? basename( $path, '.json' ) : '';
 				$record = $this->record( $term->slug, $id );
 
-				if ( null !== $record ) {
+				$stat = null === $record ? null : Library::file_stat( $record['data'] );
+
+				if ( null !== $record && null !== $stat ) {
 					$found[] = array(
 						'slug'     => $term->slug,
 						'category' => $term->name,
 						'id'       => $id,
 						'name'     => $record['name'],
 						'deleted'  => $record['deleted'],
-						'bytes'    => (int) filesize( $record['data'] ),
+						'bytes'    => $stat['size'],
 					);
 				}
 			}
@@ -291,7 +297,7 @@ final class FileManager {
 	 * @return FileOutcome
 	 */
 	public function restore( string $slug, string $id ): FileOutcome {
-		$record = null === self::category( $slug ) ? null : $this->record( $slug, $id );
+		$record = null === NameRules::category( $slug ) ? null : $this->record( $slug, $id );
 		$folder = null === $record ? null : $this->category_folder( $slug, false );
 
 		if ( null === $record || null === $folder ) {
@@ -340,6 +346,13 @@ final class FileManager {
 		}
 
 		wp_delete_file( $record['data'] );
+
+		// The record goes only once the file has gone, so a file that could
+		// not be deleted stays listed, and success is never claimed (SR-20).
+		if ( TrackStore::name_taken( $record['data'] ) ) {
+			return FileOutcome::failed( self::not_changed() );
+		}
+
 		wp_delete_file( $record['json'] );
 
 		return FileOutcome::done(
@@ -365,6 +378,7 @@ final class FileManager {
 	 * @param string|\Closure(array<string, string>): string $value The new attribute value, or a function giving it.
 	 * @param \Closure(int): string                          $message   The success message for a number of updated posts.
 	 * @return FileOutcome
+	 * @throws \InvalidArgumentException Passed on from ShortcodeRewriter::rewrite(); not reached, as the names and categories it writes are checked first.
 	 */
 	private function relocate( array $source, string $slug, string $name, string $attribute, string|\Closure $value, \Closure $message ): FileOutcome {
 		$folder = $this->category_folder( $slug, true );
@@ -383,10 +397,15 @@ final class FileManager {
 		$shows   = fn ( array $attributes ): bool => $this->inspector->inspect( $attributes )->file?->url === $url;
 		$changes = array();
 		$locked  = array();
+		$unsafe  = array();
 		$titles  = array();
 
 		foreach ( ( $this->posts )() as $post ) {
 			$rewritten = ShortcodeRewriter::rewrite( $post['content'], $shows, $attribute, $value );
+
+			if ( $rewritten['failed'] > 0 ) {
+				$unsafe[] = $post;
+			}
 
 			if ( 0 === $rewritten['count'] ) {
 				continue;
@@ -405,30 +424,53 @@ final class FileManager {
 		}
 
 		if ( array() !== $locked ) {
-			return FileOutcome::refused( __( 'You can\'t edit some posts that show this file, so nothing was changed:', 'sprocketry-routes' ), self::summaries( $locked ) );
-		}
-
-		$moved = TrackStore::publish( $source['path'], $target, false );
-
-		if ( SaveOutcome::SAVED !== $moved ) {
-			return SaveOutcome::EXISTS === $moved ? self::exists( $name ) : FileOutcome::failed( self::not_changed() );
-		}
-
-		$failed = $this->updater->apply( $changes );
-
-		if ( null !== $failed ) {
-			TrackStore::publish( $target, $source['path'], false );
-
-			return FileOutcome::failed(
-				sprintf(
-					/* translators: %s: post title. */
-					__( 'The post "%s" could not be updated, so nothing was changed. It may have been edited meanwhile; try again.', 'sprocketry-routes' ),
-					$titles[ $failed ] ?? ''
+			// Their titles are not shown either (SR-15).
+			return FileOutcome::refused(
+				__( 'You can\'t edit some posts that show this file, so nothing was changed:', 'sprocketry-routes' ),
+				array_map(
+					static fn ( array $post ): array => array(
+						'id'    => $post['id'],
+						'title' => FileUsage::hidden_title(),
+					),
+					$locked
 				)
 			);
 		}
 
-		return FileOutcome::done( $message( count( $changes ) ) );
+		if ( array() !== $unsafe ) {
+			return FileOutcome::refused( __( 'Some posts show this file in a shortcode that can\'t be changed safely, so nothing was changed. Change the shortcode in these posts by hand:', 'sprocketry-routes' ), self::summaries( $unsafe ) );
+		}
+
+		$refusal = self::obstacle_refusal( $this->updater->obstacles( $changes ), $titles );
+
+		if ( null !== $refusal ) {
+			return $refusal;
+		}
+
+		// Once the file has moved, finish the posts even if the editor's
+		// browser goes away; a record shows an action that still never ended.
+		ignore_user_abort( true );
+		$this->journal->start(
+			self::place( $source['file']->file_name, basename( dirname( $source['path'] ) ) ),
+			self::place( $name, $slug ),
+			self::titled( array_column( $changes, 'id' ), $titles ),
+			time()
+		);
+
+		$moved = TrackStore::publish( $source['path'], $target, false );
+
+		if ( SaveOutcome::SAVED !== $moved ) {
+			$this->journal->finish();
+			return SaveOutcome::EXISTS === $moved ? self::exists( $name ) : FileOutcome::failed( self::not_changed() );
+		}
+
+		$failed = $this->updater->apply( $changes );
+		$back   = null === $failed || SaveOutcome::SAVED === TrackStore::publish( $target, $source['path'], false );
+		$this->journal->finish();
+
+		return null === $failed
+			? FileOutcome::done( $message( count( $changes ) ) )
+			: self::failure( $failed, $back, $titles, $changes, $name, $slug );
 	}
 
 	/**
@@ -440,13 +482,16 @@ final class FileManager {
 	 * @return array{path: string, file: GpxFile}|FileOutcome The file, or why it can't be used.
 	 */
 	private function locate( string $slug, string $name, string $stamp ): array|FileOutcome {
-		if ( null === self::category( $slug ) || ! NameRules::is_plain_file_name( $name ) ) {
+		if ( null === NameRules::category( $slug ) || ! NameRules::is_plain_file_name( $name ) ) {
 			return FileOutcome::refused( self::changed() );
 		}
 
 		foreach ( $this->library->files_in( $slug ) as $file ) {
 			if ( $file->file_name === $name ) {
-				$path = realpath( $this->base_dir . '/' . $slug . '/' . $name );
+				$entry = $this->base_dir . '/' . $slug . '/' . $name;
+				// A symbolic link would make the action change its target
+				// instead (security review SR-19); the plugin never makes one.
+				$path = is_link( $entry ) ? false : realpath( $entry );
 
 				return false !== $path && self::stamp( $file ) === $stamp
 					? array(
@@ -478,7 +523,7 @@ final class FileManager {
 			wp_mkdir_p( $folder );
 		}
 
-		return self::confined( $folder, $this->base_dir );
+		return Library::confine( $folder, $this->base_dir );
 	}
 
 	/**
@@ -510,7 +555,7 @@ final class FileManager {
 	private function existing_deleted_folder( string $slug ): ?string {
 		$category = $this->category_folder( $slug, false );
 
-		return null === $category ? null : self::confined( $category . '/' . self::DELETED_FOLDER, $this->base_dir );
+		return null === $category ? null : Library::confine( $category . '/' . self::DELETED_FOLDER, $this->base_dir );
 	}
 
 	/**
@@ -542,32 +587,6 @@ final class FileManager {
 	}
 
 	/**
-	 * A path resolved and checked to lie inside the library.
-	 *
-	 * @param string $path Path.
-	 * @param string $base The library folder.
-	 * @return string|null The resolved path, or null if it is missing or outside.
-	 */
-	private static function confined( string $path, string $base ): ?string {
-		$real = realpath( $path );
-		$root = realpath( $base );
-
-		return false !== $real && false !== $root && str_starts_with( $real, $root . DIRECTORY_SEPARATOR ) ? $real : null;
-	}
-
-	/**
-	 * A category by slug.
-	 *
-	 * @param string $slug Category slug.
-	 * @return \WP_Term|null The category, or null if there is none.
-	 */
-	private static function category( string $slug ): ?\WP_Term {
-		$term = 1 === preg_match( NameRules::SLUG_PATTERN, $slug ) ? get_term_by( 'slug', $slug, 'category' ) : false;
-
-		return $term instanceof \WP_Term ? $term : null;
-	}
-
-	/**
 	 * Post ids and titles for a message.
 	 *
 	 * @param list<array{id: int, title: string}> $posts Posts.
@@ -580,6 +599,115 @@ final class FileManager {
 				'title' => $post['title'],
 			),
 			$posts
+		);
+	}
+
+	/**
+	 * The refusal for posts that must not be saved, if any (SR-02, SR-05, SR-17).
+	 *
+	 * @param array<int, string> $obstacles Post id => PostUpdater::OPEN, OVERDUE or FILTERED.
+	 * @param array<int, string> $titles    Post titles by id.
+	 * @return FileOutcome|null
+	 */
+	private static function obstacle_refusal( array $obstacles, array $titles ): ?FileOutcome {
+		$messages = array(
+			PostUpdater::OPEN     => __( 'Someone else is editing some posts that show this file, so nothing was changed. Try again when they have finished:', 'sprocketry-routes' ),
+			PostUpdater::OVERDUE  => __( 'Some posts that show this file were scheduled for a time that has passed, and saving them would publish them, so nothing was changed. Publish or reschedule them first:', 'sprocketry-routes' ),
+			PostUpdater::FILTERED => __( 'Saving some posts that show this file would make WordPress change other parts of them, such as embedded content, so nothing was changed. Change the shortcode in these posts by hand:', 'sprocketry-routes' ),
+		);
+
+		foreach ( $messages as $reason => $text ) {
+			$ids = array_keys( $obstacles, $reason, true );
+
+			if ( array() !== $ids ) {
+				return FileOutcome::refused( $text, self::titled( $ids, $titles ) );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The outcome when a post update failed, saying truthfully what was put
+	 * back (SR-03).
+	 *
+	 * @param array{failed: int, unrestored: list<int>}           $failed  What PostUpdater::apply() reported.
+	 * @param bool                                                $back    Whether the file was moved back.
+	 * @param array<int, string>                                  $titles  Post titles by id.
+	 * @param list<array{id: int, before: string, after: string}> $changes The changes that were attempted.
+	 * @param string                                              $name    The file's new name.
+	 * @param string                                              $slug    The file's new category slug.
+	 * @return FileOutcome
+	 */
+	private static function failure( array $failed, bool $back, array $titles, array $changes, string $name, string $slug ): FileOutcome {
+		if ( ! $back ) {
+			$old = array_diff( array_column( $changes, 'id' ), $failed['unrestored'] );
+
+			return FileOutcome::failed(
+				sprintf(
+					/* translators: %s: file name and category, e.g. "ride.gpx" in Taiwan. */
+					__( 'Not everything could be put back. The file is now %s, and these posts still show it under its old name. Rename or move the file back, or change these posts by hand:', 'sprocketry-routes' ),
+					self::place( $name, $slug )
+				),
+				self::titled( array_values( $old ), $titles )
+			);
+		}
+
+		if ( array() !== $failed['unrestored'] ) {
+			return FileOutcome::failed(
+				__( 'Not everything could be put back. The file has its old name again, but these posts could not be restored. Restore them from their revisions:', 'sprocketry-routes' ),
+				self::titled( $failed['unrestored'], $titles )
+			);
+		}
+
+		return FileOutcome::failed(
+			sprintf(
+				/* translators: %s: post title. */
+				__( 'The post "%s" could not be updated, so nothing was changed. It may have been edited meanwhile; try again.', 'sprocketry-routes' ),
+				$titles[ $failed['failed'] ] ?? ''
+			)
+		);
+	}
+
+	/**
+	 * A file's place, for messages: its name and category.
+	 *
+	 * @param string $name File name.
+	 * @param string $slug Category slug.
+	 * @return string
+	 */
+	private static function place( string $name, string $slug ): string {
+		return sprintf(
+			/* translators: 1: file name, 2: category name. */
+			__( '"%1$s" in %2$s', 'sprocketry-routes' ),
+			$name,
+			NameRules::category( $slug )->name ?? $slug
+		);
+	}
+
+	/**
+	 * A rename or move that never finished, if any (SR-04).
+	 *
+	 * @return array{from: string, to: string, posts: list<array{id: int, title: string}>, started: int}|null
+	 */
+	public function unfinished(): ?array {
+		return $this->journal->pending( time() );
+	}
+
+	/**
+	 * Post summaries for ids, with their titles.
+	 *
+	 * @param list<int>          $ids    Post ids.
+	 * @param array<int, string> $titles Post titles by id.
+	 * @return list<array{id: int, title: string}>
+	 */
+	private static function titled( array $ids, array $titles ): array {
+		return array_map(
+			static fn ( int $id ): array => array(
+				'id'    => $id,
+				'title' => $titles[ $id ] ?? '',
+			),
+			$ids
 		);
 	}
 
@@ -615,5 +743,14 @@ final class FileManager {
 	 */
 	private static function not_changed(): string {
 		return __( 'The file could not be changed. Nothing was changed; please try again.', 'sprocketry-routes' );
+	}
+
+	/**
+	 * Why a file can't be deleted; the GPX Files page says the same (SR-51).
+	 *
+	 * @return string Translated sentence, ending with a colon before the list of posts.
+	 */
+	public static function in_use_message(): string {
+		return __( 'Posts show this file, so it can\'t be deleted. Remove it from these posts first:', 'sprocketry-routes' );
 	}
 }

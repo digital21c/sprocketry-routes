@@ -35,6 +35,7 @@ final class ShortcodeReference {
 	 *
 	 * @param SiteSettings $site       The site-wide settings.
 	 * @param bool         $can_manage Whether the user may change the site-wide settings.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function render( SiteSettings $site, bool $can_manage ): void {
 		echo '<section class="spr-routes-admin__section spr-routes-admin__reference" aria-labelledby="spr-routes-reference-heading"><details>';
@@ -60,16 +61,22 @@ final class ShortcodeReference {
 	 */
 	private function forms(): void {
 		printf( '<h3>%s</h3>', esc_html__( 'Three forms', 'sprocketry-routes' ) );
+		$category = __( 'Category', 'sprocketry-routes' );
 		$this->table(
 			__( 'The three forms of the shortcode', 'sprocketry-routes' ),
 			array( __( 'Shortcode', 'sprocketry-routes' ), __( 'Shows', 'sprocketry-routes' ) ),
 			array(
 				array(
-					'[gpx-view category="Category" gpx-file="file.gpx"]',
+					sprintf(
+						'[gpx-view category="%1$s" gpx-file="%2$s"]',
+						$category,
+						/* translators: Example file name in the shortcode reference; keep the ".gpx" ending. */
+						__( 'file.gpx', 'sprocketry-routes' )
+					),
 					__( 'A single map: one GPX file on a map, with its elevation chart, statistics and download link.', 'sprocketry-routes' ),
 				),
 				array(
-					'[gpx-view category="Category"]',
+					sprintf( '[gpx-view category="%s"]', $category ),
 					__( 'A trip overview: every GPX file in the category on one map, one colour per ride, with a list of the rides and the trip\'s totals. Each ride links to the oldest published post that shows it as a single map. Picking a ride shows its chart and statistics.', 'sprocketry-routes' ),
 				),
 				array(
@@ -97,12 +104,14 @@ final class ShortcodeReference {
 			);
 		}
 
-		$preset_text = __( 'Applies a named set of display options from the settings page; the shortcode\'s own options still win.', 'sprocketry-routes' ) . ' ' . (
-			array() === $presets
-				? __( 'This site has no presets yet.', 'sprocketry-routes' )
+		// Whole sentences, so translators control the spacing between them (SR-54).
+		$preset_text = array() === $presets
+			? __( 'Applies a named set of display options from the settings page; the shortcode\'s own options still win. This site has no presets yet.', 'sprocketry-routes' )
+			: sprintf(
 				/* translators: %s: comma-separated list of preset names, each with its description. */
-				: sprintf( __( 'Presets on this site: %s.', 'sprocketry-routes' ), implode( ', ', $presets ) )
-		);
+				__( 'Applies a named set of display options from the settings page; the shortcode\'s own options still win. Presets on this site: %s.', 'sprocketry-routes' ),
+				implode( ', ', $presets )
+			);
 
 		printf( '<h3>%s</h3>', esc_html__( 'Which file', 'sprocketry-routes' ) );
 		$this->table(
@@ -120,6 +129,7 @@ final class ShortcodeReference {
 	 * Every display option, from the settings definition.
 	 *
 	 * @param SiteSettings $site The site-wide settings.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	private function display_options( SiteSettings $site ): void {
 		$rows = array();
@@ -235,8 +245,7 @@ final class ShortcodeReference {
 			foreach ( $cells as $column => $text ) {
 				$cell = in_array( $column, $code, true ) ? '<code>' . esc_html( $text ) . '</code>' : esc_html( $text );
 
-				// The cell's text was escaped on the line above.
-				printf( 0 === $column ? '<th scope="row">%s</th>' : '<td>%s</td>', $cell ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				printf( 0 === $column ? '<th scope="row">%s</th>' : '<td>%s</td>', $cell ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the cell's text was escaped on the line above.
 			}
 
 			echo '</tr>';

@@ -406,9 +406,17 @@ export function sectionElevations( points, section ) {
 		}
 	}
 
-	return heights.length > 0
-		? { min: Math.min( ...heights ), max: Math.max( ...heights ) }
-		: null;
+	// A loop, not Math.min( ...heights ): spreading a large ride's heights
+	// as arguments overflows the call stack (security review SR-09).
+	let min = Infinity;
+	let max = -Infinity;
+
+	for ( const height of heights ) {
+		min = Math.min( min, height );
+		max = Math.max( max, height );
+	}
+
+	return heights.length > 0 ? { min, max } : null;
 }
 
 /**
@@ -446,6 +454,35 @@ function positionAt( points, indices, metres ) {
 
 	// A run of a single point: callers keep metres within the run.
 	return { lat: first.lat, lon: first.lon };
+}
+
+/**
+ * Part of a section piece as a line: the positions of some of its points,
+ * with the piece's exact start and end added where they belong.
+ *
+ * @param {ProfilePoint[]} points  Route points.
+ * @param {SectionPiece}   piece   The piece.
+ * @param {number[]}       indices Points of the piece to draw.
+ * @param {boolean}        first   Whether to start at the piece's start.
+ * @param {boolean}        last    Whether to end at the piece's end.
+ * @return {Array<{lat: number, lon: number}>} Positions, in order.
+ */
+export function pieceLine( points, piece, indices, first, last ) {
+	const line = indices.flatMap( ( index ) => {
+		const point = points[ index ];
+
+		return point ? [ { lat: point.lat, lon: point.lon } ] : [];
+	} );
+
+	if ( first ) {
+		line.unshift( piece.start );
+	}
+
+	if ( last ) {
+		line.push( piece.end );
+	}
+
+	return line;
 }
 
 /**

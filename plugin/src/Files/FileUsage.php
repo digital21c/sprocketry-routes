@@ -23,7 +23,12 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * column and for the rename, move and delete forms (file management design
  * note, criteria 1 and 6). Each shortcode is checked by the same inspector
  * the map renders from, so a post counts exactly when its map shows the
- * file. List-mode posts count for every file in their category.
+ * file. Trip overview posts count for every file in their category.
+ *
+ * A post the current user can't edit still counts, so a file in use can't
+ * be deleted, but its title and status are not shown: it is listed as "A
+ * post you can't edit", as on the shortcode check page (security review
+ * SR-15, decided by the product manager on 2026-12-04).
  */
 final class FileUsage {
 
@@ -32,11 +37,22 @@ final class FileUsage {
 	 *
 	 * @param \Closure(): list<array{id: int, title: string, status: string, content: string}> $posts     Loads the posts that may contain the shortcode.
 	 * @param MapInspector                                                                     $inspector Decides what each shortcode shows.
+	 * @param (\Closure(int): bool)|null                                                       $can_edit  Whether the current user may edit a post; null shows every post.
 	 */
 	public function __construct(
 		private readonly \Closure $posts,
-		private readonly MapInspector $inspector
+		private readonly MapInspector $inspector,
+		private readonly ?\Closure $can_edit = null
 	) {}
+
+	/**
+	 * The title shown for a post the current user can't edit.
+	 *
+	 * @return string
+	 */
+	public static function hidden_title(): string {
+		return __( 'A post you can\'t edit', 'sprocketry-routes' );
+	}
 
 	/**
 	 * A finder over the site's posts and pages.
@@ -45,7 +61,11 @@ final class FileUsage {
 	 * @return self
 	 */
 	public static function for_site( MapInspector $inspector ): self {
-		return new self( static fn (): array => PostSource::posts(), $inspector );
+		return new self(
+			static fn (): array => PostSource::posts(),
+			$inspector,
+			static fn ( int $id ): bool => current_user_can( 'edit_post', $id )
+		);
 	}
 
 	/**
@@ -72,12 +92,14 @@ final class FileUsage {
 				}
 
 				foreach ( $shown as $url => $list ) {
-					$known = $usage[ $url ][ $post['id'] ]['list'] ?? true;
+					$known   = $usage[ $url ][ $post['id'] ]['list'] ?? true;
+					$visible = null === $this->can_edit || ( $this->can_edit )( $post['id'] );
 
+					// An empty status marks a post the user can't edit.
 					$usage[ $url ][ $post['id'] ] = array(
 						'id'     => $post['id'],
-						'title'  => $post['title'],
-						'status' => $post['status'],
+						'title'  => $visible ? $post['title'] : self::hidden_title(),
+						'status' => $visible ? $post['status'] : '',
 						'list'   => $list && $known,
 					);
 				}

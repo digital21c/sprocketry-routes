@@ -165,7 +165,7 @@ final class Setting {
 
 		$value = strtolower( trim( $raw ) );
 
-		return 1 === preg_match( '/^#(?:[0-9a-f]{3}){1,2}$/', $value ) ? $value : null;
+		return 1 === preg_match( '/^#(?:[0-9a-f]{3}){1,2}$/D', $value ) ? $value : null;
 	}
 
 	/**

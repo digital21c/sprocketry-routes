@@ -39,6 +39,51 @@ if ( ! class_exists( 'WP_REST_Request', false ) ) {
 		public function get_body(): string {
 			return $this->body;
 		}
+
+		/**
+		 * Headers, by WordPress's canonical name (lower case, "_" for "-").
+		 *
+		 * @var array<string, string>
+		 */
+		private array $headers = array();
+
+		/**
+		 * Sets a header.
+		 *
+		 * @param string $key   Header name.
+		 * @param string $value Header value.
+		 */
+		public function set_header( string $key, string $value ): void {
+			$this->headers[ str_replace( '-', '_', strtolower( $key ) ) ] = $value;
+		}
+
+		/**
+		 * Returns a header, or null if it was not sent.
+		 *
+		 * @param string $key Header name.
+		 * @return string|null
+		 */
+		public function get_header( string $key ): ?string {
+			return $this->headers[ str_replace( '-', '_', strtolower( $key ) ) ] ?? null;
+		}
+
+		/**
+		 * Whether the request declared a JSON body, as WordPress decides it.
+		 *
+		 * @return bool
+		 */
+		public function is_json_content_type(): bool {
+			return str_starts_with( $this->headers['content_type'] ?? '', 'application/json' );
+		}
+
+		/**
+		 * The parameters WordPress decodes from a JSON body before the handler runs.
+		 *
+		 * @return mixed
+		 */
+		public function get_json_params(): mixed {
+			return $this->is_json_content_type() ? json_decode( $this->body, true ) : null;
+		}
 	}
 }
 

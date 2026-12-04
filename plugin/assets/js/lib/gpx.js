@@ -115,9 +115,11 @@ function childText( parent, localName ) {
 /**
  * A number as GPX writes it: a decimal, optionally with an exponent. Other
  * forms JavaScript would accept, such as "0x1A" or "Infinity", are not
- * numbers in a GPX file (code review finding CR-28).
+ * numbers in a GPX file (code review finding CR-28). Each digit can match
+ * only one way, so a long malformed number is rejected in linear time
+ * (security review SR-08).
  */
-const NUMBER_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const NUMBER_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 /**
  * Reads a finite number from text.
@@ -179,7 +181,7 @@ function readTime( text ) {
 		Number( hour ) > 23 ||
 		Number( minute ) > 59 ||
 		Number( second ) > 59 ||
-		offsetHours > 23 ||
+		offsetHours > 14 ||
 		offsetMinutes > 59
 	) {
 		return null;
@@ -189,6 +191,9 @@ function readTime( text ) {
 
 	return Number.isNaN( time ) ? null : time;
 }
+
+/** Smallest elevation, in metres, too large for the server to save. */
+const MAX_SAVED_ELEVATION = 1e6;
 
 /**
  * A number as plain decimal text: the file's own text when it is already a
@@ -264,7 +269,13 @@ function readPoints( elements, offset, keepText ) {
 					element.getAttribute( 'lon' )?.trim() ?? '',
 					lon
 				),
-				ele: ele === null ? null : decimalText( eleText, ele ),
+				// The server takes at most 6 whole digits. A larger elevation
+				// still raises the implausible-elevation warning, but is
+				// dropped on save, as an unreadable time is (SR-32).
+				ele:
+					ele === null || Math.abs( ele ) >= MAX_SAVED_ELEVATION
+						? null
+						: decimalText( eleText, ele ),
 				time: time === null ? null : timeText,
 			};
 		}

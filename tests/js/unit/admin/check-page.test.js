@@ -196,6 +196,31 @@ describe( 'initCheckPage', () => {
 		}
 	} );
 
+	it( "writes warning numbers in the site's format, as maps do (SR-37)", async () => {
+		const root = page();
+		const config = root.querySelector( '.spr-routes-check__config' );
+
+		if ( config ) {
+			config.textContent = JSON.stringify( {
+				locale: 'de-DE',
+				strings: PAGE_STRINGS,
+			} );
+		}
+
+		await initCheckPage( root, {
+			fetchText: vi.fn( files ),
+			now: () => NOW,
+		} );
+
+		const glitchy = [ ...root.querySelectorAll( 'tr' ) ].find( ( tr ) =>
+			tr.querySelector( 'th' )?.textContent?.startsWith( 'Glitchy' )
+		);
+
+		expect( glitchy?.querySelector( 'li' )?.textContent ).toBe(
+			'Data: Implausible elevation at 1,1 km.'
+		);
+	} );
+
 	it( 'reports unreadable and missing files as errors (criterion 6)', async () => {
 		const root = page();
 		const broken = root.querySelector( 'tr[data-file$="broken.gpx"]' );
@@ -299,6 +324,7 @@ describe( 'initCheckPage', () => {
 
 		expect( fetch ).toHaveBeenCalledWith( 'https://example.test/good.gpx', {
 			credentials: 'same-origin',
+			signal: expect.any( AbortSignal ),
 		} );
 		expect(
 			root.querySelector( 'tr[data-file$="broken.gpx"] li' )?.textContent

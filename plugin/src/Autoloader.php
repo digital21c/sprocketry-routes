@@ -28,7 +28,7 @@ final class Autoloader {
 	 * Anything else (for example "..", "/" or a NUL byte) is rejected so a
 	 * crafted class name can never resolve to a file outside the base directory.
 	 */
-	private const SAFE_CLASS_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$/';
+	private const SAFE_CLASS_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D';
 
 	/**
 	 * Creates a loader; use register() to install it.

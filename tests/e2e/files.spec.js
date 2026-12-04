@@ -10,6 +10,10 @@
 
 import { expect, openPost, test } from './helpers/fixtures.js';
 import { TEST_USERS, expectNoPhpErrors, logIn } from './helpers/wordpress.js';
+import {
+	expectExpiredNonceRefused,
+	expectMethodOverrideRefused,
+} from './helpers/security.js';
 
 const PAGE = '/wp-admin/admin.php?page=sprocketry-routes-files';
 const ENDPOINT = '/wp-json/sprocketry-routes/v1/files';
@@ -151,6 +155,8 @@ test.describe( 'file management (file management criteria)', () => {
 		const attempts = [
 			[ 'files-spare.gpx', 'is already there' ],
 			[ 'ride.php.gpx', 'must not contain a script extension' ],
+			// Sent as typed, so the server explains the space (SR-44).
+			[ ' spaced.gpx', 'must start with a letter or digit' ],
 		];
 
 		for ( const [ value, message ] of attempts ) {
@@ -310,23 +316,32 @@ test.describe( 'file management (file management criteria)', () => {
 		).not.toBe( 200 );
 	} );
 
-	test( 'the endpoint refuses anyone without permission, a valid nonce or POST (criterion 13)', async ( {
+	test( 'the endpoint refuses anyone without permission, a valid nonce or POST (criterion 13; SR-10, SR-14)', async ( {
 		page,
 		request,
 	} ) => {
+		test.slow();
+		await openAsEditor( page );
+		const api = page.request;
+		// A file no post uses, with its real stamp: every refusal below
+		// would delete it if a check let the request through (SR-10).
 		const body = {
 			action: 'delete',
-			category: 'e2e-files',
-			file: 'files-spare.gpx',
-			stamp: '1-1',
+			category: 'e2e-check',
+			file: 'unused.gpx',
+			stamp: String(
+				await page
+					.locator(
+						'tr[data-category="e2e-check"][data-file="unused.gpx"]'
+					)
+					.first()
+					.getAttribute( 'data-stamp' )
+			),
 		};
 
 		expect(
 			( await request.post( ENDPOINT, { data: body } ) ).status()
 		).toBe( 401 );
-
-		await openAsEditor( page );
-		const api = page.request;
 
 		expect( ( await api.post( ENDPOINT, { data: body } ) ).status() ).toBe(
 			401
@@ -352,6 +367,18 @@ test.describe( 'file management (file management criteria)', () => {
 				} )
 			).status()
 		).toBe( 404 );
+		await expectMethodOverrideRefused(
+			api,
+			ENDPOINT,
+			String( config.nonce )
+		);
+		// Valid while fresh, the request is refused for its wrong stamp.
+		await expectExpiredNonceRefused(
+			api,
+			ENDPOINT,
+			{ ...body, stamp: '1-1' },
+			409
+		);
 
 		for ( const user of [
 			TEST_USERS.author,
@@ -373,5 +400,10 @@ test.describe( 'file management (file management criteria)', () => {
 				user
 			).toBe( 403 );
 		}
+
+		// Nothing changed.
+		expect( await libraryStatus( request, 'e2e-check/unused.gpx' ) ).toBe(
+			200
+		);
 	} );
 } );

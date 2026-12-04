@@ -19,6 +19,7 @@ use Sprocketry\Routes\Admin\SettingsEditor;
 use Sprocketry\Routes\Admin\UsageScanner;
 use Sprocketry\Routes\Shortcode\MapInspector;
 use Sprocketry\Routes\Shortcode\ShortcodeParser;
+use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
 use Sprocketry\Routes\Settings\ImportItem;
@@ -39,6 +40,7 @@ use Sprocketry\Routes\Tiles\Providers;
 #[CoversClass( SettingsEditor::class )]
 #[CoversClass( EditOutcome::class )]
 #[CoversClass( Confirmation::class )]
+#[UsesClass( Labels::class )]
 #[UsesClass( UsageScanner::class )]
 #[UsesClass( ShortcodeParser::class )]
 #[UsesClass( MapInspector::class )]

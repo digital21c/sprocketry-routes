@@ -190,6 +190,19 @@ describe( 'createChart', () => {
 		).toMatch( /Z$/ );
 	} );
 
+	// Security review SR-45: translators can change the join.
+	it( 'joins each axis title and its unit with the translated template', () => {
+		const { host } = draw( {
+			strings: { ...STRINGS, axisTitle: '{name} [{unit}]' },
+		} );
+
+		expect(
+			[ ...host.querySelectorAll( '.spr-routes-chart__title' ) ].map(
+				( t ) => t.textContent
+			)
+		).toEqual( [ 'Distance [km]', 'Elevation [m]' ] );
+	} );
+
 	it( 'uses miles and feet when chosen', () => {
 		const { host, chart } = draw( {
 			settings: { distanceUnit: 'mi', elevationUnit: 'ft' },
@@ -786,6 +799,8 @@ describe( 'createChart', () => {
 
 			expect( chart.surface.getAttribute( 'aria-valuemin' ) ).toBe( '2' );
 			expect( chart.surface.getAttribute( 'aria-valuemax' ) ).toBe( '7' );
+			// Before the marker moves, the value is the section's start (SR-42).
+			expect( chart.surface.getAttribute( 'aria-valuenow' ) ).toBe( '2' );
 			// Distances along the whole route, not from the section start.
 			expect( ticks( 'x' ) ).toEqual( [ '2', '4', '6' ] );
 			// The section climbs from 20 m to 70 m, so the axis fits that.

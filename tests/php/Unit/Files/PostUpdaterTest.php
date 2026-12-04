@@ -49,7 +49,8 @@ final class PostUpdaterTest extends TestCase {
 				$this->stored[ $id ] = null === $filter ? $content : $filter( $id, $content );
 				return true;
 			},
-			fn ( int $id ): ?string => $this->stored[ $id ] ?? null
+			fn ( int $id ): ?string => $this->stored[ $id ] ?? null,
+			static fn ( int $id ): ?string => 3 === $id ? PostUpdater::OPEN : null
 		);
 	}
 
@@ -105,7 +106,13 @@ final class PostUpdaterTest extends TestCase {
 
 		// Post 2 was edited by someone else meanwhile.
 		$this->stored[2] = 'two, edited';
-		self::assertSame( 2, $this->updater()->apply( $changes ) );
+		self::assertSame(
+			array(
+				'failed'     => 2,
+				'unrestored' => array(),
+			),
+			$this->updater()->apply( $changes )
+		);
 		self::assertSame(
 			array(
 				1 => 'one',
@@ -118,7 +125,10 @@ final class PostUpdaterTest extends TestCase {
 		// Post 9 does not exist.
 		$this->stored[2] = 'two';
 		self::assertSame(
-			9,
+			array(
+				'failed'     => 9,
+				'unrestored' => array(),
+			),
 			$this->updater()->apply(
 				array_merge(
 					$changes,
@@ -143,7 +153,13 @@ final class PostUpdaterTest extends TestCase {
 
 		// A filter changed what was stored for post 2.
 		$filter = static fn ( int $id, string $content ): string => 2 === $id && 'TWO' === $content ? 'TWO (filtered)' : $content;
-		self::assertSame( 2, $this->updater( $filter )->apply( $changes ) );
+		self::assertSame(
+			array(
+				'failed'     => 2,
+				'unrestored' => array(),
+			),
+			$this->updater( $filter )->apply( $changes )
+		);
 		self::assertSame(
 			array(
 				1 => 'one',
@@ -194,7 +210,10 @@ final class PostUpdaterTest extends TestCase {
 			)
 		);
 		self::assertSame(
-			5,
+			array(
+				'failed'     => 5,
+				'unrestored' => array(),
+			),
 			PostUpdater::for_site()->apply(
 				array(
 					array(
@@ -205,5 +224,131 @@ final class PostUpdaterTest extends TestCase {
 				)
 			)
 		);
+	}
+	/**
+	 * An undo that doesn't hold is reported, so the post can be named (SR-03).
+	 */
+	#[Test]
+	public function a_failed_undo_is_reported(): void {
+		// Post 1 can be changed, but its undo is filtered; post 2 fails.
+		$filter = static fn ( int $id, string $content ): string => 1 === $id && 'one' === $content ? 'one (filtered)' : $content;
+
+		self::assertSame(
+			array(
+				'failed'     => 2,
+				'unrestored' => array( 1 ),
+			),
+			$this->updater( $filter )->apply(
+				array(
+					array(
+						'id'     => 1,
+						'before' => 'one',
+						'after'  => 'ONE',
+					),
+					array(
+						'id'     => 2,
+						'before' => 'changed meanwhile',
+						'after'  => 'TWO',
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Obstacles are found for each post before anything changes.
+	 */
+	#[Test]
+	public function obstacles_are_found_per_post(): void {
+		self::assertSame(
+			array( 3 => PostUpdater::OPEN ),
+			$this->updater()->obstacles(
+				array(
+					array(
+						'id'     => 1,
+						'before' => 'one',
+						'after'  => 'ONE',
+					),
+					array(
+						'id'     => 3,
+						'before' => 'three',
+						'after'  => 'THREE',
+					),
+				)
+			)
+		);
+		self::assertSame( 'three', $this->stored[3] ?? null );
+	}
+
+	/**
+	 * The site's obstacles: another user's edit lock, an overdue schedule,
+	 * and WordPress's save filters changing content, title or excerpt,
+	 * for the new content or the undo (SR-02, SR-05, SR-17).
+	 */
+	#[Test]
+	public function the_site_finds_obstacles_with_wordpress(): void {
+		$post               = new \WP_Post( (object) array( 'ID' => 4 ) );
+		$post->post_status  = 'publish';
+		$post->post_title   = 'Day <b>1</b>';
+		$post->post_excerpt = '';
+		/**
+		 * The edit lock wp_check_post_lock() reports: a user id, or false.
+		 *
+		 * @var int|false $lock
+		 */
+		$lock   = false;
+		$filter = static fn ( string $value ): string => $value;
+
+		Functions\when( 'get_post' )->alias( static fn ( int $id ): ?\WP_Post => 4 === $id ? $post : null );
+		Functions\when( 'wp_check_post_lock' )->alias(
+			static function () use ( &$lock ): int|false {
+				return $lock;
+			}
+		);
+		Functions\when( 'get_post_time' )->justReturn( time() - 60 );
+		Functions\when( 'wp_slash' )->alias( static fn ( array $data ): array => array_map( static fn ( mixed $v ): mixed => is_string( $v ) ? addslashes( $v ) : $v, $data ) );
+		Functions\when( 'wp_unslash' )->alias( static fn ( mixed $data ): mixed => is_array( $data ) ? array_map( static fn ( mixed $v ): mixed => is_string( $v ) ? stripslashes( $v ) : $v, $data ) : $data );
+		Functions\when( 'sanitize_post' )->alias(
+			static function ( array $data ) use ( &$filter ): array {
+				foreach ( array( 'post_content', 'post_title', 'post_excerpt' ) as $field ) {
+					$value          = $data[ $field ] ?? '';
+					$data[ $field ] = addslashes( $filter( stripslashes( is_string( $value ) ? $value : '' ) ) );
+				}
+
+				return $data;
+			}
+		);
+
+		$updater = PostUpdater::for_site();
+		$change  = array(
+			array(
+				'id'     => 4,
+				'before' => 'old <iframe></iframe>',
+				'after'  => 'new <iframe></iframe>',
+			),
+			array(
+				'id'     => 5,
+				'before' => 'gone',
+				'after'  => 'gone too',
+			),
+		);
+
+		self::assertSame( array(), $updater->obstacles( $change ) );
+
+		$lock = 7;
+		self::assertSame( array( 4 => PostUpdater::OPEN ), $updater->obstacles( $change ) );
+
+		$lock              = false;
+		$post->post_status = 'future';
+		self::assertSame( array( 4 => PostUpdater::OVERDUE ), $updater->obstacles( $change ) );
+
+		$post->post_status = 'draft';
+		$filter            = static fn ( string $value ): string => str_replace( '<iframe></iframe>', '', $value );
+		self::assertSame( array( 4 => PostUpdater::FILTERED ), $updater->obstacles( $change ) );
+
+		$filter              = static fn ( string $value ): string => strip_tags( $value );
+		$change[0]['before'] = 'old';
+		$change[0]['after']  = 'new';
+		self::assertSame( array( 4 => PostUpdater::FILTERED ), $updater->obstacles( $change ), 'The title would lose its markup.' );
 	}
 }

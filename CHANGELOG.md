@@ -4,6 +4,44 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-04
+
+Fixes from the coding standards and security review (`docs/reviews/2026-12-security-review.md`): 2 High, 11 Medium and 42 Low findings, every product-manager decision as recorded on 2026-12-04. SR-13 (compressing GPX downloads) was rejected, and SR-07 becomes a deployment checklist step. No new features.
+
+### Fixed
+
+- **Rename and move can no longer break a post's map or strip its HTML (SR-01, SR-02).** Shortcodes are changed with WordPress's own attribute reading and each post is checked afterwards with WordPress's parser. If saving a post would make WordPress change anything else in it (for example remove embedded content for a user without the right to post unfiltered HTML), nothing is changed and the posts are listed, so they can be changed by hand.
+- **Posts that are open in the editor, or scheduled for a time that has passed, stop a rename or move (SR-05, SR-17)**, with a list of the posts, instead of being saved under someone's feet or published by accident.
+- **"Nothing was changed" is now always true (SR-03).** If putting things back fails, the message says what could not be put back and how to repair it.
+- **An interrupted rename or move leaves a notice (SR-04).** If the server stops partway, the GPX Files page says which file and posts to check, for seven days.
+- **Two file actions can't run at the same time (SR-21)**; the second is asked to try again in a moment.
+- **Moves and the copy-shortcode buttons** write the category's slug instead of its name when another category has the same name (SR-06).
+- **Synced patterns and other post types** that are hidden from search now count as using a file (SR-18). Symbolic links in the library are refused (SR-19). "Moved" and "Deleted permanently" are reported only when the old copy is really gone (SR-20).
+- **Settings saved by a newer version** are no longer overwritten with the defaults by an older one (SR-22).
+- **A hostile number in a GPX file can no longer freeze a reader's tab (SR-08)**, and zooming a very large ride works (SR-09).
+- **Large uploads (SR-26, SR-27, SR-28):** saves use about 40 % less memory and get WordPress's admin memory limit; a body PHP discarded is reported as too large; a save whose rebuilt file would be over the 20 MB maps can show is refused with the size and the limit.
+- **An elevation of a million metres or more** is dropped on save, with the preview warning as before, instead of the save being refused (SR-32).
+- **Replaced GPX files show at once (SR-25):** each map asks for the file with its modification time, so browsers don't keep an old copy. The download link is unchanged.
+- **The Trip overview (SR-12, SR-29, SR-30, SR-34, SR-35, SR-36)** does its post search once per page, loads at most six rides at a time, gives up on a ride after 30 seconds ("Route not available"), keeps less in memory, works out gradients only for a ride that is picked, and no longer puts the position dot on the previous ride.
+- **The shortcode check page** writes warning numbers in the site's format (SR-37). The GPX Files page starts rename, move and delete even if the upload part fails (SR-43).
+- **Rename no longer trims spaces silently (SR-44):** a name with leading or trailing spaces is refused with a message, as on upload.
+- **The chart's slider** reports the right value to screen readers after zooming in (SR-42).
+- **A file removed while a page lists it** no longer causes a PHP warning (SR-24). Time zone offsets beyond ±14:00 and names ending in a line break are refused by the server, as by the browser (SR-23, SR-33).
+
+### Changed
+
+- **Each page carries the browser's text once (SR-31)**, instead of once per map.
+- **Theme styling (SR-46):** ride numbers, distance markers and the units button use the theme's font; their sizes come from custom properties.
+- **Translations (SR-45, SR-54):** the chart's axis titles, gain/loss figures, the shortcode reference's example and the "Used by" list are whole translatable strings.
+- **"Used by" on the GPX Files page** lists a post the editor can't edit as "A post you can't edit", without its title (SR-15).
+
+### Security
+
+- The two REST handlers refuse a GET sent as POST (`?_method=POST`) themselves (SR-14). Tests now cover expired nonces on both routes and a path traversal test that can fail (SR-10).
+- The release zip is built from the commit, not the working folder, and is refused if a tracked file is a link or on the forbidden list (SR-47). Every `index.php` is checked to be the empty guard file (SR-48).
+- One definition per setting again: labels and browser names come from the settings definition, with tests (SR-11).
+- `docs/security.md` corrected and brought up to date (SR-16).
+
 ## [0.10.0] - 2026-12-04
 
 ### Added

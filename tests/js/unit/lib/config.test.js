@@ -8,6 +8,7 @@ import {
 	MAX_RIDES,
 	readConfig,
 	readOverviewConfig,
+	readSharedStrings,
 	withThemeOverrides,
 } from '../../../../plugin/assets/js/lib/config.js';
 
@@ -68,6 +69,34 @@ function changed( change ) {
 	return JSON.stringify( config );
 }
 /* eslint-enable jsdoc/reject-any-type */
+
+// Security review SR-31: the strings travel once per page, not in every map.
+describe( 'readSharedStrings', () => {
+	it( "reads the strings from the viewer module's data", () => {
+		expect(
+			readSharedStrings(
+				JSON.stringify( { strings: { chartLabel: 'Chart', bad: 5 } } )
+			)
+		).toEqual( { chartLabel: 'Chart' } );
+	} );
+
+	it.each( [ '', '{not json', '[]', '{"strings": 5}' ] )(
+		'gives no strings for %j',
+		( json ) => {
+			expect( readSharedStrings( json ) ).toEqual( {} );
+		}
+	);
+
+	it( 'gives the shared strings to a map whose configuration has none', () => {
+		const { strings, ...rest } = validConfig();
+
+		expect( strings ).toBeDefined();
+		expect(
+			readConfig( JSON.stringify( rest ), { chartLabel: 'Chart' } )
+				.strings
+		).toEqual( { chartLabel: 'Chart' } );
+	} );
+} );
 
 describe( 'readConfig', () => {
 	it( 'reads a valid configuration', () => {

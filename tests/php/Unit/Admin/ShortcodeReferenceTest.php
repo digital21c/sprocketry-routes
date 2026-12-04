@@ -129,6 +129,13 @@ final class ShortcodeReferenceTest extends TestCase {
 			$cells = self::row( $html, $key );
 
 			self::assertNotSame( '', Labels::purpose( $key ), 'Purpose of ' . $key );
+			// SR-11: every setting has its own label, and every choice its own
+			// wording (map providers are named by the provider list).
+			self::assertNotSame( $key, Labels::label( $key ), 'Label of ' . $key );
+
+			foreach ( 'tiles' === $key ? array() : $setting->choices as $choice ) {
+				self::assertNotSame( $choice, Labels::value_label( $site, $setting, $choice ), 'Wording of ' . $key . ' ' . $choice );
+			}
 			self::assertStringContainsString( '<td>' . esc_html( Labels::purpose( $key ) ) . '</td>', $cells );
 			self::assertMatchesRegularExpression(
 				'#<td><code>' . preg_quote( Labels::as_text( $setting->default_value ), '#' ) . '</code></td><td><code>' . preg_quote( Labels::as_text( $site->value( $key ) ), '#' ) . '</code></td>$#',

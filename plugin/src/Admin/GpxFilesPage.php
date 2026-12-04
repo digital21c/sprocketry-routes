@@ -33,9 +33,11 @@ defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
  * Upload page, library and file management (upload release design note,
  * part A; file management design note).
  *
- * The server renders the page's structure, labels and the library table;
- * the browser module (assets/js/admin/upload-page.js) reads the chosen file,
- * shows the preview and sends the reduced track to the REST endpoint.
+ * The server renders the page's structure, labels and the library table.
+ * In the browser, assets/js/admin/upload-page.js reads the chosen file,
+ * shows the preview and sends the reduced track to the upload endpoint, and
+ * assets/js/admin/file-actions.js drives rename, move, delete and restore
+ * through the file management endpoint.
  */
 final class GpxFilesPage {
 
@@ -59,12 +61,14 @@ final class GpxFilesPage {
 	/**
 	 * Creates the page.
 	 *
-	 * @param \Closure(): Library            $library    Creates the GPX library.
-	 * @param \Closure(): HtaccessProtection $protection Creates the folder protection.
-	 * @param \Closure(): SiteSettings       $site       Loads the site-wide settings.
-	 * @param Assets                         $assets     Script and style registry.
-	 * @param \Closure(): FileUsage          $usage      Creates the finder of posts that use each file.
-	 * @param \Closure(): FileManager        $files      Creates the file manager (for the deleted files).
+	 * @param \Closure(): Library             $library    Creates the GPX library.
+	 * @param \Closure(): HtaccessProtection  $protection Creates the folder protection.
+	 * @param \Closure(): SiteSettings        $site       Loads the site-wide settings.
+	 * @param Assets                          $assets     Script and style registry.
+	 * @param \Closure(): FileUsage           $usage      Creates the finder of posts that use each file.
+	 * @param \Closure(): FileManager         $files      Creates the file manager (for the deleted files).
+	 * @param \Closure(Library): LibraryTable $table      Creates the library table for a library (SR-53).
+	 * @param ShortcodeReference              $reference  The shortcode reference (SR-53).
 	 */
 	public function __construct(
 		private readonly \Closure $library,
@@ -72,7 +76,9 @@ final class GpxFilesPage {
 		private readonly \Closure $site,
 		private readonly Assets $assets,
 		private readonly \Closure $usage,
-		private readonly \Closure $files
+		private readonly \Closure $files,
+		private readonly \Closure $table,
+		private readonly ShortcodeReference $reference
 	) {}
 
 	/**
@@ -105,6 +111,8 @@ final class GpxFilesPage {
 
 	/**
 	 * Prints the page.
+	 *
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
@@ -130,10 +138,11 @@ final class GpxFilesPage {
 		echo '<div class="wrap spr-routes-admin">';
 		printf( '<h1>%s</h1>', esc_html__( 'GPX Files', 'sprocketry-routes' ) );
 		self::render_result( FilesController::take_result( get_current_user_id() ) );
+		self::render_unfinished( ( $this->files )()->unfinished() );
 		$this->render_upload();
 		$this->render_protection();
-		( new LibraryTable( $library ) )->render( $categories, ( $this->usage )()->by_file(), ( $this->files )()->deleted() );
-		( new ShortcodeReference() )->render( ( $this->site )(), current_user_can( 'manage_options' ) );
+		( $this->table )( $library )->render( $categories, ( $this->usage )()->by_file(), ( $this->files )()->deleted() );
+		$this->reference->render( ( $this->site )(), current_user_can( SettingsHandler::CAPABILITY ) );
 		printf(
 			'<script type="application/json" class="spr-routes-admin__config">%s</script>',
 			wp_json_encode( $this->config( $categories, $library, $first_file ), ViewerRenderer::JSON_FLAGS )
@@ -303,5 +312,62 @@ final class GpxFilesPage {
 			esc_html( $message ),
 			esc_html__( 'If your site uses a page-caching plugin, clear its cache so posts link to the file\'s new address.', 'sprocketry-routes' )
 		);
+	}
+
+	/**
+	 * Warns about a rename or move that never finished, with the posts to
+	 * check (security review SR-04). Posts the user can't edit are counted
+	 * but not named (SR-15).
+	 *
+	 * @param array{from: string, to: string, posts: list<array{id: int, title: string}>, started: int}|null $record The record, or null.
+	 */
+	private static function render_unfinished( ?array $record ): void {
+		if ( null === $record ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning spr-routes-unfinished" role="alert"><p>%s</p>',
+			esc_html(
+				sprintf(
+					/* translators: 1: old file and category, e.g. "ride.gpx" in Taiwan, 2: new file and category, 3: date and time. */
+					__( 'A rename or move did not finish: %1$s was to become %2$s (started %3$s). Check where the file is now, and that these posts show it:', 'sprocketry-routes' ),
+					$record['from'],
+					$record['to'],
+					wp_date( self::text_option( 'date_format' ) . ' ' . self::text_option( 'time_format' ), $record['started'] )
+				)
+			)
+		);
+		echo '<ul>';
+
+		foreach ( $record['posts'] as $post ) {
+			// Another editor may see this notice: name only posts this user can edit, as in "Used by" (SR-15).
+			if ( ! current_user_can( 'edit_post', $post['id'] ) ) {
+				printf( '<li>%s</li>', esc_html( FileUsage::hidden_title() ) );
+				continue;
+			}
+
+			$link = get_edit_post_link( $post['id'], 'raw' );
+
+			if ( is_string( $link ) && '' !== $link ) {
+				printf( '<li><a href="%1$s">%2$s</a></li>', esc_url( $link ), esc_html( $post['title'] ) );
+			} else {
+				printf( '<li>%s</li>', esc_html( $post['title'] ) );
+			}
+		}
+
+		echo '</ul><p>' . esc_html__( 'This notice disappears seven days after the action started.', 'sprocketry-routes' ) . '</p></div>';
+	}
+
+	/**
+	 * A text option, or an empty string.
+	 *
+	 * @param string $name Option name.
+	 * @return string
+	 */
+	private static function text_option( string $name ): string {
+		$value = get_option( $name );
+
+		return is_string( $value ) ? $value : '';
 	}
 }

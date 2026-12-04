@@ -100,8 +100,8 @@ final class SettingsForms {
 		echo '<table class="form-table" role="presentation"><tbody>';
 
 		$fields = array(
-			'lateral'   => array( __( 'Sideways tolerance (m)', 'sprocketry-routes' ), $site->lateral ),
-			'elevation' => array( __( 'Elevation tolerance (m)', 'sprocketry-routes' ), $site->elevation ),
+			'lateral'   => array( Labels::tolerance( 'lateral' ), $site->lateral ),
+			'elevation' => array( Labels::tolerance( 'elevation' ), $site->elevation ),
 		);
 
 		foreach ( $fields as $field => [ $label, $value ] ) {

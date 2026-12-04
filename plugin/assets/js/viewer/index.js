@@ -9,9 +9,17 @@
  * @module viewer/index
  */
 
+import { readSharedStrings } from '../lib/config.js';
 import { createLeafletMap, createOverviewMap } from './map.js';
 import { initOverview } from './overview.js';
 import { initViewer } from './viewer.js';
+
+// The translated strings come once per page, as this module's data, which
+// WordPress prints (security review SR-31).
+const strings = readSharedStrings(
+	document.getElementById( 'wp-script-module-data-sprocketry-routes-viewer' )
+		?.textContent ?? ''
+);
 
 for ( const root of document.querySelectorAll(
 	'.spr-routes-viewer:not(.spr-routes-viewer--unavailable)'
@@ -24,10 +32,12 @@ for ( const root of document.querySelectorAll(
 	// catching it here keeps that error from going unhandled and from
 	// touching the others (code review CR-07).
 	if ( root.classList.contains( 'spr-routes-overview' ) ) {
-		initOverview( root, { createMap: createOverviewMap } ).catch(
+		initOverview( root, { createMap: createOverviewMap, strings } ).catch(
 			() => {}
 		);
 	} else {
-		initViewer( root, { createMap: createLeafletMap } ).catch( () => {} );
+		initViewer( root, { createMap: createLeafletMap, strings } ).catch(
+			() => {}
+		);
 	}
 }

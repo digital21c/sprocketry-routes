@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Sprocketry\Routes;
 
+use Sprocketry\Routes\Rendering\Strings;
+
 // Refuse direct access: this file must only run inside WordPress.
 // The guard runs when the file is loaded, outside any test's coverage target.
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
@@ -161,5 +163,18 @@ final class Assets {
 	public function enqueue_check(): void {
 		wp_enqueue_style( self::ADMIN_STYLE );
 		wp_enqueue_script_module( self::CHECK_MODULE );
+	}
+
+	/**
+	 * The viewer module's data: the translated browser strings. WordPress
+	 * prints it once per page, as a JSON block, only where the module is
+	 * used, so maps no longer each repeat about 3.5 KB of the same text
+	 * (security review SR-31). Hooked to script_module_data_{MODULE_ID}.
+	 *
+	 * @param mixed $data Data other code has added, normally an array.
+	 * @return array<mixed> The data with the strings.
+	 */
+	public function viewer_data( mixed $data ): array {
+		return array( 'strings' => Strings::for_browser() ) + ( is_array( $data ) ? $data : array() );
 	}
 }

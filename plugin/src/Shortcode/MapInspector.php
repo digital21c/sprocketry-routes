@@ -20,9 +20,14 @@ use Sprocketry\Routes\Settings\SiteSettings;
 defined( 'ABSPATH' ) || exit; // @codeCoverageIgnore
 
 /**
- * Works out what a shortcode shows and what is wrong with it: the one place
- * that decides, used both when a post is shown and by the shortcode check
- * page (shortcode check design note, section 2, "What is checked").
+ * Works out what a shortcode shows and what is wrong with it, both when a
+ * post is shown and on the shortcode check page (shortcode check design
+ * note, section 2, "What is checked").
+ *
+ * RidePosts, which links a Trip overview's rides to their posts, applies the
+ * same single-map rule (both attributes set, then Library::find) without
+ * this class: it runs for every public post on each overview render, and
+ * resolving each shortcode's settings there would cost much and add nothing.
  */
 final class MapInspector {
 

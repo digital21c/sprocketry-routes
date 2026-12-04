@@ -37,6 +37,13 @@ abstract class FilesTestCase extends TestCase {
 	protected array $posts = array();
 
 	/**
+	 * Options as the stand-in database holds them.
+	 *
+	 * @var array<string, mixed>
+	 */
+	protected array $options = array();
+
+	/**
 	 * Creates the library and the posts, and stubs WordPress.
 	 */
 	protected function setUp(): void {
@@ -115,6 +122,29 @@ abstract class FilesTestCase extends TestCase {
 				array_keys( $terms ),
 				array_values( $terms )
 			)
+		);
+		Functions\when( 'get_option' )->alias( fn ( string $name, mixed $fallback = false ): mixed => $this->options[ $name ] ?? $fallback );
+		Functions\when( 'update_option' )->alias(
+			function ( string $name, mixed $value ): bool {
+				$this->options[ $name ] = $value;
+				return true;
+			}
+		);
+		Functions\when( 'add_option' )->alias(
+			function ( string $name, mixed $value ): bool {
+				if ( array_key_exists( $name, $this->options ) ) {
+					return false;
+				}
+
+				$this->options[ $name ] = $value;
+				return true;
+			}
+		);
+		Functions\when( 'delete_option' )->alias(
+			function ( string $name ): bool {
+				unset( $this->options[ $name ] );
+				return true;
+			}
 		);
 		Functions\when( 'wp_mkdir_p' )->alias( static fn ( string $dir ): bool => is_dir( $dir ) || mkdir( $dir, 0777, true ) );
 		Functions\when( 'wp_delete_file' )->alias( static fn ( string $file ): bool => unlink( $file ) );

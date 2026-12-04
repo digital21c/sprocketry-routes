@@ -91,6 +91,27 @@ final class ViewerRendererTest extends TestCase {
 	}
 
 	/**
+	 * Maps and overviews fetch a file with its modification time added, so a
+	 * replaced file is never shown from the browser's cache; the download
+	 * links stay plain (security review SR-25).
+	 */
+	#[Test]
+	public function file_requests_carry_the_modification_time(): void {
+		$file  = new GpxFile( 'https://example.test/gpx/taiwan/day.gpx', 'day.gpx', 'day', 1234, 1767225600 );
+		$plain = self::file();
+		$map   = ( new ViewerRenderer() )->render( $file, self::settings(), self::tiles(), 'm', false, array(), 'en-AU' );
+		$trip  = ( new ViewerRenderer() )->render_overview( array( $file, $plain ), array(), self::settings(), self::tiles(), 'o', false, array(), 'en-AU' );
+
+		self::assertSame( 'https://example.test/gpx/taiwan/day.gpx?v=1767225600', self::array_at( self::config( $map ), 'file' )['url'] ?? null );
+		self::assertStringContainsString( 'href="https://example.test/gpx/taiwan/day.gpx" download', $map );
+		self::assertSame(
+			array( 'https://example.test/gpx/taiwan/day.gpx?v=1767225600', $plain->url ),
+			array_column( self::array_at( self::config( $trip ), 'rides' ), 'url' )
+		);
+		self::assertStringContainsString( 'href="https://example.test/gpx/taiwan/day.gpx" download', $trip );
+	}
+
+	/**
 	 * A default viewer has the map, header, chart, statistics and configuration.
 	 */
 	#[Test]
@@ -158,6 +179,14 @@ final class ViewerRendererTest extends TestCase {
 			),
 			self::at( $config, 'settings' )
 		);
+
+		// Every setting in the definition reaches the browser, under its
+		// camel-case name, so a new setting can't be left out silently (SR-11).
+		$names = array_map(
+			static fn ( string $key ): string => lcfirst( str_replace( ' ', '', ucwords( str_replace( '-', ' ', $key ) ) ) ),
+			array_keys( Schema::settings() )
+		);
+		self::assertEqualsCanonicalizing( $names, array_keys( self::array_at( $config, 'settings' ) ) );
 		self::assertSame(
 			array(
 				'url'   => 'https://example.test/gpx/taiwan/2026-04-23_Kenting_Loop.gpx',
@@ -168,7 +197,8 @@ final class ViewerRendererTest extends TestCase {
 		self::assertSame( 'en-AU', self::at( $config, 'locale' ) );
 		self::assertTrue( self::at( $config, 'isEditor' ) );
 		self::assertSame( self::tiles(), self::at( $config, 'tiles' ) );
-		self::assertSame( Strings::for_browser(), self::at( $config, 'strings' ) );
+		// The strings travel once per page, as the module's data (SR-31).
+		self::assertArrayNotHasKey( 'strings', $config );
 		self::assertStringContainsString( '--spr-routes-map-height:300px', $html );
 	}
 
@@ -311,7 +341,7 @@ final class ViewerRendererTest extends TestCase {
 		);
 		self::assertArrayNotHasKey( 'file', $config );
 		self::assertSame( 'km', self::array_at( $config, 'settings' )['distanceUnit'] ?? null );
-		self::assertArrayHasKey( 'allRides', self::array_at( $config, 'strings' ) );
+		self::assertArrayNotHasKey( 'strings', $config );
 	}
 
 	/**

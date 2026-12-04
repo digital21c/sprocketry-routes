@@ -31,21 +31,79 @@ export class DownloadError extends Error {
 }
 
 /**
+ * How long a file may take to download, in milliseconds. A stalled request
+ * would otherwise hold a map, or a whole Trip overview, for minutes; after
+ * this the file counts as not available, like any unreadable file (SR-35).
+ */
+export const FETCH_TIME_LIMIT_MS = 30000;
+
+/**
+ * How many files a page downloads at once. A large Trip overview, or the
+ * shortcode check page, would otherwise send every request together, and
+ * several readers at once could delay other readers' pages (SR-29).
+ */
+export const PARALLEL_DOWNLOADS = 6;
+
+/**
  * Loads a file as text from the same site.
  *
- * @param {string}       url      File URL.
- * @param {typeof fetch} [client] HTTP client (tests pass a stand-in).
+ * @param {string}       url       File URL.
+ * @param {typeof fetch} [client]  HTTP client (tests pass a stand-in).
+ * @param {number}       [timeout] Time limit in milliseconds.
  * @return {Promise<string>} File contents.
  * @throws {DownloadError} If the server does not answer with success.
+ * @throws {Error} If the time limit passes first, or the network fails.
  */
-export async function fetchText( url, client = fetch ) {
-	const response = await client( url, { credentials: 'same-origin' } );
+export async function fetchText(
+	url,
+	client = fetch,
+	timeout = FETCH_TIME_LIMIT_MS
+) {
+	const response = await client( url, {
+		credentials: 'same-origin',
+		signal: AbortSignal.timeout( timeout ),
+	} );
 
 	if ( ! response.ok ) {
 		throw new DownloadError( response.status );
 	}
 
 	return response.text();
+}
+
+/**
+ * Runs a task for each item, at most `limit` at a time, and gives the
+ * results in the items' order.
+ *
+ * @template T, R
+ * @param {T[]}                                    items   Items.
+ * @param {(item: T, index: number) => Promise<R>} task    Task for one item; it should not throw.
+ * @param {number}                                 [limit] Most tasks running at once.
+ * @return {Promise<R[]>} The results.
+ */
+export async function mapLimited( items, task, limit = PARALLEL_DOWNLOADS ) {
+	/** @type {R[]} */
+	const results = new Array( items.length );
+	let next = 0;
+
+	/** Takes the next item until none is left. */
+	const worker = async () => {
+		while ( next < items.length ) {
+			const index = next;
+
+			next += 1;
+			results[ index ] = await task(
+				/** @type {T} */ ( items[ index ] ),
+				index
+			);
+		}
+	};
+
+	await Promise.all(
+		Array.from( { length: Math.min( limit, items.length ) }, worker )
+	);
+
+	return results;
 }
 
 /**

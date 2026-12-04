@@ -11,9 +11,11 @@ namespace Sprocketry\Routes;
 
 use Sprocketry\Routes\Admin\ClashNotice;
 use Sprocketry\Routes\Admin\GpxFilesPage;
+use Sprocketry\Routes\Admin\LibraryTable;
 use Sprocketry\Routes\Admin\PostSource;
 use Sprocketry\Routes\Admin\ShortcodeCheck;
 use Sprocketry\Routes\Admin\ShortcodeCheckPage;
+use Sprocketry\Routes\Admin\ShortcodeReference;
 use Sprocketry\Routes\Admin\SettingsEditor;
 use Sprocketry\Routes\Admin\SettingsForms;
 use Sprocketry\Routes\Admin\SettingsHandler;
@@ -56,7 +58,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.10.0';
+	public const VERSION = '0.10.1';
 
 	/**
 	 * Text domain for all translatable strings.
@@ -90,14 +92,16 @@ final class Plugin {
 
 	/**
 	 * Creates the plugin's services and registers the assets, the shortcode,
-	 * the upload endpoint and, in the admin, the GPX Files page, the shortcode
-	 * check page, the settings page and its form handler, and the notices.
+	 * the upload and file management endpoints and, in the admin, the GPX
+	 * Files page, the shortcode check page, the settings page and its form
+	 * handler, and the notices.
 	 *
 	 * Runs on init, once WordPress's APIs are ready.
 	 */
 	public function boot(): void {
 		$assets = new Assets( $this->main_file );
 		$assets->register();
+		add_filter( 'script_module_data_' . Assets::MODULE_ID, array( $assets, 'viewer_data' ) );
 		$store = new Store();
 		$site  = static fn (): SiteSettings => $store->load();
 
@@ -107,13 +111,20 @@ final class Plugin {
 			new Resolver()
 		);
 
+		// One finder of ride posts per request, shared by every Trip overview
+		// on the page, so the post search runs once (security review SR-12).
+		$ride_posts = null;
+
 		( new GpxViewShortcode(
 			$inspector,
 			new ViewerRenderer(),
 			$assets,
 			static fn (): bool => self::current_user_is_editor(),
 			static fn (): string => wp_unique_id( 'spr-routes-viewer-' ),
-			static fn (): RidePosts => RidePosts::for_site()
+			static function () use ( &$ride_posts ): RidePosts {
+				$ride_posts ??= RidePosts::for_site();
+				return $ride_posts;
+			}
 		) )->register();
 
 		$controller = new UploadController(
@@ -131,7 +142,9 @@ final class Plugin {
 				$site,
 				$assets,
 				static fn (): FileUsage => FileUsage::for_site( $inspector ),
-				static fn (): FileManager => FileManager::for_site( $inspector )
+				static fn (): FileManager => FileManager::for_site( $inspector ),
+				static fn ( Library $library ): LibraryTable => new LibraryTable( $library ),
+				new ShortcodeReference()
 			);
 			$check    = new ShortcodeCheckPage(
 				static fn (): ShortcodeCheck => new ShortcodeCheck(

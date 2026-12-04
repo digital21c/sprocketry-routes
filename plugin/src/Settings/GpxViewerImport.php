@@ -65,7 +65,7 @@ final class GpxViewerImport {
 			$provider = self::MAP_TYPES[ $type ] ?? null;
 			$value    = null === $provider ? null : ( $schema['tiles'] ?? null )?->normalise( $provider );
 
-			$items[] = self::item( __( 'Default map provider', 'sprocketry-routes' ), $old['map_type'], $value, __( 'Open Street Map or Open Topo Map, with that provider enabled', 'sprocketry-routes' ) );
+			$items[] = self::item( Labels::label( 'tiles' ), $old['map_type'], $value, __( 'Open Street Map or Open Topo Map, with that provider enabled', 'sprocketry-routes' ) );
 
 			if ( null !== $value ) {
 				$display['tiles'] = $value;
@@ -80,7 +80,7 @@ final class GpxViewerImport {
 			$setting = $schema[ $new_key ] ?? null;
 			$value   = $setting?->normalise( $old[ $old_key ] );
 
-			$items[] = self::item( self::label( $new_key ), $old[ $old_key ], $value, (string) $setting?->allowed_values() );
+			$items[] = self::item( Labels::label( $new_key ), $old[ $old_key ], $value, (string) $setting?->allowed_values() );
 
 			if ( null !== $value ) {
 				$display[ $new_key ] = $value;
@@ -93,13 +93,13 @@ final class GpxViewerImport {
 
 		if ( array_key_exists( 'min_xy_derivation', $old ) ) {
 			$value   = FieldRules::tolerance( $old['min_xy_derivation'] );
-			$items[] = self::item( __( 'Sideways tolerance (m)', 'sprocketry-routes' ), $old['min_xy_derivation'], $value, $range );
+			$items[] = self::item( Labels::tolerance( 'lateral' ), $old['min_xy_derivation'], $value, $range );
 			$lateral = $value ?? $lateral;
 		}
 
 		if ( array_key_exists( 'min_el_derivation', $old ) ) {
 			$value     = FieldRules::tolerance( $old['min_el_derivation'] );
-			$items[]   = self::item( __( 'Elevation tolerance (m)', 'sprocketry-routes' ), $old['min_el_derivation'], $value, $range );
+			$items[]   = self::item( Labels::tolerance( 'elevation' ), $old['min_el_derivation'], $value, $range );
 			$elevation = $value ?? $elevation;
 		}
 
@@ -145,19 +145,5 @@ final class GpxViewerImport {
 		$decimals   = 0 !== $hundredths % 10 ? 2 : ( 0 !== $hundredths % 100 ? 1 : 0 );
 
 		return number_format_i18n( $value, $decimals );
-	}
-
-	/**
-	 * Human name of a directly imported setting.
-	 *
-	 * @param string $key Setting key.
-	 * @return string
-	 */
-	private static function label( string $key ): string {
-		return match ( $key ) {
-			'distance-unit'  => __( 'Distance unit', 'sprocketry-routes' ),
-			'elevation-unit' => __( 'Elevation unit', 'sprocketry-routes' ),
-			default          => __( 'Smallest elevation range on the chart', 'sprocketry-routes' ),
-		};
 	}
 }

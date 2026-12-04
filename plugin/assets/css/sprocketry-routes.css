@@ -9,7 +9,9 @@
  * download), elevation chart, statistics.
  */
 
-.spr-routes-viewer {
+/* The admin pages share these colours (their chart and preview map). */
+.spr-routes-viewer,
+.spr-routes-admin {
 	--spr-routes-map-height: 400px;
 	--spr-routes-track-color: #8b008b;
 	--spr-routes-border: #c3c4c7;
@@ -33,6 +35,15 @@
 	--spr-routes-track-width: 5px;
 	--spr-routes-selection: rgba(34, 113, 177, 0.15);
 	--spr-routes-faded-track: 0.35;
+
+	/* Labels drawn on the map (distance markers, ride numbers) and the units
+	   button: small, bold and in a plain face, so they stay legible on any
+	   tiles (security review SR-46). */
+	--spr-routes-label-font: sans-serif;
+	--spr-routes-label-size: 11px;
+	--spr-routes-units-size: 12px;
+	--spr-routes-control-size: 30px;
+	--spr-routes-ride-border: 3px;
 
 	/* Gradient bands, from deep blue for the steepest descents to bright red
 	   for the steepest climbs (product manager, 2026-12-03). Each keeps at
@@ -283,8 +294,8 @@
 /* Map buttons (reset, full screen, chart). */
 .spr-routes-control__button {
 	display: block;
-	width: 30px;
-	height: 30px;
+	width: var(--spr-routes-control-size);
+	height: var(--spr-routes-control-size);
 	padding: 0;
 	border: 0;
 	border-radius: 4px;
@@ -510,7 +521,7 @@
 	border-radius: 9px;
 	background: var(--spr-routes-surface);
 	color: var(--spr-routes-text);
-	font: 600 11px/1 sans-serif;
+	font: 600 var(--spr-routes-label-size)/1 var(--spr-routes-label-font);
 }
 
 .spr-routes-arrow__shape {
@@ -535,7 +546,8 @@
 	width: auto;
 	padding: 0 6px;
 	color: var(--spr-routes-text);
-	font: 600 12px/30px sans-serif;
+	font: 600 var(--spr-routes-units-size) / var(--spr-routes-control-size)
+		var(--spr-routes-label-font);
 	white-space: nowrap;
 }
 
@@ -544,7 +556,7 @@
 	color: var(--spr-routes-surface);
 }
 
-/* The buttons above the chart: the gradient toggle and the zoom buttons. */
+/* The row that holds the buttons above the chart. */
 .spr-routes-chart__tools {
 	display: flex;
 	flex-wrap: wrap;
@@ -553,7 +565,8 @@
 	margin: 0 0 0.25em;
 }
 
-/* Buttons above the chart: the gradient toggle (product manager, 2026-12-03) and the zoom buttons. */
+/* Buttons above the chart: the gradient toggle (product manager, 2026-12-03)
+   and the zoom buttons; the overview's All rides button looks the same. */
 .spr-routes-chart__toggle,
 .spr-routes-chart__button,
 .spr-routes-overview__all {
@@ -628,8 +641,9 @@
 /*
  * Trip overview map (trip overview design note). Eight ride colours,
  * repeating (decision Q5): colour-blind-friendly hues (Okabe–Ito and Tol),
- * each at least 3:1 against white so every line shows on light map tiles.
- * Ride numbers carry the meaning; colour only helps.
+ * each at least 3:1 against white and OpenStreetMap's land colour. Against
+ * water and forest, rides 2 and 6 drop to about 2.2-2.4:1 (security review
+ * SR-65), so ride numbers carry the meaning; colour only helps.
  */
 .spr-routes-overview {
 	--spr-routes-ride-1: #0072b2;
@@ -702,7 +716,7 @@
 	min-width: 1.75em;
 	height: 1.75em;
 	padding: 0 0.2em;
-	border: 3px solid var(--spr-routes-ride);
+	border: var(--spr-routes-ride-border) solid var(--spr-routes-ride);
 	border-radius: 0.9em;
 	background: var(--spr-routes-surface);
 	color: var(--spr-routes-text);
@@ -712,7 +726,7 @@
 }
 
 .spr-routes-ride-label {
-	font: 600 11px/1 sans-serif;
+	font: 600 var(--spr-routes-label-size)/1 var(--spr-routes-label-font);
 	cursor: pointer;
 }
 

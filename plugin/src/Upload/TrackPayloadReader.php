@@ -47,13 +47,13 @@ final class TrackPayloadReader {
 	 * A plain decimal number: the form lib/gpx.js decimalText() writes, with
 	 * the same limits of 6 whole and 20 decimal digits.
 	 */
-	private const DECIMAL = '/^-?\d{1,6}(?:\.\d{1,20})?$/';
+	private const DECIMAL = '/^-?\d{1,6}(?:\.\d{1,20})?$/D';
 
 	/**
 	 * An ISO 8601 date-time with the same limits as lib/gpx.js readTime(),
 	 * which also refuses impossible dates (code review CR-03).
 	 */
-	private const TIME = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?$/';
+	private const TIME = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-](?:0\d|1[0-4]):?[0-5]\d)?$/D';
 
 	/**
 	 * Reads and checks a payload.

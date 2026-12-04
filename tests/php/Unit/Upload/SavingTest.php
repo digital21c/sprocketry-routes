@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use Sprocketry\Routes\Rendering\Format;
 use Sprocketry\Routes\Gpx\Geo;
 use Sprocketry\Routes\Gpx\GpxWriter;
+use Sprocketry\Routes\Rest\RequestMethod;
 use Sprocketry\Routes\Rest\UploadController;
 use Sprocketry\Routes\Tests\Unit\TestCase;
 use Sprocketry\Routes\Upload\NameRules;
@@ -37,6 +38,7 @@ use Sprocketry\Routes\Gpx\Library;
 #[CoversClass( UploadService::class )]
 #[CoversClass( UploadResult::class )]
 #[CoversClass( UploadController::class )]
+#[UsesClass( RequestMethod::class )]
 #[UsesClass( TrackPayloadReader::class )]
 #[UsesClass( TrackData::class )]
 #[UsesClass( GpxWriter::class )]
@@ -68,7 +70,7 @@ final class SavingTest extends TestCase {
 		Functions\when( 'get_option' )->justReturn( false );
 		Functions\when( 'wp_date' )->alias( static fn ( string $format, int $time ): string => 'date ' . $time );
 		Functions\when( 'get_term_by' )->alias(
-			static fn ( string $field, string $value ): \WP_Term|false => 'e2e-uploads' === $value
+			static fn ( string $field, string $value ): \WP_Term|false => in_array( $value, array( 'e2e-uploads', 'E2E Uploads' ), true )
 				? new \WP_Term(
 					(object) array(
 						'slug' => 'e2e-uploads',
@@ -151,6 +153,29 @@ final class SavingTest extends TestCase {
 	 */
 	private function service(): UploadService {
 		return new UploadService( new TrackPayloadReader(), new GpxWriter(), new TrackStore( $this->base ) );
+	}
+
+	/**
+	 * A save whose rebuilt file would be over the size maps can show is
+	 * refused, with a message naming the limit, and nothing is written
+	 * (security review SR-28).
+	 */
+	#[Test]
+	public function a_file_too_large_for_maps_is_not_saved(): void {
+		Functions\when( 'number_format_i18n' )->alias( static fn ( float $number, int $decimals = 0 ): string => number_format( $number, $decimals ) );
+		$service = fn ( int $limit ): UploadService => new UploadService( new TrackPayloadReader(), new GpxWriter(), new TrackStore( $this->base ), $limit );
+
+		self::assertSame( 201, $this->service()->handle( self::request( array( 'fileName' => 'fits.gpx' ) ) )->status );
+		$size    = (int) filesize( $this->base . '/e2e-uploads/fits.gpx' );
+		$refused = $service( $size - 1 )->handle( self::request() );
+
+		self::assertSame( 400, $refused->status );
+		self::assertSame(
+			'The saved file would be 0.0 MB, which is over the 0 MB that maps can show, so nothing was saved. Choose a larger lateral tolerance to keep fewer points, and try again.',
+			$refused->data['message'] ?? null
+		);
+		self::assertSame( array( 'fits.gpx' ), self::files( $this->base . '/e2e-uploads' ) );
+		self::assertSame( 201, $service( $size )->handle( self::request() )->status );
 	}
 
 	/**
@@ -483,8 +508,18 @@ final class SavingTest extends TestCase {
 
 		$controller->register_routes();
 
+		$_SERVER['REQUEST_METHOD'] = 'POST';
 		self::assertTrue( $controller->permitted() );
 		self::assertFalse( $controller->permitted() );
+
+		// A GET that WordPress routes here with ?_method=POST is refused before the capability check (SR-14).
+		foreach ( array( 'GET', 'HEAD', 'PUT' ) as $method ) {
+			$_SERVER['REQUEST_METHOD'] = $method;
+			self::assertFalse( $controller->permitted(), $method );
+		}
+
+		unset( $_SERVER['REQUEST_METHOD'] );
+		self::assertFalse( $controller->permitted(), 'No method.' );
 	}
 
 	/**
@@ -492,6 +527,7 @@ final class SavingTest extends TestCase {
 	 */
 	#[Test]
 	public function the_endpoint_handles_bodies(): void {
+		Functions\when( 'wp_raise_memory_limit' )->justReturn( '256M' );
 		$controller = new UploadController( fn (): UploadService => $this->service() );
 
 		$valid = new \WP_REST_Request();
@@ -502,10 +538,47 @@ final class SavingTest extends TestCase {
 		$broken->set_body( '{not json' );
 		self::assertSame( 400, $controller->handle( $broken )->get_status() );
 
+		// A JSON body is not decoded a second time: WordPress's copy is used (SR-26).
+		$json = new \WP_REST_Request();
+		$json->set_body( (string) json_encode( self::request( array( 'fileName' => 'decoded.gpx' ) ) ) );
+		$json->set_header( 'Content-Type', 'application/json' );
+		self::assertSame( 201, $controller->handle( $json )->get_status() );
+
+		$scalar = new \WP_REST_Request();
+		$scalar->set_body( '5' );
+		$scalar->set_header( 'Content-Type', 'application/json' );
+		self::assertSame( 400, $controller->handle( $scalar )->get_status() );
+
+		// PHP drops a body over its post_max_size, leaving only the declared length (SR-27).
+		$dropped = new \WP_REST_Request();
+		$dropped->set_header( 'Content-Type', 'application/json' );
+		$dropped->set_header( 'Content-Length', '9000000' );
+		$response = $controller->handle( $dropped );
+		self::assertSame( 413, $response->get_status() );
+		self::assertSame( 'The upload is too large.', ( (array) $response->get_data() )['message'] ?? null );
+
+		$empty = new \WP_REST_Request();
+		$empty->set_header( 'Content-Length', '0' );
+		self::assertSame( 400, $controller->handle( $empty )->get_status() );
+
 		$huge = new \WP_REST_Request();
 		$huge->set_body( str_repeat( ' ', UploadController::MAX_BODY_BYTES + 1 ) );
 		$response = $controller->handle( $huge );
 		self::assertSame( 413, $response->get_status() );
-		self::assertSame( array( 'ride.gpx' ), self::files( $this->base . '/e2e-uploads' ) );
+		self::assertSame( array( 'decoded.gpx', 'ride.gpx' ), self::files( $this->base . '/e2e-uploads' ) );
+	}
+
+	/**
+	 * A save gets the memory limit WordPress gives admin pages, which REST
+	 * requests don't get by themselves (security review SR-26).
+	 */
+	#[Test]
+	public function a_save_raises_the_memory_limit(): void {
+		Functions\expect( 'wp_raise_memory_limit' )->once()->with( 'admin' );
+
+		$request = new \WP_REST_Request();
+		$request->set_body( (string) json_encode( self::request() ) );
+
+		self::assertSame( 201, ( new UploadController( fn (): UploadService => $this->service() ) )->handle( $request )->get_status() );
 	}
 }

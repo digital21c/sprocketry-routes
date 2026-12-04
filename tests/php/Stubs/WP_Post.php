@@ -43,6 +43,13 @@ if ( ! class_exists( 'WP_Post', false ) ) {
 		public $post_content = '';
 
 		/**
+		 * Excerpt.
+		 *
+		 * @var string
+		 */
+		public $post_excerpt = '';
+
+		/**
 		 * Copies fields from a post object, as WordPress does.
 		 *
 		 * @param object $post Post data.

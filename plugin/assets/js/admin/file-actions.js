@@ -129,12 +129,19 @@ export function initFileActions( root, options ) {
 
 			for ( const post of posts ) {
 				const item = document.createElement( 'li' );
-				const link = document.createElement( 'a' );
 
-				// Links come from the server; only web addresses are used.
-				link.href = /^https?:\/\//.test( post.edit ) ? post.edit : '#';
-				link.textContent = post.title;
-				item.append( link );
+				// Links come from the server; only web addresses are used. A
+				// post the user can't edit has none and is listed as text.
+				if ( /^https?:\/\//.test( post.edit ) ) {
+					const link = document.createElement( 'a' );
+
+					link.href = post.edit;
+					link.textContent = post.title;
+					item.append( link );
+				} else {
+					item.textContent = post.title;
+				}
+
 				list.append( item );
 			}
 
@@ -173,7 +180,7 @@ export function initFileActions( root, options ) {
 		};
 
 		if ( action === 'rename' ) {
-			body.name = field?.value.trim() ?? '';
+			body.name = field?.value ?? '';
 		} else if ( action === 'move' ) {
 			body.target = field?.value ?? '';
 		}

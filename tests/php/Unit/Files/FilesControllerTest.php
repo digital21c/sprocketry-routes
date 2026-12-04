@@ -14,14 +14,17 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
+use Sprocketry\Routes\Files\ActionLock;
 use Sprocketry\Routes\Files\FileManager;
 use Sprocketry\Routes\Files\FileOutcome;
 use Sprocketry\Routes\Files\FileUsage;
 use Sprocketry\Routes\Files\PostUpdater;
 use Sprocketry\Routes\Files\ShortcodeRewriter;
+use Sprocketry\Routes\Files\UnfinishedAction;
 use Sprocketry\Routes\Gpx\GpxFile;
 use Sprocketry\Routes\Gpx\Library;
 use Sprocketry\Routes\Gpx\LookupFailure;
+use Sprocketry\Routes\Rest\RequestMethod;
 use Sprocketry\Routes\Rest\FilesController;
 use Sprocketry\Routes\Settings\Resolved;
 use Sprocketry\Routes\Settings\Resolver;
@@ -41,11 +44,14 @@ use Sprocketry\Routes\Upload\TrackStore;
  * POST only, editors only, every field checked, results remembered.
  */
 #[CoversClass( FilesController::class )]
+#[UsesClass( RequestMethod::class )]
+#[UsesClass( ActionLock::class )]
 #[UsesClass( FileManager::class )]
 #[UsesClass( FileOutcome::class )]
 #[UsesClass( FileUsage::class )]
 #[UsesClass( PostUpdater::class )]
 #[UsesClass( ShortcodeRewriter::class )]
+#[UsesClass( UnfinishedAction::class )]
 #[UsesClass( GpxFile::class )]
 #[UsesClass( Library::class )]
 #[UsesClass( LookupFailure::class )]
@@ -109,7 +115,7 @@ final class FilesControllerTest extends FilesTestCase {
 					$this->library(),
 					$inspector,
 					new FileUsage( $this->post_source(), $inspector ),
-					new PostUpdater( static fn (): bool => false, static fn (): ?string => null ),
+					new PostUpdater( static fn (): bool => false, static fn (): ?string => null, static fn (): ?string => null ),
 					$this->post_source(),
 					static fn (): bool => true
 				);
@@ -169,8 +175,18 @@ final class FilesControllerTest extends FilesTestCase {
 
 		$controller->register_routes();
 
+		$_SERVER['REQUEST_METHOD'] = 'POST';
 		self::assertTrue( $controller->permitted() );
 		self::assertFalse( $controller->permitted() );
+
+		// A GET that WordPress routes here with ?_method=POST is refused before the capability check (SR-14).
+		foreach ( array( 'GET', 'HEAD', 'PUT' ) as $method ) {
+			$_SERVER['REQUEST_METHOD'] = $method;
+			self::assertFalse( $controller->permitted(), $method );
+		}
+
+		unset( $_SERVER['REQUEST_METHOD'] );
+		self::assertFalse( $controller->permitted(), 'No method.' );
 	}
 
 	/**
@@ -203,9 +219,134 @@ final class FilesControllerTest extends FilesTestCase {
 			'missing field'  => array( '{"action":"delete","category":"taiwan","file":"spare.gpx"}', 400 ),
 			'field not text' => array( '{"action":"delete","category":"taiwan","file":["spare.gpx"],"stamp":"1-1"}', 400 ),
 			'field too long' => array( '{"action":"delete","category":"taiwan","file":"' . str_repeat( 'a', 1001 ) . '","stamp":"1-1"}', 400 ),
-			'path traversal' => array( '{"action":"delete","category":"taiwan","file":"../japan/tokyo.gpx","stamp":"1-1"}', 409 ),
 			'oversized'      => array( '{"action":"delete","pad":"' . str_repeat( 'x', FilesController::MAX_BODY_BYTES ) . '"}', 413 ),
 		);
+	}
+
+	/**
+	 * Path traversal through any field is refused and changes nothing, even
+	 * with the target file's real stamp (SR-10: the old case sent a wrong
+	 * stamp, so it could not fail).
+	 *
+	 * @param array<string, string> $fields Request fields; "{stamp}" is replaced with tokyo.gpx's real stamp.
+	 */
+	#[Test]
+	#[DataProvider( 'traversals' )]
+	public function path_traversal_changes_nothing( array $fields ): void {
+		$stamp  = $this->stamp( 'japan', 'tokyo.gpx' );
+		$before = $this->tree();
+
+		$response = $this->send( (string) wp_json_encode( array_map( static fn ( string $value ): string => str_replace( '{stamp}', $stamp, $value ), $fields ) ) );
+
+		self::assertGreaterThanOrEqual( 400, $response->get_status() );
+		self::assertSame( $before, $this->tree() );
+		self::assertSame( array(), $this->transients );
+	}
+
+	/**
+	 * Traversal attempts through each field.
+	 *
+	 * @return array<string, array{array<string, string>}>
+	 */
+	public static function traversals(): array {
+		$base = array(
+			'category' => 'taiwan',
+			'file'     => '../japan/tokyo.gpx',
+			'stamp'    => '{stamp}',
+		);
+
+		return array(
+			'delete, file'          => array( array( 'action' => 'delete' ) + $base ),
+			'delete, category'      => array(
+				array(
+					'action'   => 'delete',
+					'category' => 'taiwan/../japan',
+					'file'     => 'tokyo.gpx',
+				) + $base,
+			),
+			'rename, file'          => array(
+				array(
+					'action' => 'rename',
+					'name'   => 'moved.gpx',
+				) + $base,
+			),
+			'rename, name'          => array(
+				array(
+					'action'   => 'rename',
+					'category' => 'japan',
+					'file'     => 'tokyo.gpx',
+					'name'     => '../taiwan/tokyo.gpx',
+				) + $base,
+			),
+			'move, target'          => array(
+				array(
+					'action'   => 'move',
+					'category' => 'japan',
+					'file'     => 'tokyo.gpx',
+					'target'   => '../outside',
+				) + $base,
+			),
+			'restore, deleted file' => array(
+				array(
+					'action'   => 'restore',
+					'category' => 'japan',
+					'id'       => '../../japan/tokyo',
+				),
+			),
+			'purge, category'       => array(
+				array(
+					'action'   => 'purge',
+					'category' => '..',
+					'id'       => '0123456789abcdef',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Every file in the library, with its contents (every category the
+	 * tests use lies inside it).
+	 *
+	 * @return array<string, string>
+	 */
+	private function tree(): array {
+		$files = array();
+		$items = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $this->base, \FilesystemIterator::SKIP_DOTS ) );
+
+		foreach ( $items as $item ) {
+			self::assertInstanceOf( \SplFileInfo::class, $item );
+			$files[ $item->getPathname() ] = (string) file_get_contents( $item->getPathname() );
+		}
+
+		ksort( $files );
+		return $files;
+	}
+
+	/**
+	 * While another action holds the lock, an action is refused and changes
+	 * nothing; each action gives the lock back, even when it fails (SR-21).
+	 */
+	#[Test]
+	public function one_action_runs_at_a_time(): void {
+		$body = (string) wp_json_encode(
+			array(
+				'action'   => 'delete',
+				'category' => 'taiwan',
+				'file'     => 'spare.gpx',
+				'stamp'    => $this->stamp( 'taiwan', 'spare.gpx' ),
+			)
+		);
+
+		$this->options[ ActionLock::OPTION ] = time();
+		$refused                             = $this->send( $body );
+
+		self::assertSame( 409, $refused->get_status() );
+		self::assertSame( 'Another file action is running. Try again in a moment.', self::at( (array) $refused->get_data(), 'message' ) );
+		self::assertFileExists( $this->base . '/taiwan/spare.gpx' );
+
+		unset( $this->options[ ActionLock::OPTION ] );
+		self::assertSame( 200, $this->send( $body )->get_status() );
+		self::assertArrayNotHasKey( ActionLock::OPTION, $this->options );
 	}
 
 	/**

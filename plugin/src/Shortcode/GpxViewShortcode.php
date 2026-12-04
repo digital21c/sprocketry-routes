@@ -62,6 +62,7 @@ final class GpxViewShortcode {
 	 *
 	 * @param mixed $attributes Attributes from WordPress: an array, or an empty string when there are none.
 	 * @return string HTML.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	public function render( mixed $attributes ): string {
 		$inspection = $this->inspector->inspect( $attributes );
@@ -99,6 +100,7 @@ final class GpxViewShortcode {
 	 * @param Inspection $inspection The shortcode's inspection.
 	 * @param bool       $is_editor  Whether the current user may see editor notices.
 	 * @return string HTML.
+	 * @throws \LogicException Only if a setting key in this code is misspelt; every key used here exists.
 	 */
 	private function render_overview( Inspection $inspection, bool $is_editor ): string {
 		if ( null === $inspection->settings || null === $inspection->site || array() === $inspection->files ) {
