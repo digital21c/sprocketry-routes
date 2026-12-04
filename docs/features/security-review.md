@@ -1,6 +1,6 @@
 # Phase: coding standards and security review
 
-**Status:** Plan drafted by the engineer on 2026-12-04 and re-planned the same day after the product manager's decision that the review must cause **no extra billing** (no `/code-review ultra`, no other separately billed run). Test site size decided on 2026-12-04 (section 9). **Plan approved** by the product manager on 2026-12-04.
+**Status:** Plan drafted by the engineer on 2026-12-04 and re-planned the same day after the product manager's decision that the review must cause **no extra billing** (no `/code-review ultra`, no other separately billed run). Test site size decided on 2026-12-04 (section 9). **Plan approved** by the product manager on 2026-12-04. **Done:** the review and its fixes were accepted as 0.10.1 on 2026-12-04 (`docs/reviews/2026-12-security-review.md`).
 **Scheduled:** by the product manager on 2026-12-04, as roadmap item 6, after 0.10.0 and before the deployment checklist (roadmap item 7).
 **Code reviewed:** 0.10.0, commit `bf36cfc`
 **Version target:** 0.10.1, a patch release (fixes only; no new features while the phase runs)

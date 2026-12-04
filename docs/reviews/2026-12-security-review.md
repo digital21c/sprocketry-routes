@@ -4,7 +4,7 @@
 **Code reviewed:** 0.10.0, commit `bf36cfc`
 **Started:** 2026-12-04
 **Fixes go into:** 0.10.1
-**Status:** findings complete; product-manager decisions made on 2026-12-04 (section 3: all recommendations accepted except SR-13, which is rejected: nothing is compressed); fixes done and re-checked in 0.10.1; awaiting the demo and acceptance.
+**Status:** findings complete; product-manager decisions made on 2026-12-04 (section 3: all recommendations accepted except SR-13, which is rejected: nothing is compressed); fixes done and re-checked in 0.10.1. **Accepted** by the product manager on 2026-12-04, after the demo.
 
 ## 1. Summary
 
@@ -379,4 +379,4 @@ Each cell gives the result for the four concerns and the standards: "OK" or the 
 6. **Threat model:** a pass through every entry point in `docs/security.md`, updated for 0.10.1. It now covers the lock and unfinished-action options, the real-POST check, the shared strings block and the autoloader exception (SR-72), and says "declared size" for the settings limit (SR-58). `README.md`, `CHANGELOG.md` and `CLAUDE.md` agree with 0.10.1.
 7. **Release zip:** `sprocketry-routes-0.10.1.zip` is built from the commit. Its file list and content are identical to `plugin/`, and the vendored files match `vendor.json`.
 
-**Acceptance criteria** (plan, section 8): 1–13 are met. 14, the demo, follows.
+**Acceptance criteria** (plan, section 8): all 14 are met. The demo (criterion 14) ran on 2026-12-04 on the local test site, as an editor: the unfinished-action notice, the refusals for a post open in the editor, a post the editor can't edit and a name with a leading space, a normal rename, and the Trip overview. 0.10.1 was **accepted** by the product manager the same day.
