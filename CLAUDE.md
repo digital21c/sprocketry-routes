@@ -10,7 +10,7 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status (2026-12-05): **1.0.0** accepted by the product manager. The product manager decided on 2026-12-05 that every known correction goes in before deploying and that no 0.x release is deployed, so 0.10.2 became 1.0.0 (roadmap item 8). The deployment checklist (roadmap item 7, `docs/deployment-checklist.md`) is approved and names 1.0.0. Next: the product manager deploys 1.0.0 to the live site.
+Status (2026-12-05): **the project is paused** ("hibernation", product manager, 2026-12-05). **Read `docs/resuming.md` first when work starts again.** **1.0.0** accepted by the product manager (tag `v1.0.0`). The product manager decided on 2026-12-05 that every known correction goes in before deploying and that no 0.x release is deployed, so 0.10.2 became 1.0.0 (roadmap item 8). The deployment checklist (roadmap item 7, `docs/deployment-checklist.md`) is approved and names 1.0.0. Next: the product manager deploys 1.0.0 to the live site.
 - **1.0.0:** the corrections before deployment (`CHANGELOG.md`, decisions of 2026-12-05): the position dot above distance labels and markers, the green start marker on top on a loop, the credit line clear of the scale bar and track on a phone, "Used by" counting posts and pages, and the import section's "above" wording and "Imported on <date>" / "Import again". **Accepted** by the product manager on 2026-12-05. Not yet installed on the live site.
 - **0.1.0:** tooling and skeleton. Done.
 - **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
@@ -591,8 +591,8 @@ tests/
   php/Stubs, Support, Fixtures  Unit-test stand-ins for WordPress functions and shared helpers
   js/helpers/             Shared builders for JS unit tests (viewer and admin page markup, GPX text)
   js/unit/scripts/        Tests for the dev scripts
-scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, vendoring, release build
-docs/                decisions.md, security.md, dependencies.md, track-colour.md (default colour analysis), features/, reviews/
+scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, vendoring, release build, deployment rehearsal site (rehearsal.mjs)
+docs/                decisions.md, security.md, dependencies.md, track-colour.md (default colour analysis), deployment-checklist.md, resuming.md (how to start again after a pause), features/, reviews/
 vendor.json          Version and SHA-256 of each vendored runtime file (verified by npm run check)
 ```
 
