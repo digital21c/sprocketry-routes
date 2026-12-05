@@ -10,7 +10,7 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status (2026-12-04): 0.10.1, the fixes from the coding standards and security review (roadmap item 6, `docs/reviews/2026-12-security-review.md`), accepted. Next: the deployment checklist (roadmap item 7).
+Status (2026-12-05): 0.10.1, the fixes from the coding standards and security review (roadmap item 6, `docs/reviews/2026-12-security-review.md`), accepted. The deployment checklist (roadmap item 7, `docs/deployment-checklist.md`) is approved. Next: the product manager deploys 0.10.1 to the live site.
 - **0.1.0:** tooling and skeleton. Done.
 - **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
 - **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
@@ -32,7 +32,7 @@ Status (2026-12-04): 0.10.1, the fixes from the coding standards and security re
   4. ~~**Drag to zoom on the chart**~~ (moved up from the short-term deferred list; `docs/features/drag-to-zoom.md`). **Accepted as 0.9.0** by the product manager on 2026-12-04.
   5. ~~**The Trip overview map**~~ (moved up from the long-term deferred list). It replaces list mode's download links (`docs/features/trip-overview.md`). **Accepted as 0.10.0** by the product manager on 2026-12-04, with the shortcode reference and the new default colour.
   6. ~~**A coding standards and security review**~~ of the whole code base (scheduled by the product manager on 2026-12-04, after 0.10.0). A code review phase: a review plan for approval, a findings report in `docs/reviews/`, fixes in a patch release, and no new features while it runs. **Plan approved** by the product manager on 2026-12-04 (`docs/features/security-review.md`): no extra billing, so the second pass uses fresh in-session reviewers; fixes in 0.10.1. **Findings report** written on 2026-12-04 (`docs/reviews/2026-12-security-review.md`: 0 Critical, 2 High, 11 Medium, 42 Low, 18 Info); every recommendation accepted except SR-13 (GPX files are not compressed). **Accepted as 0.10.1** by the product manager on 2026-12-04, after the demo.
-  7. **A detailed deployment checklist** for the product manager (scheduled on 2026-12-04, after the review): every step to install the plugin on the live site, switch from GPX Viewer and check the result. The product manager then deploys.
+  7. ~~**A detailed deployment checklist**~~ for the product manager (scheduled on 2026-12-04, after the review): every step to install the plugin on the live site, switch from GPX Viewer and check the result. **Approved** by the product manager on 2026-12-05 (`docs/deployment-checklist.md`), after three rehearsals on a local copy of the blog. The product manager then deploys.
 - **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the roadmap above sets the order of the next releases):
   - **Active, in order:**
     1. ~~the warnings adjustment~~ (built in 0.3.1);

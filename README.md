@@ -21,7 +21,7 @@ CLAUDE.md is the full project brief, and `docs/` holds the decisions log, threat
 
 ## Installing on the blog
 
-Upload `dist/sprocketry-routes-<version>.zip` through **Plugins → Add New → Upload Plugin**. Deactivate GPX Viewer first, because both plugins handle `[gpx-view]`.
+Follow `docs/deployment-checklist.md`, which covers the backup, the file-name check, the switch from GPX Viewer and the checks afterwards. In short: upload `dist/sprocketry-routes-<version>.zip` through **Plugins → Add Plugin → Upload Plugin**, deactivate GPX Viewer (never delete it through WordPress: its uninstaller deletes every GPX file), then activate Sprocketry Routes.
 
 ## Shortcode
 
