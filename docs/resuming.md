@@ -7,7 +7,7 @@ The project was put to rest on **2026-12-05**, after 1.0.0 was accepted. This no
 - **Released:** 1.0.0, accepted by the product manager on 2026-12-05. Commit `35c4976`, tag `v1.0.0`, pushed to <https://github.com/digital21c/sprocketry-routes>.
 - **Release file:** `dist/sprocketry-routes-1.0.0.zip`, SHA-256 `7db6b0fa79d715543427fb9d70d1a8158edc0ff82379f410a4e0e513f38c0d40`. `dist/` is not in Git (see "Rebuilding a release" if it is gone).
 - **Last full check:** `npm run check` passed all 11 steps on 2026-12-05 (PHP 614 tests, 98.2 % lines; JS 600 tests, 99.4 % lines; end-to-end 103 tests).
-- **Deployment:** the product manager deploys 1.0.0 with `docs/deployment-checklist.md`. At the pause it had **not** been reported as done. Ask first: if it was done, record the date in `CLAUDE.md` ("Not yet installed on the live site" becomes "Installed on …") and in `docs/decisions.md`.
+- **Deployment:** 1.0.0 was installed on the live site on **2026-12-06** (`docs/deployment-checklist.md` steps 1–26). Part I (steps 27–29, removing GPX Viewer's folder by hand) was due from about 2026-12-13; ask whether it was done, and record it in `CLAUDE.md` and `docs/decisions.md`.
 - **Next work:** none scheduled. The long-term deferred list in `CLAUDE.md` holds the candidates (lazy-loaded maps, privacy trimming, merging GPX files, moving time, the climb list, photo markers, sensor data, a still map image, a block editor block). Each needs the product manager's choice and a design note.
 
 ## Starting again

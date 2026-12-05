@@ -15,7 +15,7 @@ The main reason for the rewrite: the old plugin supports **only one map per page
 **Paused since 2026-12-05** ("hibernation", product manager). **Read `docs/resuming.md` first when work starts again.**
 
 - **Current release: 1.0.0**, accepted by the product manager on 2026-12-05 (tag `v1.0.0`). It is the first release meant for the live site: the product manager decided on 2026-12-05 that no 0.x release is deployed and that every known correction goes in first, so the planned 0.10.2 became 1.0.0.
-- **Live site:** at the pause it still ran GPX Viewer 2.3.2. The product manager deploys 1.0.0 with `docs/deployment-checklist.md` (approved on 2026-12-05 after three rehearsals on a local copy of the blog; `scripts/rehearsal.mjs` builds that copy again). When it is done, record the date here and in `docs/decisions.md`.
+- **Live site:** **1.0.0 installed on 2026-12-06** by the product manager, with `docs/deployment-checklist.md` steps 1–26 completed: step 20 showed "Protected" and every post's statistics matched GPX Viewer's (the checklist was approved on 2026-12-05 after three rehearsals on a local copy of the blog; `scripts/rehearsal.mjs` builds that copy again). GPX Viewer 2.3.2 is inactive but still installed. **Still to do, from about 2026-12-13:** part I (steps 27–29), removing GPX Viewer's folder by hand, never with Plugins → Delete.
 - **Next work:** none scheduled. The candidates are the long-term deferred features in "Feature backlog". Each needs the product manager's choice, a design note and approval.
 
 ### Release history
@@ -24,7 +24,7 @@ Details of each release are in `CHANGELOG.md`, `docs/decisions.md` and the desig
 
 | Version | Contents | Accepted |
 |---|---|---|
-| 1.0.0 | Corrections before deployment: the position dot above distance labels and markers, the start marker on top on a loop, the phone credit line clear of the scale bar and track, "Used by" counting posts and pages, and "Imported on <date>" / "Import again" | 2026-12-05 |
+| 1.0.0 | Corrections before deployment: the position dot above distance labels and markers, the start marker on top on a loop, the phone credit line clear of the scale bar and track, "Used by" counting posts and pages, and "Imported on <date>" / "Import again". **Installed on the live site on 2026-12-06.** | 2026-12-05 |
 | 0.10.1 | Fixes from the coding standards and security review (`docs/reviews/2026-12-security-review.md`): 2 High, 11 Medium and 42 Low; SR-13 rejected, SR-07 moved to the deployment checklist | 2026-12-04 |
 | 0.10.0 | Trip overview map (`trip-overview.md`), shortcode reference on the GPX Files page (`shortcode-reference.md`), dark magenta default track colour (`docs/track-colour.md`) | 2026-12-04 |
 | 0.9.0 | Drag to zoom on the chart (`drag-to-zoom.md`) | 2026-12-04 |
