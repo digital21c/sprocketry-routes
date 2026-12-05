@@ -63,18 +63,21 @@ final class FileUsageTest extends FilesTestCase {
 					'title'  => 'Day 1',
 					'status' => 'publish',
 					'list'   => false,
+					'type'   => 'post',
 				),
 				array(
 					'id'     => 2,
 					'title'  => 'Draft with two maps',
 					'status' => 'draft',
 					'list'   => false,
+					'type'   => 'post',
 				),
 				array(
 					'id'     => 3,
 					'title'  => 'Trip list',
 					'status' => 'publish',
 					'list'   => true,
+					'type'   => 'post',
 				),
 			),
 			self::at( $usage, 'https://example.test/gpx/taiwan/ride.gpx' )
@@ -104,6 +107,26 @@ final class FileUsageTest extends FilesTestCase {
 	}
 
 	/**
+	 * Each post keeps its type, so pages can be counted as pages (1.0.0).
+	 */
+	#[Test]
+	public function each_post_keeps_its_type(): void {
+		$this->posts = array(
+			array(
+				'id'      => 9,
+				'title'   => 'Routes',
+				'status'  => 'publish',
+				'content' => '[gpx-view category="Taiwan" gpx-file="ride.gpx"]',
+				'type'    => 'page',
+			),
+		);
+
+		$usage = ( new FileUsage( $this->post_source(), $this->inspector() ) )->by_file();
+
+		self::assertSame( 'page', self::at( self::at( $usage, 'https://example.test/gpx/taiwan/ride.gpx' ), 0 )['type'] );
+	}
+
+	/**
 	 * A post the user can't edit still counts, but without its title or
 	 * status (SR-15).
 	 */
@@ -118,6 +141,7 @@ final class FileUsageTest extends FilesTestCase {
 				'title'  => 'A post you can\'t edit',
 				'status' => '',
 				'list'   => false,
+				'type'   => 'post',
 			),
 			$ride[0] ?? null
 		);

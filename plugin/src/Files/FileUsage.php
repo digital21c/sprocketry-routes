@@ -35,9 +35,9 @@ final class FileUsage {
 	/**
 	 * Creates the finder.
 	 *
-	 * @param \Closure(): list<array{id: int, title: string, status: string, content: string}> $posts     Loads the posts that may contain the shortcode.
-	 * @param MapInspector                                                                     $inspector Decides what each shortcode shows.
-	 * @param (\Closure(int): bool)|null                                                       $can_edit  Whether the current user may edit a post; null shows every post.
+	 * @param \Closure(): list<array{id: int, title: string, status: string, content: string, type?: string}> $posts     Loads the posts that may contain the shortcode.
+	 * @param MapInspector                                                                                    $inspector Decides what each shortcode shows.
+	 * @param (\Closure(int): bool)|null                                                                      $can_edit  Whether the current user may edit a post; null shows every post.
 	 */
 	public function __construct(
 		private readonly \Closure $posts,
@@ -75,7 +75,7 @@ final class FileUsage {
 	 * list of its category counts as a map, because renaming the file
 	 * changes that post.
 	 *
-	 * @return array<string, list<array{id: int, title: string, status: string, list: bool}>> Posts by file URL, in the order they were loaded.
+	 * @return array<string, list<array{id: int, title: string, status: string, list: bool, type: string}>> Posts by file URL, in the order they were loaded.
 	 */
 	public function by_file(): array {
 		$usage = array();
@@ -101,6 +101,8 @@ final class FileUsage {
 						'title'  => $visible ? $post['title'] : self::hidden_title(),
 						'status' => $visible ? $post['status'] : '',
 						'list'   => $list && $known,
+						// Lets the GPX Files page count pages as pages (1.0.0).
+						'type'   => $post['type'] ?? 'post',
 					);
 				}
 			}

@@ -60,6 +60,27 @@ const HINT_MS = 1500;
 const WHEEL_ZOOM_INTERVAL_MS = 200;
 
 /**
+ * Map layer holding the position dot. Leaflet draws shapes such as the dot
+ * below every marker, so the start and finish markers, distance labels and
+ * arrows would hide it (1.0.0). Its own layer puts it above them, yet below
+ * Leaflet's tooltips (650), popups (700) and controls.
+ */
+const POSITION_PANE = 'sprRoutesPosition';
+
+/** Stacking order of the position dot's layer: above Leaflet's markers (600). */
+const POSITION_PANE_Z = '640';
+
+/** Gap kept between a fitted track and the map's edges, in pixels. */
+const FIT_PADDING = 16;
+
+/**
+ * Raises the start marker above the finish marker. Leaflet stacks markers by
+ * their height on screen, so on a loop, where the two are a pixel or two
+ * apart, either could cover the other from ride to ride (1.0.0).
+ */
+const START_Z_OFFSET = 100;
+
+/**
  * Map options.
  *
  * @typedef {Object} MapOptions
@@ -173,6 +194,8 @@ export function createBaseMap( host, root, config, handlers ) {
 		zoomControl: false,
 	} );
 
+	map.createPane( POSITION_PANE ).style.zIndex = POSITION_PANE_Z;
+
 	// Leaflet's own controls in the site's language (code review CR-35).
 	L.control
 		.zoom( {
@@ -229,6 +252,12 @@ export function createBaseMap( host, root, config, handlers ) {
 	};
 
 	showScale();
+
+	// The credit line shares the bottom edge with the scale bar: on a narrow
+	// map it wraps beside the scale bar instead of covering it (1.0.0).
+	map.attributionControl
+		.getContainer()
+		?.parentElement?.classList.add( 'spr-routes-viewer__credits' );
 
 	// Reset view.
 	buttonControl(
@@ -427,7 +456,45 @@ function addMarker( layer, style, at, kind, name ) {
 		title: name,
 		alt: name,
 		keyboard: kind === 'waypoint',
+		zIndexOffset: kind === 'start' ? START_Z_OFFSET : 0,
 	} ).addTo( layer );
+}
+
+/**
+ * Padding for fitting a track in view: clear of the map's edges, and above
+ * the credit line and scale bar along its bottom, which can take two or three
+ * lines on a phone (1.0.0).
+ *
+ * @param {L.Map} map The map.
+ * @return {L.FitBoundsOptions} Options for fitBounds.
+ */
+function fitOptions( map ) {
+	let bottom = 0;
+
+	for ( const corner of map
+		.getContainer()
+		.querySelectorAll( '.leaflet-bottom' ) ) {
+		if ( corner instanceof HTMLElement ) {
+			bottom = Math.max( bottom, corner.offsetHeight );
+		}
+	}
+
+	return {
+		paddingTopLeft: [ FIT_PADDING, FIT_PADDING ],
+		paddingBottomRight: [ FIT_PADDING, FIT_PADDING + bottom ],
+	};
+}
+
+/**
+ * Fits the first view a second time, at once. Leaflet adds the tiles' credit
+ * line only once the map has a view, so the first fit could not allow for
+ * its height; on a phone it can take three lines (1.0.0).
+ *
+ * @param {L.Map}                          map  The map.
+ * @param {() => L.LatLngBoundsExpression} view What to fit.
+ */
+function firstFitAgain( map, view ) {
+	map.fitBounds( view(), { ...fitOptions( map ), animate: false } );
 }
 
 /**
@@ -872,6 +939,7 @@ export function drawRide(
 			}
 
 			dot = L.circleMarker( at, {
+				pane: POSITION_PANE,
 				radius: 7,
 				color: '#ffffff',
 				weight: 3,
@@ -919,7 +987,7 @@ export function drawRide(
 export function createLeafletMap( host, root, options ) {
 	const { config } = options;
 	/** Fits the section shown, or the whole track, in view. */
-	const fit = () => map.fitBounds( ride.view(), { padding: [ 16, 16 ] } );
+	const fit = () => map.fitBounds( ride.view(), fitOptions( map ) );
 	const base = createBaseMap( host, root, config, {
 		onReset: () => fit(),
 		onUnitsToggle: options.onUnitsToggle,
@@ -928,6 +996,7 @@ export function createLeafletMap( host, root, options ) {
 	const ride = drawRide( map, host, options, config.settings.distanceUnit );
 
 	fit();
+	firstFitAgain( map, () => ride.view() );
 
 	return {
 		setGradient: ride.setGradient,
@@ -999,9 +1068,10 @@ export function createOverviewMap( host, root, options ) {
 	let picked = null;
 	/** Fits the picked ride (or its section), or the whole trip. */
 	const fit = () =>
-		map.fitBounds( picked ? picked.layer.view() : tripBounds, {
-			padding: [ 16, 16 ],
-		} );
+		map.fitBounds(
+			picked ? picked.layer.view() : tripBounds,
+			fitOptions( map )
+		);
 	const base = createBaseMap( host, root, config, {
 		onReset: () => fit(),
 		onUnitsToggle: options.onUnitsToggle,
@@ -1100,6 +1170,7 @@ export function createOverviewMap( host, root, options ) {
 	}
 
 	fit();
+	firstFitAgain( map, () => tripBounds );
 
 	/** Takes the picked ride off the map and shows its line again. */
 	const unpick = () => {

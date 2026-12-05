@@ -207,9 +207,10 @@ final class SettingsForms {
 	/**
 	 * Section E: import from GPX Viewer.
 	 *
-	 * @param ImportPlan $plan What importing would change.
+	 * @param ImportPlan  $plan        What importing would change.
+	 * @param string|null $imported_on Date of the last import, or null if never imported.
 	 */
-	public function import( ImportPlan $plan ): void {
+	public function import( ImportPlan $plan, ?string $imported_on = null ): void {
 		self::open_section( 'import', __( 'Import from GPX Viewer', 'sprocketry-routes' ) );
 
 		if ( array() === $plan->items ) {
@@ -217,7 +218,17 @@ final class SettingsForms {
 			return;
 		}
 
-		printf( '<p>%s</p>', esc_html__( 'GPX Viewer\'s settings are still in the database. Importing them changes the settings below; GPX Viewer\'s own settings are left as they are.', 'sprocketry-routes' ) );
+		if ( null !== $imported_on ) {
+			// Product manager, 2026-12-05 (1.0.0): say when, so a second import is never a surprise.
+			printf(
+				'<p><strong>%1$s</strong> %2$s</p>',
+				/* translators: %s: date of the import. */
+				esc_html( sprintf( __( 'Imported on %s.', 'sprocketry-routes' ), $imported_on ) ),
+				esc_html__( 'Importing again overwrites any changes made to these settings since then.', 'sprocketry-routes' )
+			);
+		}
+
+		printf( '<p>%s</p>', esc_html__( 'GPX Viewer\'s settings are still in the database. Importing them changes the settings above; GPX Viewer\'s own settings are left as they are.', 'sprocketry-routes' ) );
 		printf(
 			'<table class="widefat striped spr-routes-settings__import"><caption class="screen-reader-text">%1$s</caption><thead><tr><th scope="col">%2$s</th><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>',
 			esc_html__( 'What would be imported', 'sprocketry-routes' ),
@@ -237,7 +248,7 @@ final class SettingsForms {
 
 		echo '</tbody></table>';
 		self::open_form( 'import' );
-		submit_button( __( 'Import', 'sprocketry-routes' ), 'secondary', 'submit', false );
+		submit_button( null === $imported_on ? __( 'Import', 'sprocketry-routes' ) : __( 'Import again', 'sprocketry-routes' ), 'secondary', 'submit', false );
 		echo '</form></section>';
 	}
 

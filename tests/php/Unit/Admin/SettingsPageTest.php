@@ -21,6 +21,7 @@ use Sprocketry\Routes\Admin\SettingsResult;
 use Sprocketry\Routes\Assets;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
+use Sprocketry\Routes\Settings\ImportRecord;
 use Sprocketry\Routes\Settings\ImportItem;
 use Sprocketry\Routes\Settings\ImportPlan;
 use Sprocketry\Routes\Settings\Preset;
@@ -44,6 +45,7 @@ use Sprocketry\Routes\Tiles\Providers;
 #[UsesClass( Assets::class )]
 #[UsesClass( FieldRules::class )]
 #[UsesClass( GpxViewerImport::class )]
+#[UsesClass( ImportRecord::class )]
 #[UsesClass( ImportItem::class )]
 #[UsesClass( ImportPlan::class )]
 #[UsesClass( Preset::class )]
@@ -77,6 +79,13 @@ final class SettingsPageTest extends TestCase {
 	private mixed $old = false;
 
 	/**
+	 * When GPX Viewer's settings were imported, as stored.
+	 *
+	 * @var mixed
+	 */
+	private mixed $imported = false;
+
+	/**
 	 * The remembered result of the last submission.
 	 *
 	 * @var mixed
@@ -95,9 +104,12 @@ final class SettingsPageTest extends TestCase {
 			fn ( string $name ): mixed => match ( $name ) {
 				'sprocketry_routes_settings' => $this->stored,
 				'gpx_viewer_options'         => $this->old,
+				'sprocketry_routes_gpx_viewer_imported' => $this->imported,
+				'date_format'                => 'j F Y',
 				default                      => false,
 			}
 		);
+		Functions\when( 'wp_date' )->alias( static fn ( string $format, int $time ): string => gmdate( $format, $time ) );
 		Functions\when( 'get_transient' )->alias( fn (): mixed => $this->transient );
 		Functions\when( 'delete_transient' )->justReturn( true );
 		Functions\when( 'get_current_user_id' )->justReturn( 5 );
@@ -471,8 +483,38 @@ final class SettingsPageTest extends TestCase {
 		self::assertStringContainsString( '<td>yards</td><td>Skipped: expected one of: km, mi.</td>', $html );
 		self::assertStringContainsString( 'value="nonce-sprocketry_routes_settings_import"', $html );
 
+		// The section is the last on the page, so the settings it changes are above it (1.0.0).
+		self::assertStringContainsString( 'Importing them changes the settings above;', $html );
+		self::assertFalse( strpos( $html, '<section', (int) strpos( $html, 'id="spr-routes-import"' ) ), 'No section follows the import section.' );
+
+		// Not imported yet (1.0.0).
+		self::assertStringNotContainsString( 'Imported on', $html );
+		self::assertStringContainsString( '>Import</button>', $html );
+
 		$this->old = array( 'unrelated' => 1 );
 		self::assertStringContainsString( 'contain nothing that can be imported', self::render() );
+	}
+
+	/**
+	 * After an import the section says when, warns that importing again
+	 * overwrites later changes, and offers "Import again" (1.0.0).
+	 */
+	#[Test]
+	public function an_import_shows_when_it_happened(): void {
+		$this->old      = array( 'map_type' => 'otm' );
+		$this->imported = '1796400000';
+
+		$html = self::render();
+
+		self::assertStringContainsString( '<strong>Imported on 4 December 2026.</strong> Importing again overwrites any changes made to these settings since then.', $html );
+		self::assertStringContainsString( '>Import again</button>', $html );
+		self::assertStringNotContainsString( '>Import</button>', $html );
+
+		// A damaged record counts as never imported.
+		$this->imported = 'yesterday';
+		$html           = self::render();
+		self::assertStringNotContainsString( 'Imported on', $html );
+		self::assertStringContainsString( '>Import</button>', $html );
 	}
 
 	/**

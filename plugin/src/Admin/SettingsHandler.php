@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sprocketry\Routes\Admin;
 
 use Sprocketry\Routes\Settings\GpxViewerImport;
+use Sprocketry\Routes\Settings\ImportRecord;
 use Sprocketry\Routes\Settings\Store;
 
 // Refuse direct access: this file must only run inside WordPress.
@@ -122,6 +123,9 @@ final class SettingsHandler {
 		} elseif ( null !== $outcome->settings && ! $this->store->save( $outcome->settings ) ) {
 			$message = '';
 			$errors  = array( 'save' => __( 'The settings could not be saved. Please try again.', 'sprocketry-routes' ) );
+		} elseif ( null !== $outcome->settings && 'import' === $operation ) {
+			// Only a saved import counts, so the page never says "Imported on" for one that failed.
+			ImportRecord::record( time() );
 		}
 
 		$result = new SettingsResult(

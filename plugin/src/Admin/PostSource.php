@@ -33,7 +33,7 @@ final class PostSource {
 	 * editors and takes every status but trash; sharing a loader would risk
 	 * the public lookup taking editor statuses (security review SR-51).
 	 *
-	 * @return list<array{id: int, title: string, status: string, content: string}>
+	 * @return list<array{id: int, title: string, status: string, content: string, type: string}>
 	 */
 	public static function posts(): array {
 		$found = get_posts(
@@ -54,6 +54,7 @@ final class PostSource {
 				'title'   => $post->post_title,
 				'status'  => $post->post_status,
 				'content' => $post->post_content,
+				'type'    => $post->post_type,
 			);
 		}
 

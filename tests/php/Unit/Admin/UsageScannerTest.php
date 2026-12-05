@@ -89,6 +89,44 @@ final class UsageScannerTest extends TestCase {
 	}
 
 	/**
+	 * Each loaded post keeps its type, so pages can be counted as pages (1.0.0).
+	 */
+	#[Test]
+	public function the_post_source_keeps_each_type(): void {
+		Functions\when( 'get_post_types' )->justReturn(
+			array(
+				'post' => 'post',
+				'page' => 'page',
+			)
+		);
+		Functions\when( 'get_posts' )->justReturn(
+			array(
+				new \WP_Post(
+					(object) array(
+						'ID'           => 8,
+						'post_title'   => 'Routes',
+						'post_content' => '[gpx-view category="x" gpx-file="y.gpx"]',
+						'post_type'    => 'page',
+					)
+				),
+			)
+		);
+
+		self::assertSame(
+			array(
+				array(
+					'id'      => 8,
+					'title'   => 'Routes',
+					'status'  => 'publish',
+					'content' => '[gpx-view category="x" gpx-file="y.gpx"]',
+					'type'    => 'page',
+				),
+			),
+			PostSource::posts()
+		);
+	}
+
+	/**
 	 * The site scanner reads posts and pages in every status that can be shown.
 	 */
 	#[Test]

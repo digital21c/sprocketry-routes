@@ -4,6 +4,21 @@ All notable changes to Sprocketry Routes are recorded here. The format follows [
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
+The first release for the live site: 0.10.1 with every known correction, chosen by the product manager on 2026-12-05. No release numbered 0.x is deployed.
+
+### Changed
+
+- **"Used by" on the GPX Files page counts posts and pages separately**, for example "1 post and 1 page" instead of "2 posts".
+- **The settings page's import section** says "Imported on <date>" after an import, warns that importing again overwrites any changes made since, and labels its button "Import again". Its text now says that importing changes the settings *above* it, where the section actually is.
+
+### Fixed
+
+- **The chart's position dot is always visible on the map.** It was drawn under the distance labels, direction arrows and start/finish markers.
+- **On a loop, the green start marker is always on top** of the finish marker.
+- **On a phone, the map's credit line keeps clear of the scale bar and of the track**, so neither the start nor the finish marker hides under it.
+
 ## [0.10.1] - 2026-12-04
 
 Fixes from the coding standards and security review (`docs/reviews/2026-12-security-review.md`): 2 High, 11 Medium and 42 Low findings, every product-manager decision as recorded on 2026-12-04. SR-13 (compressing GPX downloads) was rejected, and SR-07 becomes a deployment checklist step. No new features.

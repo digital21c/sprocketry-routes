@@ -144,3 +144,60 @@ test( 'tapping the track moves the chart marker (viewer polish criterion 11)', a
 		/^\d+\.\d km · /
 	);
 } );
+
+test( 'on a phone the credit line keeps clear of the scale bar and the track (1.0.0)', async ( {
+	page,
+} ) => {
+	// CyclOSM's credit line wraps onto two lines at phone width, and this
+	// short, straight ride runs from the map's top edge to its bottom edge.
+	await openPost( page, 'units' );
+	const map = page.locator( '.spr-routes-viewer__map' ).first();
+
+	await expect( map.locator( '.spr-routes-marker--start' ) ).toBeAttached();
+
+	/**
+	 * How the credit line sits against the scale bar and the ride's ends.
+	 *
+	 * @return {Promise<Record<string, boolean>>} Each check, true when it holds.
+	 */
+	const layout = async () => {
+		const boxes = await map.evaluate( ( host ) => {
+			/**
+			 * Screen box of the first element matching a selector.
+			 *
+			 * @param {string} selector CSS selector.
+			 * @return {{left: number, right: number, top: number, bottom: number}} The box (all zero if missing).
+			 */
+			const box = ( selector ) => {
+				const found = host.querySelector( selector );
+				const { left, right, top, bottom } = found
+					? found.getBoundingClientRect()
+					: { left: 0, right: 0, top: 0, bottom: 0 };
+
+				return { left, right, top, bottom };
+			};
+
+			return {
+				credit: box( '.leaflet-control-attribution' ),
+				scale: box( '.leaflet-control-scale' ),
+				start: box( '.spr-routes-marker--start' ),
+				finish: box( '.spr-routes-marker--finish' ),
+			};
+		} );
+
+		return {
+			// The credit line wraps beside the scale bar instead of covering it.
+			creditBesideScale: boxes.credit.left >= boxes.scale.right,
+			// The ride's ends are fitted above the credit line.
+			startAboveCredit: boxes.start.bottom <= boxes.credit.top,
+			finishAboveCredit: boxes.finish.bottom <= boxes.credit.top,
+		};
+	};
+
+	// Polled, so the map's markers have settled into their final place.
+	await expect.poll( layout ).toEqual( {
+		creditBesideScale: true,
+		startAboveCredit: true,
+		finishAboveCredit: true,
+	} );
+} );

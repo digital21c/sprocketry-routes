@@ -171,6 +171,6 @@ final class PluginFilesTest extends TestCase {
 
 		require self::UNINSTALL_FILE;
 
-		self::assertSame( array( 'sprocketry_routes_settings', 'sprocketry_routes_unfinished_action', 'sprocketry_routes_files_lock' ), $deleted );
+		self::assertSame( array( 'sprocketry_routes_settings', 'sprocketry_routes_unfinished_action', 'sprocketry_routes_files_lock', 'sprocketry_routes_gpx_viewer_imported' ), $deleted );
 	}
 }

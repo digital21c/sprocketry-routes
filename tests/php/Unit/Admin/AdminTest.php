@@ -105,7 +105,7 @@ final class AdminTest extends TestCase {
 	/**
 	 * Posts the site has.
 	 *
-	 * @var list<array{id: int, title: string, status: string, content: string}>
+	 * @var list<array{id: int, title: string, status: string, content: string, type?: string}>
 	 */
 	private array $posts = array();
 
@@ -243,6 +243,49 @@ final class AdminTest extends TestCase {
 	}
 
 	/**
+	 * "Used by" counts posts, pages and other types separately (1.0.0).
+	 */
+	#[Test]
+	public function used_by_counts_each_type(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$map         = '[gpx-view category="taiwan" gpx-file="ok.gpx"]';
+		$this->posts = array(
+			array(
+				'id'      => 1,
+				'title'   => 'A',
+				'status'  => 'publish',
+				'content' => $map,
+			),
+			array(
+				'id'      => 2,
+				'title'   => 'B',
+				'status'  => 'publish',
+				'content' => $map,
+				'type'    => 'post',
+			),
+			array(
+				'id'      => 3,
+				'title'   => 'C',
+				'status'  => 'publish',
+				'content' => $map,
+				'type'    => 'page',
+			),
+			array(
+				'id'      => 4,
+				'title'   => 'D',
+				'status'  => 'publish',
+				'content' => $map,
+				'type'    => 'wp_block',
+			),
+		);
+
+		self::assertStringContainsString( '<summary>2 posts, 1 page and 1 other item</summary>', self::render( $this->page() ) );
+
+		$this->posts = array_slice( $this->posts, 3 );
+		self::assertStringContainsString( '<summary>1 other item</summary>', self::render( $this->page() ) );
+	}
+
+	/**
 	 * The library shows who uses each file, the three forms, and the deleted
 	 * files (file management criteria 1, 2, 10, 11).
 	 */
@@ -261,6 +304,7 @@ final class AdminTest extends TestCase {
 				'title'   => '',
 				'status'  => 'publish',
 				'content' => '[gpx-view category="taiwan"]',
+				'type'    => 'page',
 			),
 		);
 		mkdir( $this->base . '/taiwan/.deleted' );
@@ -269,8 +313,8 @@ final class AdminTest extends TestCase {
 
 		$html = self::render( $this->page() );
 
-		// Used by: the map counts, the trip overview post is marked.
-		self::assertMatchesRegularExpression( '/data-file="ok\.gpx".*?<summary>2 posts<\/summary>.*?post=1&(?:amp;)?action=edit">Day &lt;1&gt;<\/a> \(Draft\).*?\(no title\)<\/a> \(Published, trip overview\)/s', $html );
+		// Used by: the map counts, the trip overview post is marked, and pages are counted as pages (1.0.0).
+		self::assertMatchesRegularExpression( '/data-file="ok\.gpx".*?<summary>1 post and 1 page<\/summary>.*?post=1&(?:amp;)?action=edit">Day &lt;1&gt;<\/a> \(Draft\).*?\(no title\)<\/a> \(Published, trip overview\)/s', $html );
 
 		// Each category has a button copying its trip overview's shortcode, which uses the slug when the name has quotes (trip overview criterion 12).
 		self::assertMatchesRegularExpression( '/<h3 id="spr-routes-category-taiwan">Taiwan &quot;2026&quot;<\/h3><p><button type="button" class="button spr-routes-admin__copy" data-shortcode="\[gpx-view category=&quot;taiwan&quot;\]" aria-describedby="spr-routes-category-taiwan">Copy overview shortcode<\/button><\/p>/', $html );

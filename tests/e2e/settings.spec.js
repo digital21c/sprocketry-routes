@@ -518,10 +518,21 @@ test.describe( 'settings page', () => {
 		);
 
 		await openSettings( page );
-		await section.getByRole( 'button', { name: 'Import' } ).click();
+		await section
+			.getByRole( 'button', { name: /^Import( again)?$/ } )
+			.click();
 		await expect( page.getByRole( 'status' ).first() ).toContainText(
 			"GPX Viewer's settings imported."
 		);
+
+		// After an import the section says when, and offers "Import again" (1.0.0).
+		await expect( section ).toContainText( 'Imported on' );
+		await expect( section ).toContainText(
+			'Importing again overwrites any changes made to these settings since then.'
+		);
+		await expect(
+			section.getByRole( 'button', { name: 'Import again', exact: true } )
+		).toBeVisible();
 
 		await openPost( page, 'compat' );
 		const config = await viewerConfig( page );

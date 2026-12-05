@@ -2,7 +2,7 @@
 
 A private WordPress plugin for <https://sprocketry.wilsonconnect.com/>. It displays GPX cycling routes on maps with an elevation profile, statistics and a download link, and simplifies GPX files on upload. It replaces the GPX Viewer plugin and keeps its `[gpx-view]` shortcodes working.
 
-**Status:** version 0.10.1 (fixes from the coding standards and security review, `docs/reviews/2026-12-security-review.md`). The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, the Trip overview map, drag to zoom on the chart, file management, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
+**Status:** version 1.0.0, the first release for the live site: 0.10.1 (fixes from the coding standards and security review, `docs/reviews/2026-12-security-review.md`) with the corrections made before deployment. Install it with `docs/deployment-checklist.md`. The viewer (with gradient colours, distance markers, direction arrows, two-way hover, a units switch and a text summary), the GPX Files upload page with timestamp removal, folder protection, the Trip overview map, drag to zoom on the chart, file management, the settings page with presets, and the shortcode check page are built. Version 0.7.1 holds the fixes from the full code review (`docs/reviews/2026-12-code-review.md`). See `CHANGELOG.md` for the details of each version.
 
 ## For development
 
@@ -72,7 +72,7 @@ The **Shortcode reference** at the bottom of the GPX Files page lists all of thi
 - **Point reduction defaults:** the tolerances the upload page starts with (0.5–50 m; built-in 8 m and 4 m).
 - **Map providers:** enable or disable the built-in providers, choose the default, and add your own (`https://` tile address with `{z}`, `{x}`, `{y}`, and `{apikey}` if it needs a key). API keys are shown masked; they appear in the source of every page with a map while the provider is enabled, so restrict them to the blog's address in the provider's account.
 - **Presets:** named sets of options used with `preset="name"`.
-- **Import from GPX Viewer:** shown while GPX Viewer's settings are still in the database; previews the change first.
+- **Import from GPX Viewer:** shown while GPX Viewer's settings are still in the database; previews the change first, and after an import shows its date and an **Import again** button.
 
 Each section saves separately. Invalid fields are rejected one by one and keep their previous value. Disabling or deleting a provider or preset that posts use lists those posts and asks for confirmation. If the blog uses a page-caching plugin, clear its cache after saving.
 

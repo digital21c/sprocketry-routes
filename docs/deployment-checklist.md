@@ -1,14 +1,14 @@
-# Deployment checklist: Sprocketry Routes 0.10.1 on the blog
+# Deployment checklist: Sprocketry Routes 1.0.0 on the blog
 
 **Status:** approved by the product manager on 2026-12-05 (roadmap item 7). Rehearsed three times on a local copy of the blog running GPX Viewer 2.3.2, each time by a fresh reviewer who had only this checklist.
 
-This replaces GPX Viewer 2.3.2 with Sprocketry Routes 0.10.1 on the live blog, then checks the result. Work through it in order and tick each box. Where a step says **Stop**, don't go on; tell the engineer what you saw. Up to the end of part D, stopping leaves the site exactly as it was.
+This replaces GPX Viewer 2.3.2 with Sprocketry Routes 1.0.0 on the live blog, then checks the result. Work through it in order and tick each box. Where a step says **Stop**, don't go on; tell the engineer what you saw. Up to the end of part D, stopping leaves the site exactly as it was.
 
 **You need:**
 
 - an administrator login to the blog;
 - shell access to the web server, for the backups, the checks in parts A and D, and parts H and I. If WordPress runs in a container, run every command inside that container, from the WordPress root folder (the one holding `wp-config.php`);
-- the release file `dist/sprocketry-routes-0.10.1.zip` from this repository (`npm run build` makes it again if needed);
+- the release file `dist/sprocketry-routes-1.0.0.zip` from this repository (`npm run build` makes it again if needed);
 - about 90 minutes, at a time when nobody is editing posts.
 
 Parts A–D change nothing that readers see. Parts E and F are the switch, which takes a few minutes. During part E, posts briefly show the shortcode as plain text, so do E straight through.
@@ -81,7 +81,7 @@ Parts A–D change nothing that readers see. Parts E and F are the switch, which
 
 ## C. Install, but don't activate yet
 
-- [ ] **10.** Go to **Plugins → Add Plugin**, click **Upload Plugin**, choose `sprocketry-routes-0.10.1.zip`, then click **Install Now**.
+- [ ] **10.** Go to **Plugins → Add Plugin**, click **Upload Plugin**, choose `sprocketry-routes-1.0.0.zip`, then click **Install Now**.
 - [ ] **11.** When it says "Plugin installed successfully.", **don't click Activate Plugin**. Open **Plugins** from the menu instead. Sprocketry Routes is listed as inactive, and nothing on the site has changed.
 
 ## D. Check the GPX file names (security review SR-07)
@@ -114,7 +114,7 @@ Do steps 14 and 15 one straight after the other.
   - The first four rows should match your screenshot of **Settings → GPX Viewer** from step 9. The table shows GPX Viewer's codes: `otm` is Open Topo Map and `osm` Open Street Map, `km` kilometer, `mi` miles, `m` meter, `ft` foot. **Smallest elevation range on the chart** is GPX Viewer's **Scaling Unit Minimum**. GPX Viewer's default position (latitude and longitude) isn't imported, because every map now fits its own track.
   - The last two rows, **Sideways tolerance (m)** and **Elevation tolerance (m)**, are point-reduction settings that GPX Viewer never shows on screen. Expect 8 and 4, its defaults.
   - Click **Import**. It says "GPX Viewer's settings imported. GPX Viewer's own settings were not changed.", followed by a reminder about page caches (step 19).
-  - The section stays on the page afterwards. **Import only once.** Importing again would undo changes you make in step 18.
+  - The section stays on the page afterwards. It now starts with "Imported on" and today's date, and its button says **Import again**. **Import only once:** importing again would undo changes you make in step 18.
   - If the section isn't there, GPX Viewer left no settings; skip this step.
 - [ ] **18. Look over the other settings:** the default display options and the map providers.
 
@@ -131,7 +131,7 @@ Do steps 14 and 15 one straight after the other.
   - If it starts with **"Problem"**, the server refused to serve a GPX file, so maps may be broken. Note the text and roll back now (part H, including step H4).
 - [ ] **21. The library.** On the same page, each category has its own table.
   - Count the rows in all the tables: the total must match step 7.
-  - Open **Used by** on a few files: it names the posts and pages that show them. Pages are counted as posts there, for example "2 posts" for one post and one page.
+  - Open **Used by** on a few files: it names the posts and pages that show them, for example "1 post and 1 page".
   - The page shows no total, so count by hand.
 - [ ] **22. Shortcode check.** Open **GPX Files → Shortcode check**.
   - **Posts checked** should equal the total from step 8. Posts and pages are counted together.
@@ -142,8 +142,8 @@ Do steps 14 and 15 one straight after the other.
   - Drafts and private posts can't be seen logged out (you get a "not found" or blank page). That is normal: check those in your logged-in window, with **Preview** for drafts.
 
   On each one:
-  - [ ] the map shows the track with a green start marker and a red finish marker. On a loop they sit on top of each other, so you may see only one;
-  - [ ] moving the pointer over the elevation chart moves a dot along the track. The dot is small, in the track's colour with a white ring. Near a distance marker (every 5 km), it passes under the marker's label for a moment;
+  - [ ] the map shows the track with a green start marker and a red finish marker. On a loop they sit on top of each other, and you see the green one;
+  - [ ] moving the pointer over the elevation chart moves a dot along the track. The dot is small, in the track's colour with a white ring, and stays on top of the distance markers, arrows and start and finish markers;
   - [ ] the statistics agree with your "before" screenshot of that post (step 9), apart from these expected differences:
     - **Numbers follow the site's language:** a decimal point instead of GPX Viewer's comma, a separator in thousands (`1,013 m`), and "5 h 46 min" or "0 h 35 min" instead of "5:46 h" or "00:35 h".
     - **Distance may be 0.1 or 0.2 km shorter on hilly rides.** GPX Viewer added the height climbed and descended to the distance, while Sprocketry Routes measures it over the ground. Tell the engineer about any larger difference, or any difference in elevation or duration.
@@ -152,13 +152,13 @@ Do steps 14 and 15 one straight after the other.
 - [ ] **24. The folder is closed.** Still logged out, open `https://sprocketry.wilsonconnect.com/wp-content/uploads/gpx/`. The browser should show "Forbidden" (403).
   - If it shows a list of files, tell the engineer; step 20 will have said "Not protected" too.
   - Note any other result, such as a "not found" page, and tell the engineer. Neither result needs a rollback.
-- [ ] **25. On a phone,** open one post and drag a finger along the chart. The dot follows, and the page doesn't scroll.
+- [ ] **25. On a phone,** open one post and drag a finger along the chart. The dot follows, and the page doesn't scroll. The map's credit line at the bottom right doesn't cover the scale bar or the start and finish markers.
 - [ ] **26. Trip overview (optional).** If you want one for a trip:
   - on **GPX Files**, click the category's **Copy overview shortcode** button;
   - paste it into a draft post and preview it;
   - when you've seen it, move the draft to the Trash, unless you want to keep it. Otherwise it counts as an extra post in the Shortcode check.
 
-When steps 21–25 pass, and step 20 says "Protected" or "Not protected", the switch is done. Tell the engineer the date, and anything you noted, so the project records that 0.10.1 is installed on the live site.
+When steps 21–25 pass, and step 20 says "Protected" or "Not protected", the switch is done. Tell the engineer the date, and anything you noted, so the project records that 1.0.0 is installed on the live site.
 
 ## H. If something is wrong: roll back
 

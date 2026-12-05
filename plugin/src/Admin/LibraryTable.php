@@ -43,7 +43,7 @@ final class LibraryTable {
 	 * Prints the library section.
 	 *
 	 * @param list<array{term: \WP_Term, files: list<GpxFile>}>                                               $categories Categories and their files.
-	 * @param array<string, list<array{id: int, title: string, status: string, list: bool}>>                  $usage      Posts that show each file, by URL.
+	 * @param array<string, list<array{id: int, title: string, status: string, list: bool, type: string}>>    $usage      Posts that show each file, by URL.
 	 * @param list<array{slug: string, category: string, id: string, name: string, deleted: int, bytes: int}> $deleted    Deleted files.
 	 */
 	public function render( array $categories, array $usage, array $deleted ): void {
@@ -100,11 +100,11 @@ final class LibraryTable {
 	/**
 	 * Prints one file's row and the row holding its forms.
 	 *
-	 * @param int                                                             $row    Row number, for unique ids.
-	 * @param \WP_Term                                                        $term   The file's category.
-	 * @param GpxFile                                                         $file   The file.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $posts  Posts that show it.
-	 * @param list<\WP_Term>                                                  $others The other categories.
+	 * @param int                                                                           $row    Row number, for unique ids.
+	 * @param \WP_Term                                                                      $term   The file's category.
+	 * @param GpxFile                                                                       $file   The file.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $posts  Posts that show it.
+	 * @param list<\WP_Term>                                                                $others The other categories.
 	 */
 	private function file_rows( int $row, \WP_Term $term, GpxFile $file, array $posts, array $others ): void {
 		$file_id = 'spr-routes-file-' . $row;
@@ -167,7 +167,7 @@ final class LibraryTable {
 	/**
 	 * Prints the "Used by" cell's content: "Not used", or a disclosure listing the posts.
 	 *
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $posts Posts that show the file.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $posts Posts that show the file.
 	 */
 	private static function used_by( array $posts ): void {
 		if ( array() === $posts ) {
@@ -177,22 +177,57 @@ final class LibraryTable {
 
 		printf(
 			'<details class="spr-routes-admin__used-by"><summary>%s</summary>',
-			esc_html(
-				sprintf(
-					/* translators: %d: number of posts. */
-					_n( '%d post', '%d posts', count( $posts ), 'sprocketry-routes' ),
-					count( $posts )
-				)
-			)
+			esc_html( self::count_by_type( $posts ) )
 		);
 		self::post_list( $posts );
 		echo '</details>';
 	}
 
 	/**
+	 * Counts posts by type, such as "1 post and 1 page" (1.0.0). Patterns and
+	 * other types with an editor screen are rare, so they share one count.
+	 *
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $posts Posts that show the file.
+	 * @return string The counts, joined as a list.
+	 */
+	private static function count_by_type( array $posts ): string {
+		$types  = array_count_values( array_column( $posts, 'type' ) );
+		$posts  = $types['post'] ?? 0;
+		$pages  = $types['page'] ?? 0;
+		$others = array_sum( $types ) - $posts - $pages;
+		$parts  = array();
+
+		if ( $posts > 0 ) {
+			/* translators: %d: number of posts. */
+			$parts[] = sprintf( _n( '%d post', '%d posts', $posts, 'sprocketry-routes' ), $posts );
+		}
+
+		if ( $pages > 0 ) {
+			/* translators: %d: number of pages. */
+			$parts[] = sprintf( _n( '%d page', '%d pages', $pages, 'sprocketry-routes' ), $pages );
+		}
+
+		if ( $others > 0 ) {
+			/* translators: %d: number of other items, such as synced patterns. */
+			$parts[] = sprintf( _n( '%d other item', '%d other items', $others, 'sprocketry-routes' ), $others );
+		}
+
+		$last = (string) array_pop( $parts );
+
+		return array() === $parts
+			? $last
+			: sprintf(
+				/* translators: 1: counts such as "2 posts, 1 page", 2: the last count, such as "1 other item". */
+				__( '%1$s and %2$s', 'sprocketry-routes' ),
+				implode( _x( ', ', 'list separator', 'sprocketry-routes' ), $parts ),
+				$last
+			);
+	}
+
+	/**
 	 * Prints posts as a list of links to edit them, with their status.
 	 *
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $posts Posts.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $posts Posts.
 	 */
 	private static function post_list( array $posts ): void {
 		echo '<ul class="spr-routes-admin__posts">';
@@ -233,9 +268,9 @@ final class LibraryTable {
 	/**
 	 * Prints the rename form.
 	 *
-	 * @param int                                                             $row  Row number.
-	 * @param GpxFile                                                         $file The file.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $maps Posts whose maps show it.
+	 * @param int                                                                           $row  Row number.
+	 * @param GpxFile                                                                       $file The file.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $maps Posts whose maps show it.
 	 */
 	private static function rename_panel( int $row, GpxFile $file, array $maps ): void {
 		$field = 'spr-routes-rename-' . $row;
@@ -263,11 +298,11 @@ final class LibraryTable {
 	/**
 	 * Prints the move form.
 	 *
-	 * @param int                                                             $row    Row number.
-	 * @param GpxFile                                                         $file   The file.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $maps   Posts whose maps show it.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $lists  Trip overview posts that show it.
-	 * @param list<\WP_Term>                                                  $others The other categories.
+	 * @param int                                                                           $row    Row number.
+	 * @param GpxFile                                                                       $file   The file.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $maps   Posts whose maps show it.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $lists  Trip overview posts that show it.
+	 * @param list<\WP_Term>                                                                $others The other categories.
 	 */
 	private static function move_panel( int $row, GpxFile $file, array $maps, array $lists, array $others ): void {
 		echo '<div class="spr-routes-admin__panel" data-panel="move" hidden>';
@@ -312,9 +347,9 @@ final class LibraryTable {
 	/**
 	 * Prints the delete form: refused while maps show the file (decision Q3).
 	 *
-	 * @param GpxFile                                                         $file  The file.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $maps  Posts whose maps show it.
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $lists Trip overview posts that show it.
+	 * @param GpxFile                                                                       $file  The file.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $maps  Posts whose maps show it.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $lists Trip overview posts that show it.
 	 */
 	private static function delete_panel( GpxFile $file, array $maps, array $lists ): void {
 		echo '<div class="spr-routes-admin__panel" data-panel="delete" hidden>';
@@ -350,7 +385,7 @@ final class LibraryTable {
 	/**
 	 * Prints which posts a rename or move will update.
 	 *
-	 * @param list<array{id: int, title: string, status: string, list: bool}> $maps Posts whose maps show the file.
+	 * @param list<array{id: int, title: string, status: string, list: bool, type: string}> $maps Posts whose maps show the file.
 	 */
 	private static function updated_posts( array $maps ): void {
 		if ( array() === $maps ) {

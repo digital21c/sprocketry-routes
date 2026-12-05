@@ -165,6 +165,140 @@ test.describe( 'distance markers and arrows (criteria 7, 8, 9)', () => {
 		).toHaveAttribute( 'style', /rotate\(\d+deg\)/ );
 	} );
 
+	test( 'on a loop, the start marker is always drawn above the finish marker (1.0.0)', async ( {
+		page,
+	} ) => {
+		// The Kenting Loop ends a few metres from where it starts.
+		await openPost( page, 'compat' );
+		const viewer = page.locator( KENTING );
+		const start = viewer.locator( '.spr-routes-marker--start' );
+
+		await expect( start ).toBeAttached();
+		await expect(
+			viewer.locator( '.spr-routes-marker--finish' )
+		).toBeAttached();
+		await viewer.evaluate( ( root ) =>
+			root.scrollIntoView( { block: 'start' } )
+		);
+		await page.addStyleTag( {
+			content: `${ KENTING } .leaflet-map-pane * { pointer-events: auto !important; }`,
+		} );
+
+		const top = await start.evaluate( ( marker ) => {
+			const box = marker.getBoundingClientRect();
+			const hit = document.elementFromPoint(
+				box.left + box.width / 2,
+				box.top + box.height / 2
+			);
+
+			return (
+				hit?.closest( '.leaflet-marker-icon' )?.className ?? 'nothing'
+			);
+		} );
+
+		expect( top ).toContain( 'spr-routes-marker--start' );
+	} );
+
+	test( 'the position dot is drawn above the markers, distance labels and arrows (1.0.0)', async ( {
+		page,
+	} ) => {
+		await openPost( page, 'compat' );
+		const viewer = page.locator( KENTING );
+		const chart = viewer.getByRole( 'slider' );
+
+		await expect(
+			viewer.locator( '.spr-routes-distance' ).first()
+		).toBeAttached();
+		// Map layers ignore the pointer, so elementFromPoint would look straight
+		// through them; let it see what is actually painted on top.
+		await page.addStyleTag( {
+			content: `${ KENTING } .leaflet-map-pane * { pointer-events: auto !important; }`,
+		} );
+
+		/**
+		 * What is painted on top at the centre of the dot.
+		 *
+		 * @return {Promise<string>} "dot", "outside", "control" or the covering element's class.
+		 */
+		const onTop = () =>
+			viewer.locator( 'path.spr-routes-position' ).evaluate( ( dot ) => {
+				const box = dot.getBoundingClientRect();
+				const x = box.left + box.width / 2;
+				const y = box.top + box.height / 2;
+				const map = /** @type {Element} */ (
+					dot.closest( '.leaflet-container' )
+				).getBoundingClientRect();
+
+				if (
+					x < map.left ||
+					x > map.right ||
+					y < map.top ||
+					y > map.bottom ||
+					y < 0 ||
+					y > window.innerHeight
+				) {
+					return 'outside';
+				}
+
+				const hit = document.elementFromPoint( x, y );
+
+				if ( hit === dot ) {
+					return 'dot';
+				}
+
+				// Map controls (zoom, attribution) rightly stay above everything.
+				if ( hit?.closest( '.leaflet-control-container' ) ) {
+					return 'control';
+				}
+
+				const covering = hit?.closest( '[class]' );
+
+				return covering
+					? String( covering.getAttribute( 'class' ) )
+					: 'nothing';
+			} );
+
+		// Map and chart both on screen, so elementFromPoint can see the dot.
+		await viewer.evaluate( ( root ) =>
+			root.scrollIntoView( { block: 'start' } )
+		);
+
+		// The start: the dot sits exactly on the start marker.
+		await chart.evaluate( ( slider ) =>
+			slider.focus( { preventScroll: true } )
+		);
+		await page.keyboard.press( 'Home' );
+		await expect(
+			viewer.locator( 'path.spr-routes-position' )
+		).toHaveCount( 1 );
+		expect( await onTop() ).toBe( 'dot' );
+
+		// The whole ride, passing every distance label and arrow on the way.
+		const box = await chart.boundingBox();
+		expect( box ).not.toBeNull();
+		const covered = [];
+
+		const { x, y, width, height } = box ?? {
+			x: 0,
+			y: 0,
+			width: 0,
+			height: 0,
+		};
+
+		for ( let step = 0; step <= 80; step++ ) {
+			await page.mouse.move( x + ( width * step ) / 80, y + height / 2 );
+			covered.push( `${ step }: ${ await onTop() }` );
+		}
+
+		// "outside": that part of the track is off the visible map; "control":
+		// a map button lies over it. Neither is a layer hiding the dot.
+		expect(
+			covered.filter(
+				( entry ) => ! /: (dot|outside|control)$/.test( entry )
+			)
+		).toEqual( [] );
+	} );
+
 	test( 'every arrow has a white outline, so it stands out on any track colour', async ( {
 		page,
 	} ) => {

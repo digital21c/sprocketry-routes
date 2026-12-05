@@ -58,7 +58,7 @@ final class Plugin {
 	 * Plugin version. Must match the "Version" header in sprocketry-routes.php;
 	 * a unit test enforces this.
 	 */
-	public const VERSION = '0.10.1';
+	public const VERSION = '1.0.0';
 
 	/**
 	 * Text domain for all translatable strings.

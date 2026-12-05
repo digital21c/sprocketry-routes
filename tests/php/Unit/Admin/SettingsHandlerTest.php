@@ -25,6 +25,7 @@ use Sprocketry\Routes\Shortcode\ShortcodeParser;
 use Sprocketry\Routes\Settings\Labels;
 use Sprocketry\Routes\Settings\FieldRules;
 use Sprocketry\Routes\Settings\GpxViewerImport;
+use Sprocketry\Routes\Settings\ImportRecord;
 use Sprocketry\Routes\Settings\ImportItem;
 use Sprocketry\Routes\Settings\ImportPlan;
 use Sprocketry\Routes\Settings\Preset;
@@ -51,6 +52,7 @@ use Sprocketry\Routes\Tiles\Providers;
 #[UsesClass( MapInspector::class )]
 #[UsesClass( FieldRules::class )]
 #[UsesClass( GpxViewerImport::class )]
+#[UsesClass( ImportRecord::class )]
 #[UsesClass( ImportItem::class )]
 #[UsesClass( ImportPlan::class )]
 #[UsesClass( Preset::class )]
@@ -75,6 +77,13 @@ final class SettingsHandlerTest extends TestCase {
 	 * @var list<mixed>
 	 */
 	private array $writes = array();
+
+	/**
+	 * Other options written, by name.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $others = array();
 
 	/**
 	 * Transients written, by name.
@@ -115,6 +124,11 @@ final class SettingsHandlerTest extends TestCase {
 		Functions\when( 'get_option' )->alias( fn ( string $name ): mixed => 'sprocketry_routes_settings' === $name ? $this->stored : false );
 		Functions\when( 'update_option' )->alias(
 			function ( string $name, mixed $value ): bool {
+				if ( 'sprocketry_routes_settings' !== $name ) {
+					$this->others[ $name ] = $value;
+					return true;
+				}
+
 				$this->writes[] = $value;
 				$this->stored   = $value;
 				return true;
@@ -497,6 +511,79 @@ final class SettingsHandlerTest extends TestCase {
 		self::assertIsString( $error );
 		self::assertStringContainsString( 'saved by a newer version of Sprocketry Routes', $error );
 		self::assertSame( array( 'version' => Store::VERSION + 1 ), $this->stored );
+	}
+
+	/**
+	 * A saved import records when it happened, so the page can say so (1.0.0).
+	 */
+	#[Test]
+	public function a_saved_import_is_recorded(): void {
+		Functions\when( 'get_option' )->alias(
+			fn ( string $name ): mixed => match ( $name ) {
+				'sprocketry_routes_settings' => $this->stored,
+				'gpx_viewer_options'         => array( 'distance_unit' => 'mi' ),
+				default                      => false,
+			}
+		);
+		self::post( 'import' );
+
+		$before = time();
+		$this->handler()->handle();
+
+		$when = $this->others['sprocketry_routes_gpx_viewer_imported'] ?? null;
+		self::assertIsInt( $when );
+		self::assertGreaterThanOrEqual( $before, $when );
+		self::assertLessThanOrEqual( time(), $when );
+	}
+
+	/**
+	 * An import that was not saved, and every other operation, records nothing (1.0.0).
+	 *
+	 * @param string $situation What happens.
+	 */
+	#[Test]
+	#[DataProvider( 'unrecorded_imports' )]
+	public function only_a_saved_import_is_recorded( string $situation ): void {
+		$old = 'nothing to import' === $situation ? false : array( 'distance_unit' => 'mi' );
+		Functions\when( 'get_option' )->alias(
+			fn ( string $name ): mixed => match ( $name ) {
+				'sprocketry_routes_settings' => $this->stored,
+				'gpx_viewer_options'         => $old,
+				default                      => false,
+			}
+		);
+
+		if ( 'failed write' === $situation ) {
+			Functions\when( 'update_option' )->alias(
+				function ( string $name, mixed $value ): bool {
+					$this->others[ $name ] = $value;
+					return false;
+				}
+			);
+		}
+
+		if ( 'newer version' === $situation ) {
+			$this->stored = array( 'version' => Store::VERSION + 1 );
+		}
+
+		self::post( 'another operation' === $situation ? 'tolerances' : 'import', array( 'lateral' => '12' ) );
+		$this->handler()->handle();
+
+		self::assertArrayNotHasKey( 'sprocketry_routes_gpx_viewer_imported', $this->others );
+	}
+
+	/**
+	 * Cases where no import is recorded.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function unrecorded_imports(): array {
+		return array(
+			'failed write'      => array( 'failed write' ),
+			'newer version'     => array( 'newer version' ),
+			'nothing to import' => array( 'nothing to import' ),
+			'another operation' => array( 'another operation' ),
+		);
 	}
 
 	/**

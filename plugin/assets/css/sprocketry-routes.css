@@ -45,6 +45,10 @@
 	--spr-routes-control-size: 30px;
 	--spr-routes-ride-border: 3px;
 
+	/* Room the scale bar takes at a map's bottom left: its widest (100px)
+	   plus Leaflet's margins, so the credit line wraps beside it (1.0.0). */
+	--spr-routes-scale-room: 124px;
+
 	/* Gradient bands, from deep blue for the steepest descents to bright red
 	   for the steepest climbs (product manager, 2026-12-03). Each keeps at
 	   least 3:1 contrast against the white chart, and the three climbing
@@ -98,6 +102,11 @@
 }
 
 .spr-routes-viewer--unavailable,
+/* The corner holding the credit line (1.0.0). */
+.spr-routes-viewer__credits {
+	max-width: calc(100% - var(--spr-routes-scale-room));
+}
+
 .spr-routes-viewer--failed .spr-routes-viewer__map {
 	display: flex;
 	flex-direction: column;

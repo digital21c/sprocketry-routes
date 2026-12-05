@@ -32,7 +32,7 @@ abstract class FilesTestCase extends TestCase {
 	/**
 	 * The posts the site has, as PostSource returns them.
 	 *
-	 * @var list<array{id: int, title: string, status: string, content: string}>
+	 * @var list<array{id: int, title: string, status: string, content: string, type?: string}>
 	 */
 	protected array $posts = array();
 
@@ -193,7 +193,7 @@ abstract class FilesTestCase extends TestCase {
 	/**
 	 * The posts, for code that loads them.
 	 *
-	 * @return \Closure(): list<array{id: int, title: string, status: string, content: string}>
+	 * @return \Closure(): list<array{id: int, title: string, status: string, content: string, type?: string}>
 	 */
 	protected function post_source(): \Closure {
 		return fn (): array => $this->posts;

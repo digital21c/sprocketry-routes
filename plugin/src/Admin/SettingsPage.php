@@ -11,6 +11,7 @@ namespace Sprocketry\Routes\Admin;
 
 use Sprocketry\Routes\Assets;
 use Sprocketry\Routes\Settings\GpxViewerImport;
+use Sprocketry\Routes\Settings\ImportRecord;
 use Sprocketry\Routes\Settings\Store;
 
 // Refuse direct access: this file must only run inside WordPress.
@@ -104,6 +105,24 @@ final class SettingsPage {
 	}
 
 	/**
+	 * The date GPX Viewer's settings were imported, in the site's date format.
+	 *
+	 * @return string|null The date, or null if they were never imported.
+	 */
+	private static function imported_on(): ?string {
+		$when = ImportRecord::when( time() );
+
+		if ( null === $when ) {
+			return null;
+		}
+
+		$format = get_option( 'date_format' );
+		$date   = wp_date( is_string( $format ) && '' !== $format ? $format : 'Y-m-d', $when );
+
+		return is_string( $date ) ? $date : null;
+	}
+
+	/**
 	 * Prints the page.
 	 */
 	public function render(): void {
@@ -128,7 +147,7 @@ final class SettingsPage {
 		$this->forms->presets( $site, $result );
 
 		if ( false !== $old ) {
-			$this->forms->import( GpxViewerImport::plan( $old, $site ) );
+			$this->forms->import( GpxViewerImport::plan( $old, $site ), self::imported_on() );
 		}
 
 		echo '</div>';
