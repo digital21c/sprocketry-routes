@@ -10,46 +10,36 @@ The plugin is **for the user's own blog only and will not be published** on Word
 
 The main reason for the rewrite: the old plugin supports **only one map per page**. The new one must support any number of independent maps on a page.
 
-Status (2026-12-05): **the project is paused** ("hibernation", product manager, 2026-12-05). **Read `docs/resuming.md` first when work starts again.** **1.0.0** accepted by the product manager (tag `v1.0.0`). The product manager decided on 2026-12-05 that every known correction goes in before deploying and that no 0.x release is deployed, so 0.10.2 became 1.0.0 (roadmap item 8). The deployment checklist (roadmap item 7, `docs/deployment-checklist.md`) is approved and names 1.0.0. Next: the product manager deploys 1.0.0 to the live site.
-- **1.0.0:** the corrections before deployment (`CHANGELOG.md`, decisions of 2026-12-05): the position dot above distance labels and markers, the green start marker on top on a loop, the credit line clear of the scale bar and track on a phone, "Used by" counting posts and pages, and the import section's "above" wording and "Imported on <date>" / "Import again". **Accepted** by the product manager on 2026-12-05. Not yet installed on the live site.
-- **0.1.0:** tooling and skeleton. Done.
-- **0.2.0:** single-map viewer (`docs/features/single-map-viewer.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
-- **0.3.0:** the upload release (`docs/features/upload-release.md`). **Accepted** by the product manager on 2026-12-02. It makes Sprocketry Routes a full replacement for GPX Viewer. Not yet installed on the live site; after installing, check that the GPX Files page says "Protected".
-- **0.4.0:** the settings release (`docs/features/settings-release.md`). **Accepted** by the product manager on 2026-12-02. Not yet installed on the live site.
-- **0.5.0:** the shortcode check page (`docs/features/shortcode-check.md`). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **0.6.0:** timestamp removal on upload (`docs/features/timestamp-removal.md`; ticked by default). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **0.7.0:** the viewer polish set: gradient colouring (#6), distance markers and arrows (#8), two-way hover (#9), the km/miles switch (#10) and the chart text summary (#11), chosen by the product manager on 2026-12-03 (`docs/features/viewer-polish.md`, approved on 2026-12-03, revised after the demo). **Accepted** by the product manager on 2026-12-03. Not yet installed on the live site.
-- **0.8.0:** file management on the GPX Files page (`docs/features/file-management.md`). **Accepted** by the product manager on 2026-12-04. Not yet installed on the live site.
-- **0.9.0:** drag to zoom on the chart (`docs/features/drag-to-zoom.md`). **Accepted** by the product manager on 2026-12-04. Not yet installed on the live site.
-- **0.10.0:** the Trip overview map (`docs/features/trip-overview.md`), the shortcode reference on the GPX Files page (`docs/features/shortcode-reference.md`) and the dark magenta default track colour (`docs/track-colour.md`). **Accepted** by the product manager on 2026-12-04. Not yet installed on the live site.
-- **0.10.1:** the fixes from the coding standards and security review (`docs/reviews/2026-12-security-review.md`): 2 High, 11 Medium and 42 Low findings fixed, SR-13 rejected, SR-07 moved to the deployment checklist. **Accepted** by the product manager on 2026-12-04, with the review phase. Not yet installed on the live site.
-- **0.7.1:** the fixes from the full code review (`docs/reviews/2026-12-code-review.md`): 1 High, 15 Medium and 23 Low findings fixed, CR-21 accepted. **Accepted** by the product manager on 2026-12-03, with the code review phase. Not yet installed on the live site.
-- **Code review phase:** a full review of the whole code base for comments and documentation, coding standards, and security, access and integrity, with an independent second pass. Added and planned by the product manager on 2026-12-03 (`docs/features/code-review.md`, approved). Deferred until after the viewer polish set (0.7.0); ran and was **accepted** on 2026-12-03 (report: `docs/reviews/2026-12-code-review.md`; fixes in 0.7.1); it covered everything up to then, its fixes go into a patch release, and no new features are built while it runs.
-- **0.3.1:** fewer noisy data warnings (`docs/features/fewer-warnings.md`). **Accepted** by the product manager on 2026-12-02.
-- **Roadmap** (scheduled by the product manager on 2026-12-03; each set still gets its own design note and approval):
-  1. ~~**0.7.0, viewer polish** (#6, #8, #9, #10, #11)~~: accepted on 2026-12-03.
-  2. ~~**The full code review**~~ (`docs/features/code-review.md`): a separate phase; fixes in a patch release. ~~Done~~: accepted on 2026-12-03 with 0.7.1.
-  3. ~~**File management** (#7)~~: rename, move and delete files on the GPX Files page (`docs/features/file-management.md`). **Accepted as 0.8.0** by the product manager on 2026-12-04, after two demo-found fixes: restore wrongly refused on Playground (`TrackStore::name_taken`), and the chart in full screen not following the pointer (`toDrawingX`). Not yet installed on the live site.
-  4. ~~**Drag to zoom on the chart**~~ (moved up from the short-term deferred list; `docs/features/drag-to-zoom.md`). **Accepted as 0.9.0** by the product manager on 2026-12-04.
-  5. ~~**The Trip overview map**~~ (moved up from the long-term deferred list). It replaces list mode's download links (`docs/features/trip-overview.md`). **Accepted as 0.10.0** by the product manager on 2026-12-04, with the shortcode reference and the new default colour.
-  6. ~~**A coding standards and security review**~~ of the whole code base (scheduled by the product manager on 2026-12-04, after 0.10.0). A code review phase: a review plan for approval, a findings report in `docs/reviews/`, fixes in a patch release, and no new features while it runs. **Plan approved** by the product manager on 2026-12-04 (`docs/features/security-review.md`): no extra billing, so the second pass uses fresh in-session reviewers; fixes in 0.10.1. **Findings report** written on 2026-12-04 (`docs/reviews/2026-12-security-review.md`: 0 Critical, 2 High, 11 Medium, 42 Low, 18 Info); every recommendation accepted except SR-13 (GPX files are not compressed). **Accepted as 0.10.1** by the product manager on 2026-12-04, after the demo.
-  7. ~~**A detailed deployment checklist**~~ for the product manager (scheduled on 2026-12-04, after the review): every step to install the plugin on the live site, switch from GPX Viewer and check the result. **Approved** by the product manager on 2026-12-05 (`docs/deployment-checklist.md`), after three rehearsals on a local copy of the blog. Updated for 1.0.0.
-  8. ~~**1.0.0, the corrections before deployment**~~ (product manager, 2026-12-05): every known correction, then the version becomes 1.0.0; no 0.x release is deployed. **Accepted** on 2026-12-05. The product manager then deploys from the checklist.
-- **Priority order for the remaining features** (revised by the product manager on 2026-12-02; the roadmap above sets the order of the next releases):
-  - **Active, in order:**
-    1. ~~the warnings adjustment~~ (built in 0.3.1);
-    2. ~~the site-wide settings page~~ (built in 0.4.0, with named style presets);
-    3. ~~the shortcode check page~~ (built in 0.5.0);
-    4. ~~named style presets~~ (built in 0.4.0);
-    5. ~~timestamp removal on upload~~ (built in 0.6.0);
-    6. ~~gradient colouring on the chart, optionally on the track~~ (built in 0.7.0);
-    7. ~~rename, move and delete files on the GPX Files page~~ (built in 0.8.0);
-    8. ~~kilometre markers and direction arrows on the track~~ (built in 0.7.0);
-    9. ~~two-way hover (hovering the track moves the chart marker)~~ (built in 0.7.0);
-    10. ~~a km/miles switch for readers~~ (built in 0.7.0);
-    11. ~~a text summary of the chart for screen-reader users~~ (built in 0.7.0).
-  - **Deferred, short term:** none. (Drag to zoom was built in 0.9.0; lazy-loaded maps moved to the long-term list on 2026-12-04.)
-  - **Deferred, long term:** lazy-loaded maps; privacy trimming on upload; merging GPX files; moving time and average moving speed; the automatic climb list; photo markers; optional sensor data; a still map image for RSS and email; a block editor block.
+## Status
+
+**Paused since 2026-12-05** ("hibernation", product manager). **Read `docs/resuming.md` first when work starts again.**
+
+- **Current release: 1.0.0**, accepted by the product manager on 2026-12-05 (tag `v1.0.0`). It is the first release meant for the live site: the product manager decided on 2026-12-05 that no 0.x release is deployed and that every known correction goes in first, so the planned 0.10.2 became 1.0.0.
+- **Live site:** at the pause it still ran GPX Viewer 2.3.2. The product manager deploys 1.0.0 with `docs/deployment-checklist.md` (approved on 2026-12-05 after three rehearsals on a local copy of the blog; `scripts/rehearsal.mjs` builds that copy again). When it is done, record the date here and in `docs/decisions.md`.
+- **Next work:** none scheduled. The candidates are the long-term deferred features in "Feature backlog". Each needs the product manager's choice, a design note and approval.
+
+### Release history
+
+Details of each release are in `CHANGELOG.md`, `docs/decisions.md` and the design notes in `docs/features/`.
+
+| Version | Contents | Accepted |
+|---|---|---|
+| 1.0.0 | Corrections before deployment: the position dot above distance labels and markers, the start marker on top on a loop, the phone credit line clear of the scale bar and track, "Used by" counting posts and pages, and "Imported on <date>" / "Import again" | 2026-12-05 |
+| 0.10.1 | Fixes from the coding standards and security review (`docs/reviews/2026-12-security-review.md`): 2 High, 11 Medium and 42 Low; SR-13 rejected, SR-07 moved to the deployment checklist | 2026-12-04 |
+| 0.10.0 | Trip overview map (`trip-overview.md`), shortcode reference on the GPX Files page (`shortcode-reference.md`), dark magenta default track colour (`docs/track-colour.md`) | 2026-12-04 |
+| 0.9.0 | Drag to zoom on the chart (`drag-to-zoom.md`) | 2026-12-04 |
+| 0.8.0 | Rename, move and delete on the GPX Files page (`file-management.md`) | 2026-12-04 |
+| 0.7.1 | Fixes from the full code review (`docs/reviews/2026-12-code-review.md`): 1 High, 15 Medium and 23 Low; CR-21 accepted | 2026-12-03 |
+| 0.7.0 | Viewer polish: gradient colouring, distance markers and arrows, two-way hover, km/miles switch, chart text summary (`viewer-polish.md`) | 2026-12-03 |
+| 0.6.0 | Timestamp removal on upload, ticked by default (`timestamp-removal.md`) | 2026-12-03 |
+| 0.5.0 | Shortcode check page (`shortcode-check.md`) | 2026-12-03 |
+| 0.4.0 | Settings page with named style presets (`settings-release.md`) | 2026-12-02 |
+| 0.3.1 | Fewer noisy data warnings (`fewer-warnings.md`) | 2026-12-02 |
+| 0.3.0 | Upload with point reduction; a full replacement for GPX Viewer (`upload-release.md`) | 2026-12-02 |
+| 0.2.0 | Single-map viewer (`single-map-viewer.md`) | 2026-12-02 |
+| 0.1.0 | Tooling and skeleton | Done 2026-11-30 |
+
+Two review phases ran, each with an approved plan, a findings report and a patch release: the full code review (`docs/features/code-review.md`, fixes in 0.7.1) and the coding standards and security review (`docs/features/security-review.md`, fixes in 0.10.1). The deployment checklist was the last roadmap item before the pause.
 
 ## Working agreement
 
@@ -130,8 +120,8 @@ Existing posts must keep working without edits.
   - The displayed title is the filename without `.gpx`.
 - **Optional attributes:** `color="#rrggbb"`, `width="<number>"`.
 - **List mode:** `[gpx-view category="<category>"]` (no `gpx-file`) showed a selectable list of the category's files. On 2026-11-30, none of the 12 published posts using `[gpx-view]` used list mode; all were single-map. Decided by the product manager on 2026-11-30 (option C):
-  - **Until the Trip overview map is built:** readers see a plain list of download links for the category's GPX files, and editors see a notice that the overview is not yet available. There are no forms, no page reloads and no visitor style pickers.
-  - **Later:** the same shortcode becomes the **Trip overview map** (see the feature backlog). It is scheduled after file management and drag-to-zoom (product manager, 2026-12-03).
+  - Until 0.10.0, readers saw a plain list of download links for the category's GPX files.
+  - **Since 0.10.0** the same shortcode shows the **Trip overview map** (`docs/features/trip-overview.md`): every ride in the category on one map, with the list of rides beside it. There are no forms, no page reloads and no visitor style pickers.
 - **Editor mode:** `[gpx-view]` (no attributes) opened the old track editor. Editing is out of scope, so render nothing or a short notice.
 - **File storage:** `wp-content/uploads/gpx/<category-slug>/<file>.gpx`. Keep this layout, and serve download links from it.
 - **Old settings:** these lived in the option `gpx_viewer_options` with keys `map_type` (`osm`/`otm`), `def_pos_lat`, `def_pos_lon`, `distance_unit`, `height_unit`, `step_min`, `min_xy_derivation`, `min_el_derivation`. Use them only to read defaults once on migration. The new plugin stores its own option.
@@ -196,7 +186,7 @@ Rules:
 
 - Plain modern JavaScript with **no build step**. Keep the files readable as shipped.
 - **Leaflet 1.9.x**, bundled. Leaflet 2.0 changes its API, so do not upgrade without a deliberate decision.
-- GPX parsing: the Leaflet GPX add-on (BSD) or a small reader of our own using `DOMParser`. Handle tracks (`trk`), routes (`rte`) and waypoints. Ignore unknown extensions.
+- GPX parsing: a small reader of our own using `DOMParser` (decided 2026-11-30, instead of the Leaflet GPX add-on). Handle tracks (`trk`), routes (`rte`) and waypoints. Ignore unknown extensions.
 - **Elevation chart:** hand-rolled SVG, not a charting library. Hovering maps cursor x → distance → nearest track point → dot position on the map. Support touch as well as mouse.
 - **Number formatting:** use the locale (`Intl.NumberFormat`). The old plugin forced a decimal comma.
 
@@ -355,7 +345,7 @@ Security is a requirement. The guiding rule: **every coding and technical decisi
   - every REST route has a real `permission_callback`, never `__return_true`.
 - **Public pages are read-only.** The shortcode output and static GPX files are all visitors can reach.
   - Public pages do not read or act on `$_GET`, `$_POST` or cookies.
-  - If list mode is kept, file selection happens in the browser.
+  - In the Trip overview map, picking a ride happens in the browser.
 - **Every state-changing request:**
   - is POST only;
   - comes from a logged-in user;
@@ -412,7 +402,7 @@ Security is a requirement. The guiding rule: **every coding and technical decisi
 
 ### Dependencies and release
 
-- **Few runtime dependencies:** Leaflet and possibly the Leaflet GPX add-on.
+- **Few runtime dependencies:** Leaflet is the only one.
   - Each is copied in from its official release.
   - Its version and checksum are recorded in `docs/dependencies.md`.
   - Each is updated only deliberately.
@@ -575,7 +565,7 @@ The change is then demoed, and the product manager accepts it.
 ```
 plugin/              Everything that ships, and nothing else (the release allowlist)
   sprocketry-routes.php   Bootstrap and plugin header (kept minimal)
-  uninstall.php           Deletes the settings option only
+  uninstall.php           Deletes the plugin's own options only (never GPX files)
   src/                    PHP classes, namespace Sprocketry\Routes (PSR-4, own autoloader)
   assets/js/              Browser ES modules; lib/ holds pure logic
   assets/css/             Styles (prefix spr-routes-)
@@ -592,7 +582,7 @@ tests/
   js/helpers/             Shared builders for JS unit tests (viewer and admin page markup, GPX text)
   js/unit/scripts/        Tests for the dev scripts
 scripts/             Dev tooling (Node): check runner, coverage gate, Playground launcher, vendoring, release build, deployment rehearsal site (rehearsal.mjs)
-docs/                decisions.md, security.md, dependencies.md, track-colour.md (default colour analysis), deployment-checklist.md, resuming.md (how to start again after a pause), features/, reviews/
+docs/                decisions.md, security.md, dependencies.md, track-colour.md (default colour analysis), deployment-checklist.md, resuming.md (how to start again after a pause), restart-instruction.md (the opening instruction for a fresh start), features/, reviews/
 vendor.json          Version and SHA-256 of each vendored runtime file (verified by npm run check)
 ```
 
@@ -637,12 +627,12 @@ The first run of the end-to-end tests needs Playwright's Chromium (`npx playwrig
 - **Test users:** `test-editor`, `test-author`, `test-contributor` and `test-subscriber`, created by the blueprint with the same throwaway password as the Playground administrator. Use `logIn( page, TEST_USERS.editor )`.
 - **Git remote:** `origin` is the public GitHub repository <https://github.com/digital21c/sprocketry-routes> (since 2026-12-04). Everything committed is public, so never commit secrets, real API keys or private GPX tracks (a ride that starts or ends at home). Push only when the user asks. Earlier releases had no remote and were reviewed by hand instead of with the `/security-review` skill.
 - **Avoid `pkill -f` patterns that appear in your own command line.** They kill the shell running the command. Stop servers by port (`fuser -k <port>/tcp`) instead.
-- **Licence:** **GPL v2 or later**. Leaflet and the Leaflet GPX add-on are BSD.
+- **Licence:** **GPL v2 or later**. Leaflet is BSD.
 - **Old plugin source for reference:** `https://downloads.wordpress.org/plugin/gpx-viewer.2.3.2.zip`. Extract it outside the repo, and treat it as reference only.
 
 ## Open decisions (product manager)
 
-- Final thresholds for the reasonableness checks. These are approved per feature in its design note.
+- None at the pause. Thresholds for the reasonableness checks were approved in each feature's design note; a new feature approves its own the same way.
 
 Decided items move to `docs/decisions.md`.
 
@@ -656,53 +646,21 @@ Decided items move to `docs/decisions.md`.
 
 ## Feature backlog (for later consideration)
 
-The user asked for all of these to be considered at implementation time. Their favourite is the **Trip overview map**. Rough effort is in brackets.
+Everything the user asked for at the start was considered; what was built is listed in "Release history". The rest is **deferred, long term** (product manager, 2026-12-04). Rough effort is in brackets.
 
 **Map**
-- **Trip overview map:** all GPX files in a category on one map, one colour per track, with the list of tracks beside it. Clicking a track highlights it and shows its elevation chart, and links to that day's post. It is shown by `[gpx-view category="…"]` with no file (see "List mode"). Deferred on 2026-11-30; **scheduled on 2026-12-03** after file management and drag-to-zoom (see the roadmap in "Status"). [moderate, 1–2 days]
-- ~~Scroll-friendly maps: Ctrl+scroll to zoom, two-finger pan on touch.~~ (built in 0.2.0)
-- Lazy-initialise maps when scrolled into view (deferred, long term, 2026-12-04). [small]
-- ~~Kilometre markers and direction arrows along the track.~~ (built in 0.7.0)
+- Lazy-initialise maps when scrolled into view. [small]
 - Geotagged photo markers from the post's images (EXIF GPS). [moderate–large]
+- Static map image fallback for RSS and email.
 
-**Elevation chart**
-- ~~Hover readout: distance, elevation, gradient.~~ (built in 0.2.0; gradient added in 0.7.0)
-- ~~Gradient colouring on the chart, and optionally on the track.~~ (built in 0.7.0)
-- ~~Two-way hover: hovering the track moves the chart marker.~~ (built in 0.7.0)
-- ~~Drag to zoom into a section of the chart and map.~~ (built in 0.9.0)
+**Elevation chart and statistics**
 - Automatic climb list: length, gain, average gradient. [moderate]
-
-**Statistics**
 - Moving time and average moving speed. [small]
-- ~~Reader-selectable km/miles.~~ (built in 0.7.0)
 - Optional sensor data (heart rate, cadence, power, temperature), off by default for privacy. [moderate]
 
 **Upload page**
 - Privacy trimming: cut the track within a set radius of chosen places, such as home. [small–moderate]
-- ~~Optional removal of timestamps.~~ (built in 0.6.0)
-- ~~Before/after preview of reduction, with point counts and file sizes.~~ (built in 0.3.0)
 - Merge several GPX files into one (no point editing). [small–moderate]
-- File management: rename, delete, move between categories (the copy-shortcode button was built in 0.3.0). [small]
 
-**Settings**
-- ~~Named style presets defined on the settings page (e.g. `preset="trip"`).~~ (built in 0.4.0)
-
-**Later**
-- Block editor block (needs React and a build step).
-- Static map image fallback for RSS and email.
-- ~~Keyboard access and a text summary for the chart.~~ (keyboard access built in 0.2.0, text summary in 0.7.0)
-
-**Suggested first version** (historical; the roadmap in "Status" now sets the order):
-- core scope;
-- scroll-friendly and lazy-loaded maps;
-- hover readout and gradient colouring;
-- privacy trimming and timestamp removal;
-- before/after preview.
-
-The Trip overview map is scheduled after file management and drag-to-zoom (2026-12-03).
-
-**Estimates** (revised for the test-coverage, standards and data-integrity requirements):
-- tooling and project setup: about 1 day;
-- core: about 6–8 days;
-- shortlist: about 3–4 days more;
-- Trip overview map: about 2 days more.
+**Editor**
+- Block editor block (needs React and a build step, which the standards above rule out today; it needs a product decision).

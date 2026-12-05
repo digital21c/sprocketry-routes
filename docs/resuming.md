@@ -55,4 +55,5 @@ The checklist was rehearsed three times on a local copy of the blog. If WordPres
 ## Kept outside the repository
 
 - Details of the live host's set-up are deliberately not in this public repository.
+- To start the whole project afresh rather than resume it, see `docs/restart-instruction.md`.
 - Session notes from the security review and the rehearsals were kept outside the repository. Everything needed from them is in `docs/reviews/`, `docs/deployment-checklist.md` and `scripts/rehearsal.mjs`.
